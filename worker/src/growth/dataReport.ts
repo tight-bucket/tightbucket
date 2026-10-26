@@ -1,0 +1,24 @@
+import type { Env } from "../env";
+import { all, first, run } from "../lib/db";
+
+/** Monthly "State of …" data report from aggregate (anonymised) audit stats → PR/newsletter/LinkedIn fuel. */
+export async function buildDataReport(env: Env, period: string) {
+  const [from, to] = [`${period}-01`, `${period}-31 23:59:59`];
+  const byModule = await all<{ module: string; n: number; avg: number }>(env,
+    "SELECT module, COUNT(*) AS n, ROUND(AVG(score),1) AS avg FROM audits WHERE created_at BETWEEN ? AND ? GROUP BY module", from, to);
+  const failRates = await all<{ check_id: string; title: string; n: number; fails: number }>(env,
+    `SELECT f.check_id, MAX(f.title) AS title, COUNT(*) AS n, SUM(CASE WHEN f.pass = 0 THEN 1 ELSE 0 END) AS fails
+     FROM findings f JOIN audits a ON a.id = f.audit_id WHERE a.created_at BETWEEN ? AND ?
+     GROUP BY f.check_id HAVING n >= 20 ORDER BY (fails * 1.0 / n) DESC LIMIT 15`, from, to);
+  const dmarc = await first<{ n: number; none: number }>(env,
+    `SELECT COUNT(*) AS n, SUM(CASE WHEN json_extract(facts_json,'$.dns.dmarcPolicy') IS NULL THEN 1 ELSE 0 END) AS none
+     FROM audits WHERE created_at BETWEEN ? AND ?`, from, to);
+  const stats = {
+    period, byModule,
+    topFailures: failRates.map((r) => ({ check: r.check_id, title: r.title, sample: r.n, failRate: Math.round((100 * r.fails) / r.n) })),
+    noDmarcPct: dmarc?.n ? Math.round((100 * (dmarc.none ?? 0)) / dmarc.n) : null,
+    sample: byModule.reduce((n, m) => n + m.n, 0),
+  };
+  await run(env, "INSERT INTO data_reports (period, stats_json) VALUES (?, ?) ON CONFLICT(period) DO UPDATE SET stats_json = excluded.stats_json", period, JSON.stringify(stats));
+  return stats;
+}

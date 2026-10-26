@@ -1,0 +1,69 @@
+import type { Env } from "../env";
+import { all, getSetting, logError, run, setSetting } from "../lib/db";
+import { decryptString, encryptString, signToken, verifyToken } from "../lib/crypto";
+import { HttpError, redirect } from "../lib/http";
+
+/** LinkedIn "Share on LinkedIn" (w_member_social) — posts the OWNER's own approved content on schedule.
+ *  This is an official API use (not automation of connections/DMs). Tokens last ~60 days → cockpit warns before expiry. */
+const redirectUri = (env: Env) => `${env.SITE_URL}/oauth/linkedin/callback`;
+
+export async function linkedinStart(env: Env): Promise<Response> {
+  if (!env.LINKEDIN_CLIENT_ID) throw new HttpError(500, "LINKEDIN_CLIENT_ID not set");
+  const state = await signToken(env.APP_SECRET, { k: "linkedin" }, 600);
+  const qs = new URLSearchParams({ response_type: "code", client_id: env.LINKEDIN_CLIENT_ID, redirect_uri: redirectUri(env), scope: "openid profile w_member_social", state });
+  return redirect(`https://www.linkedin.com/oauth/v2/authorization?${qs}`);
+}
+
+export async function linkedinCallback(req: Request, env: Env): Promise<Response> {
+  const u = new URL(req.url);
+  const st = await verifyToken<{ k: string }>(env.APP_SECRET, u.searchParams.get("state") || "");
+  if (!st || st.k !== "linkedin") throw new HttpError(400, "Bad OAuth state");
+  const res = await fetch("https://www.linkedin.com/oauth/v2/accessToken", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "authorization_code", code: u.searchParams.get("code") || "", redirect_uri: redirectUri(env), client_id: env.LINKEDIN_CLIENT_ID!, client_secret: env.LINKEDIN_CLIENT_SECRET! }),
+  });
+  const tok: any = await res.json();
+  if (!res.ok || !tok.access_token) throw new HttpError(400, `LinkedIn token exchange failed: ${tok.error_description || tok.error}`);
+  const me: any = await (await fetch("https://api.linkedin.com/v2/userinfo", { headers: { authorization: `Bearer ${tok.access_token}` } })).json();
+  await setSetting(env, "linkedin_token", await encryptString(env.APP_SECRET, tok.access_token));
+  await setSetting(env, "linkedin_sub", me.sub || "");
+  await setSetting(env, "linkedin_expires", new Date(Date.now() + (tok.expires_in ?? 5184000) * 1000).toISOString());
+  return redirect("/admin/#health");
+}
+
+export async function postToLinkedIn(env: Env, text: string): Promise<string> {
+  const blob = await getSetting(env, "linkedin_token");
+  const sub = await getSetting(env, "linkedin_sub");
+  if (!blob || !sub) throw new Error("LinkedIn not connected");
+  const token = await decryptString(env.APP_SECRET, blob);
+  const res = await fetch("https://api.linkedin.com/v2/ugcPosts", {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json", "X-Restli-Protocol-Version": "2.0.0" },
+    body: JSON.stringify({
+      author: `urn:li:person:${sub}`,
+      lifecycleState: "PUBLISHED",
+      specificContent: { "com.linkedin.ugc.ShareContent": { shareCommentary: { text: text.slice(0, 2900) }, shareMediaCategory: "NONE" } },
+      visibility: { "com.linkedin.ugc.MemberNetworkVisibility": "PUBLIC" },
+    }),
+  });
+  if (!res.ok) throw new Error(`LinkedIn post ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  return res.headers.get("x-restli-id") || "posted";
+}
+
+/** Publish approved (status=scheduled) LinkedIn items whose time has come. Max 2/run. */
+export async function processScheduledPosts(env: Env): Promise<number> {
+  const due = await all<any>(env, "SELECT * FROM content_items WHERE channel = 'linkedin' AND status = 'scheduled' AND scheduled_for <= datetime('now') ORDER BY scheduled_for LIMIT 2");
+  let n = 0;
+  for (const c of due) {
+    try {
+      const ref = await postToLinkedIn(env, c.body);
+      await run(env, "UPDATE content_items SET status = 'posted', posted_ref = ? WHERE id = ?", ref, c.id);
+      n++;
+    } catch (e) {
+      await run(env, "UPDATE content_items SET status = 'failed', error = ? WHERE id = ?", String(e).slice(0, 300), c.id);
+      await logError(env, "linkedin_post", e);
+    }
+  }
+  return n;
+}

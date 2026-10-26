@@ -1,0 +1,114 @@
+{
+  "name": "TightBucket",
+  "domain": "tightbucket.com",
+  "url": "https://tightbucket.com",
+  "botName": "TightBucketBot",
+  "tagline": "Stop pouring traffic into a leaky bucket.",
+  "promise": "Free 20-second audits that show exactly where your website leaks revenue, with the evidence and the fix.",
+  "elevator": "TightBucket finds the leaks between a visitor arriving and money landing: slow pages, confusing pricing, long forms, missing proof, emails stuck in spam. Every finding comes with its evidence and a one-line fix.",
+  "scoreName": "Bucket Score",
+  "scoreBands": [
+    {
+      "min": 90,
+      "label": "Watertight",
+      "color": "#15803D"
+    },
+    {
+      "min": 75,
+      "label": "Tight",
+      "color": "#0F766E"
+    },
+    {
+      "min": 50,
+      "label": "Leaky",
+      "color": "#B45309"
+    },
+    {
+      "min": 0,
+      "label": "Pouring out",
+      "color": "#B91C1C"
+    }
+  ],
+  "colors": {
+    "ink": "#0B1324",
+    "brand": "#0F766E",
+    "brandDark": "#115E59",
+    "brandTint": "#E6F4F2",
+    "water": "#38BDF8",
+    "leak": "#EA580C",
+    "leakTint": "#FFF1E8",
+    "bg": "#F6F8FA",
+    "line": "#E3E8EF",
+    "muted": "#5B6778",
+    "good": "#15803D",
+    "warn": "#B45309",
+    "bad": "#B91C1C"
+  },
+  "fonts": {
+    "display": "Archivo Black",
+    "body": "system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif"
+  },
+  "modules": {
+    "ecom": {
+      "audit": "Store Leak Audit",
+      "short": "Stores",
+      "audience": "E-commerce stores",
+      "slug": "store-audit"
+    },
+    "saas": {
+      "audit": "SaaS Signup Leak Audit",
+      "short": "SaaS",
+      "audience": "SaaS products",
+      "slug": "saas-audit"
+    },
+    "sales": {
+      "audit": "Pipeline Leak Audit",
+      "short": "Sales teams",
+      "audience": "B2B sales teams",
+      "slug": "pipeline-audit"
+    },
+    "agency": {
+      "audit": "Agency Proof Audit",
+      "short": "Agencies",
+      "audience": "Agencies",
+      "slug": "agency-audit"
+    }
+  },
+  "products": {
+    "free": {
+      "name": "TightBucket Free",
+      "price": "$0",
+      "blurb": "Instant audits plus monthly monitoring for one site."
+    },
+    "pro": {
+      "name": "TightBucket Pro",
+      "price": "$39/mo",
+      "blurb": "Weekly monitoring for 5 sites, competitor tracking, exports and the API."
+    },
+    "agency": {
+      "name": "TightBucket Agency",
+      "price": "$149/mo",
+      "blurb": "25 client sites, white-label reports and prospect audits."
+    },
+    "sprint": {
+      "name": "Fix Sprint",
+      "price": "from $300",
+      "blurb": "We implement your top fixes for a fixed price, scoped before you pay."
+    }
+  },
+  "integrations": {
+    "chrome": "TightBucket: Website Leak Checker",
+    "wordpress": "TightBucket Leak Monitor",
+    "wordpressSlug": "tightbucket-leak-monitor",
+    "shopify": "TightBucket: Store Leak Audit"
+  },
+  "social": {
+    "linkedin": "",
+    "x": ""
+  },
+  "legal": {
+    "entity": "TightBucket",
+    "jurisdiction": "Zimbabwe",
+    "contactEmail": "hello@tightbucket.com"
+  }
+}

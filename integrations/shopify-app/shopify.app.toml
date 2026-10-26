@@ -1,0 +1,30 @@
+# Shopify CLI app config: `npx shopify app deploy` pushes scopes, URLs and webhooks (managed installation).
+client_id = "REPLACE_WITH_SHOPIFY_CLIENT_ID"
+name = "TightBucket: Store Leak Audit"
+application_url = "https://shopify.tightbucket.com/"
+embedded = true
+
+[build]
+include_config_on_deploy = true
+
+[access_scopes]
+# Minimal: we audit the public storefront and read the shop's primary domain + subscription.
+scopes = "read_themes"
+use_legacy_install_flow = false
+
+[auth]
+redirect_urls = ["https://shopify.tightbucket.com/"]
+
+[webhooks]
+api_version = "2025-10"
+
+  [[webhooks.subscriptions]]
+  topics = ["app/uninstalled", "app_subscriptions/update"]
+  uri = "https://shopify.tightbucket.com/webhooks"
+
+  [[webhooks.subscriptions]]
+  compliance_topics = ["customers/data_request", "customers/redact", "shop/redact"]
+  uri = "https://shopify.tightbucket.com/webhooks"
+
+[pos]
+embedded = false

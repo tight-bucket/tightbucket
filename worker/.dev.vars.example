@@ -1,0 +1,13 @@
+# Copy to worker/.dev.vars for local dev (scripts/dev.mjs does this for you with a random APP_SECRET).
+# Production values are set with: npx wrangler secret put NAME   (see docs/SETUP.md)
+APP_SECRET=change-me-to-32-random-bytes
+INTERNAL_API_KEY=
+WHOP_WEBHOOK_SECRET=
+WHOP_API_KEY=
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+PSI_API_KEY=
+GEMINI_API_KEY=
+HUNTER_API_KEY=
+LINKEDIN_CLIENT_ID=
+LINKEDIN_CLIENT_SECRET=

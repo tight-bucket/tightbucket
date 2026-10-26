@@ -1,0 +1,53 @@
+export type Module = "ecom" | "saas" | "sales" | "agency";
+export const MODULES: Module[] = ["ecom", "saas", "sales", "agency"];
+
+export interface Env {
+  DB: D1Database;
+  KV: KVNamespace;
+  ASSETS: Fetcher;
+  AI?: Ai;
+
+  // vars
+  SITE_URL: string;
+  OWNER_NAME: string;
+  OWNER_EMAIL: string;
+  CONTACT_EMAIL?: string;
+  GMAIL_MODE: "send" | "modify";
+  EMAIL_DAILY_CAP: string;
+  EMAIL_CAP_COLD: string;
+  EMAIL_CAP_NURTURE: string;
+  LLM_MODEL: string;
+  GEMINI_MODEL: string;
+  WHOP_API_BASE: string;
+  WHOP_JWKS_URL: string;
+  WHOP_APP_ID: string;
+  WHOP_PLAN_MAP: string;
+  WHOP_FREE_URL: string;
+  WHOP_CHECKOUT_PRO: string;
+  WHOP_CHECKOUT_AGENCY: string;
+  WHOP_CHECKOUT_SPRINT: string;
+  WHOP_APP_URL?: string;
+  CHROME_STORE_URL?: string;
+  SHOPIFY_LISTING_URL?: string;
+  ACCESS_TEAM_DOMAIN: string;
+  ACCESS_AUD: string;
+  DEV_MODE?: string;
+  LINKEDIN_API_VERSION?: string;
+  COMMUNITY_FEEDS?: string;
+  FUNDING_FEEDS?: string;
+
+  // secrets
+  APP_SECRET: string;
+  WHOP_WEBHOOK_SECRET: string;
+  WHOP_API_KEY?: string;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  PSI_API_KEY?: string;
+  GEMINI_API_KEY?: string;
+  HUNTER_API_KEY?: string;
+  LINKEDIN_CLIENT_ID?: string;
+  LINKEDIN_CLIENT_SECRET?: string;
+  INTERNAL_API_KEY?: string;   // shared with the Shopify app Worker (ENGINE_INTERNAL_KEY)
+}
+
+export const isDev = (env: Env) => env.DEV_MODE === "true";

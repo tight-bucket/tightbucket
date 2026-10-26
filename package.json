@@ -1,0 +1,29 @@
+{
+  "name": "tightbucket",
+  "private": true,
+  "version": "1.0.0",
+  "description": "TightBucket (tightbucket.com): free website leak audits, weekly monitoring and white-label reports. One Cloudflare Worker on the free tier, Whop checkout, Gmail API email.",
+  "type": "module",
+  "workspaces": [
+    "worker"
+  ],
+  "scripts": {
+    "build:web": "node scripts/build-web.mjs",
+    "dev": "npm run build:web && node scripts/dev.mjs",
+    "dev:ai": "npm run build:web && node scripts/dev.mjs --with-ai",
+    "typecheck": "npm --workspace worker run typecheck",
+    "test": "npm --workspace worker run test",
+    "check": "npm run typecheck && npm test && node checks-oss/generate.mjs",
+    "db:migrate:local": "npm --workspace worker run db:migrate:local",
+    "db:migrate:remote": "npm --workspace worker run db:migrate:remote",
+    "preflight": "node scripts/preflight.mjs",
+    "deploy": "npm run build:web && node scripts/preflight.mjs && npm run db:migrate:remote && npm --workspace worker run deploy",
+    "deploy:shopify": "cd worker && npx wrangler deploy -c ../integrations/shopify-app/wrangler.toml",
+    "smoke": "node scripts/smoke.mjs https://tightbucket.com",
+    "package": "node scripts/package.mjs"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "playwright": "^1.64.1"
+  }
+}

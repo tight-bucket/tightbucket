@@ -1,0 +1,103 @@
+import type { Module } from "../env";
+
+/** All email copy lives here (edit without touching logic). {vars} are filled with util.fill().
+ *  Voice: plain, specific, one person writing to another. No em dashes, no hype. Always sign with {sig}.
+ *  Common vars: {owner} {sig} {brand} {site} {proUrl} {agencyUrl} {freeUrl} {appUrl} {name}. */
+export interface Tpl { subject: string; text: string }
+
+export const TRANSACTIONAL: Record<string, Tpl> = {
+  report_delivery: {
+    subject: "{domain}: Bucket Score {score}/100 ({label})",
+    text: `Hi,
+
+Here's the report you asked for: {reportUrl}
+
+{summary}
+
+Plug this first: {topFix}
+
+I'll remind you in 30 days so you can re-check and see whether the fixes held. If anything in the report looks wrong, reply and tell me. I read every reply.
+
+{sig}`,
+  },
+  monitor_alert: {
+    subject: "{domain}: Bucket Score {direction} {prev} → {score}",
+    text: `Hi {name},
+
+Something changed on {domain} since the last check ({prev} → {score}).
+
+{changes}
+
+Full report with evidence: {reportUrl}
+
+{sig}`,
+  },
+  payment_failed: {
+    subject: "Your {brand} payment didn't go through",
+    text: `Hi {name},
+
+Your last payment for {brand} {plan} failed. Whop retries automatically, and you can update your card here: https://whop.com/@me/settings/memberships
+
+Your monitors keep running in the meantime.
+
+{sig}`,
+  },
+  welcome_paid: {
+    subject: "You're in: {brand} {plan}",
+    text: `Hi {name},
+
+Thanks for upgrading. Open the {brand} app inside Whop to add your sites: {appUrl}
+
+What you get on {plan}:
+{perks}
+
+Reply with your most important site and I'll personally look over its first report.
+
+{sig}`,
+  },
+  sprint_intake: {
+    subject: "Fix Sprint booked: 3 quick questions",
+    text: `Hi {name},
+
+Thanks for booking a Fix Sprint. To get started, reply with:
+1) The site URL (and the report link if you have one)
+2) The access you can give us (CMS collaborator, DNS, or a Shopify staff account)
+3) Any deadline we should know about
+
+I'll confirm the exact scope within 1 business day, before any work starts.
+
+{sig}`,
+  },
+};
+
+/** Onboarding for new free members, per audience (days 0 / 2 / 5). Day 0 is transactional; the rest are nurture. */
+export const ONBOARDING: Record<Module, { day: number; tpl: Tpl }[]> = {
+  ecom: [
+    { day: 0, tpl: { subject: "Your store leak monitor is live", text: "Hi {name},\n\nYour monitor is set up and your first report is in the app: {appUrl}\n\nThe quickest win for most stores: compress the hero image and remove one app you no longer use. Both show up in the report if they apply to you.\n\n{sig}" } },
+    { day: 2, tpl: { subject: "Which app is slowing your store down?", text: "Hi {name},\n\nMobile shoppers leave fast when a product page is slow. The free Shopify speed test shows which scripts and apps add the most weight: {site}/shopify-speed-test\n\n{sig}" } },
+    { day: 5, tpl: { subject: "Keep an eye on your competitors too?", text: "Hi {name},\n\nPro checks 5 stores every week (yours plus competitors) with full history and CSV export, for $39/mo: {proUrl}\n\n{sig}" } },
+  ],
+  saas: [
+    { day: 0, tpl: { subject: "Your signup leak monitor is live", text: "Hi {name},\n\nYour first report is in the app: {appUrl}\n\nThe most common leak we find on SaaS sites is a signup form with too many fields. If yours has one, it's flagged with the exact count.\n\n{sig}" } },
+    { day: 2, tpl: { subject: "Is your pricing page doing its job?", text: "Hi {name},\n\nThe free pricing page grader scores clarity, anchoring and plan count in a few seconds: {site}/pricing-page-grader\n\n{sig}" } },
+    { day: 5, tpl: { subject: "Spot churn risk before it shows up in MRR", text: "Hi {name},\n\nThe free churn-risk scorer runs in your browser, so your CSV never leaves your machine: {site}/churn-risk-scorer\n\nWant weekly checks on 5 sites? That's Pro: {proUrl}\n\n{sig}" } },
+  ],
+  sales: [
+    { day: 0, tpl: { subject: "Your pipeline leak monitor is live", text: "Hi {name},\n\nYour first report: {appUrl}\n\nIf your domain has no DMARC record, fix that first. It affects every email your reps send. Free checker: {site}/dmarc-checker\n\n{sig}" } },
+    { day: 2, tpl: { subject: "Grade your cold email before you send it", text: "Hi {name},\n\nThe free cold email grader checks length, spam triggers, personalisation and the ask: {site}/cold-email-grader\n\n{sig}" } },
+    { day: 5, tpl: { subject: "Prioritise a lead list in 30 seconds", text: "Hi {name},\n\nDrop a CSV into the lead list prioritiser. It runs in your browser: {site}/lead-list-prioritiser\n\nPro monitors 5 domains weekly: {proUrl}\n\n{sig}" } },
+  ],
+  agency: [
+    { day: 0, tpl: { subject: "Your agency proof report is ready", text: "Hi {name},\n\nYour first report: {appUrl}\n\nTip: run a report on a prospect before your next sales call. Opening with three specific leaks beats opening with a case study.\n\n{sig}" } },
+    { day: 2, tpl: { subject: "Your logo on every client report", text: "Hi {name},\n\nThe Agency plan covers 25 client sites, with your logo and colours on every report and monthly re-checks you can forward as-is: {agencyUrl}\n\n{sig}" } },
+    { day: 5, tpl: { subject: "Earn 30% recommending TightBucket", text: "Hi {name},\n\nIf you'd rather refer clients than resell, our Whop affiliate program pays 30% recurring: {site}/partners\n\n{sig}" } },
+  ],
+};
+
+/** Reply templates used by inbox triage when no LLM is available. */
+export const REPLY_FALLBACK: Record<string, string> = {
+  link_request: "Hi,\n\nHere's the report: {reportUrl}\n\nHappy to answer any questions about it.\n\n{sig}",
+  pricing: "Hi,\n\nPricing is here: {site}/pricing\n\nShort version: Free (1 site, monthly), Pro $39/mo (5 sites, weekly), Agency $149/mo (25 white-label sites). Fix Sprints are a fixed price agreed up front. Tell me about your site and I'll suggest the one that fits.\n\n{sig}",
+  interested: "Hi,\n\nGreat. Which works better for you: I email over the top 3 fixes in order, or we do a 15-minute call?\n\n{sig}",
+  question: "Hi,\n\nThanks for the question. I'll get back to you shortly with a proper answer.\n\n{sig}",
+};

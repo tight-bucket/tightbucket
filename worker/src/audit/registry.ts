@@ -1,0 +1,67 @@
+import type { Module } from "../env";
+import type { AuditContext, AuditResult, Check, Finding } from "./types";
+import { sharedChecks } from "./checks/shared";
+import { emailChecks } from "./checks/email";
+import { ecomChecks } from "./checks/ecom";
+import { saasChecks } from "./checks/saas";
+import { salesChecks } from "./checks/sales";
+import { agencyChecks } from "./checks/agency";
+
+export const CHECKS_VERSION = "2026.10.1";
+export const ALL_CHECKS: Check[] = [...sharedChecks, ...emailChecks, ...ecomChecks, ...saasChecks, ...salesChecks, ...agencyChecks];
+
+export const checksFor = (module: Module) => ALL_CHECKS.filter((c) => c.modules === "all" || c.modules.includes(module));
+
+const SEV_ORDER = { high: 0, med: 1, low: 2 } as const;
+
+/** Run all checks for the module. Pure + synchronous: everything is pre-fetched into ctx. */
+export function evaluate(ctx: AuditContext): AuditResult {
+  const findings: Finding[] = [];
+  for (const c of checksFor(ctx.module)) {
+    let r = null;
+    try { r = c.run(ctx); } catch { r = null; }
+    if (!r) continue;
+    findings.push({ ...r, checkId: c.id, title: c.title, severity: r.severity ?? c.severity, weight: c.weight });
+  }
+  return {
+    module: ctx.module,
+    url: ctx.page.finalUrl,
+    domain: ctx.domain,
+    score: scoreFindings(findings),
+    findings: sortFindings(findings),
+    checksVersion: CHECKS_VERSION,
+    facts: {
+      title: ctx.page.title,
+      psi: ctx.psi,
+      dns: ctx.dns ? { spf: !!ctx.dns.spf, dmarcPolicy: ctx.dns.dmarcPolicy, dkim: ctx.dns.dkimSelectors, mx: ctx.dns.mx } : null,
+      subpages: Object.fromEntries(Object.entries(ctx.sub).map(([k, p]) => [k, p?.finalUrl])),
+      platform: detectPlatform(ctx.page.rawLower, ctx.page.headers),
+    },
+  };
+}
+
+export function scoreFindings(findings: Pick<Finding, "pass" | "weight">[]): number {
+  const total = findings.reduce((n, f) => n + f.weight, 0);
+  if (!total) return 0;
+  return Math.round((100 * findings.filter((f) => f.pass).reduce((n, f) => n + f.weight, 0)) / total);
+}
+
+export function sortFindings(f: Finding[]): Finding[] {
+  return [...f].sort((a, b) => Number(a.pass) - Number(b.pass) || SEV_ORDER[a.severity] - SEV_ORDER[b.severity] || b.weight - a.weight);
+}
+
+export function detectPlatform(raw: string, headers: Record<string, string>): string | null {
+  if (raw.includes("cdn.shopify.com") || headers["x-shopify-stage"]) return "Shopify";
+  if (raw.includes("wp-content/")) return raw.includes("woocommerce") ? "WooCommerce" : "WordPress";
+  if (raw.includes("static.wixstatic.com")) return "Wix";
+  if (raw.includes("squarespace.com")) return "Squarespace";
+  if (raw.includes("webflow.com") || raw.includes("data-wf-page")) return "Webflow";
+  if (raw.includes("bigcommerce")) return "BigCommerce";
+  if (raw.includes("framerusercontent.com")) return "Framer";
+  if (raw.includes("__next")) return "Next.js";
+  return null;
+}
+
+export function topLeaks(findings: Finding[], n = 3): Finding[] {
+  return findings.filter((f) => !f.pass).slice(0, n);
+}

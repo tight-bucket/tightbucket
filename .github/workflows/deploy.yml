@@ -1,0 +1,101 @@
+name: CI / Deploy (TightBucket)
+on:
+  push: { branches: [main] }
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+permissions: { contents: read }
+
+env:
+  SITE_URL: ${{ vars.SITE_URL || 'https://tightbucket.com' }}
+  CF_BEACON_TOKEN: ${{ vars.CF_BEACON_TOKEN }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Methodology file is up to date
+        run: node checks-oss/generate.mjs && git diff --exit-code checks-oss/CHECKS.md
+      - name: Lint WordPress plugin
+        run: for f in integrations/wordpress-plugin/*/*.php; do php -l "$f"; done
+      - name: Build static site + cockpit (full, with OG images)
+        run: npm run build:web
+      - name: Preflight (config sanity)
+        run: node scripts/preflight.mjs --ci
+      - uses: actions/upload-artifact@v4
+        with: { name: dist, path: dist, retention-days: 3 }
+
+  e2e:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - uses: actions/download-artifact@v4
+        with: { name: dist, path: dist }
+      - name: Boot worker locally (local D1, migrations auto-applied)
+        run: |
+          node scripts/dev.mjs > /tmp/dev.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://localhost:8787/api/health && break; sleep 2; done
+      - name: Smoke + browser crawl (JS errors / CSP violations fail the build)
+        run: node scripts/smoke.mjs http://localhost:8787 --browser
+      - name: Package store releases
+        run: node scripts/package.mjs
+      - uses: actions/upload-artifact@v4
+        with: { name: release, path: release, retention-days: 30 }
+      - if: failure()
+        run: tail -100 /tmp/dev.log
+
+  deploy:
+    needs: [test, e2e]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with: { name: dist, path: dist }
+      - name: Preflight (with Cloudflare secrets check)
+        run: node scripts/preflight.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Apply D1 migrations
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: worker
+          command: d1 migrations apply tightbucket --remote
+      - name: Deploy main Worker + assets
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: worker
+          command: deploy
+      - name: Deploy Shopify app Worker
+        if: vars.DEPLOY_SHOPIFY == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: worker
+          command: deploy -c ../integrations/shopify-app/wrangler.toml
+      - name: Production smoke test
+        run: sleep 10 && node scripts/smoke.mjs "$SITE_URL"

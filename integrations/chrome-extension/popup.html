@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="popup.css"></head><body>
+<header><img src="icons/icon-32.png" width="22" height="22" alt=""><span class="wm">Tight<b>Bucket</b></span></header>
+<main>
+  <div class="muted" id="host">&nbsp;</div>
+  <label class="sr" for="module">Audit type</label>
+  <select id="module">
+    <option value="ecom">Store Leak Audit</option>
+    <option value="saas">SaaS Signup Leak Audit</option>
+    <option value="sales">Pipeline Leak Audit</option>
+    <option value="agency">Agency Proof Audit</option>
+  </select>
+  <button id="go" type="button">Check this site</button>
+  <div id="out" aria-live="polite"></div>
+</main>
+<footer><a href="options.html" target="_blank" id="opts">API key</a><a href="https://tightbucket.com/?utm_source=chrome" target="_blank">tightbucket.com</a></footer>
+<script src="popup.js"></script>
+</body></html>

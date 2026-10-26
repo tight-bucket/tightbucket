@@ -1,0 +1,79 @@
+# TightBucket (tightbucket.com): one Worker serves the static site (assets), the API,
+# report pages, the Whop app view, the admin cockpit API, webhooks and cron jobs.
+# This file holds PRODUCTION values. `npm run dev` (scripts/dev.mjs) swaps in local overrides.
+# `node scripts/preflight.mjs` refuses to deploy while any REPLACE_ placeholder is left.
+name = "tightbucket"
+main = "src/index.ts"
+compatibility_date = "2025-09-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+
+# Custom domain (the zone must be on your Cloudflare account first; see docs/SETUP.md step 1).
+# www → apex is a free Cloudflare Redirect Rule (SETUP step 1), because static assets are served before the Worker runs.
+routes = [
+  { pattern = "tightbucket.com", custom_domain = true },
+]
+
+# Static site + cockpit (built by `npm run build:web` into ../dist). Static requests are free.
+[assets]
+directory = "../dist"
+binding = "ASSETS"
+not_found_handling = "404-page"
+html_handling = "auto-trailing-slash"
+run_worker_first = ["/api/*", "/r/*", "/whop/*", "/admin/api/*", "/webhooks/*", "/u/*", "/oauth/*", "/go/*", "/p/*"]
+
+# Two cron triggers (free plan allows 5 per account). One dispatcher handles all jobs.
+[triggers]
+crons = ["*/10 * * * *", "0 4 * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "tightbucket"
+database_id = "REPLACE_WITH_D1_ID"   # npx wrangler d1 create tightbucket
+migrations_dir = "migrations"
+
+[[kv_namespaces]]
+binding = "KV"
+id = "REPLACE_WITH_KV_ID"            # npx wrangler kv namespace create KV
+
+# Workers AI (10k neurons/day free). Optional: code falls back to Gemini, then templates.
+[ai]
+binding = "AI"
+
+[observability]
+enabled = true
+
+[vars]
+SITE_URL = "https://tightbucket.com"
+OWNER_NAME = "REPLACE_WITH_YOUR_FIRST_NAME"   # signs outreach + replies ("Tendai from TightBucket")
+OWNER_EMAIL = "REPLACE_WITH_YOUR_GMAIL"       # the Gmail you connect in the cockpit; daily digest goes here
+CONTACT_EMAIL = "hello@tightbucket.com"       # public address (Cloudflare Email Routing → your Gmail)
+GMAIL_MODE = "modify"                # "send" (gmail.send only) | "modify" (triage + drafts)
+EMAIL_DAILY_CAP = "400"              # personal Gmail ~500/day shared with manual sending
+EMAIL_CAP_COLD = "40"
+EMAIL_CAP_NURTURE = "300"
+LLM_MODEL = "@cf/meta/llama-3.1-8b-instruct"
+GEMINI_MODEL = "gemini-2.5-flash-lite"
+WHOP_API_BASE = "https://api.whop.com/api/v1"
+WHOP_JWKS_URL = "https://api.whop.com/.well-known/jwks.json"
+WHOP_APP_ID = "REPLACE_WITH_WHOP_APP_ID"
+WHOP_PLAN_MAP = '{"REPLACE_plan_FREE":"free","REPLACE_plan_PRO":"pro","REPLACE_plan_AGENCY":"agency"}'
+WHOP_FREE_URL = "https://whop.com/REPLACE_tightbucket/leak-monitor-free"
+WHOP_CHECKOUT_PRO = "https://whop.com/checkout/REPLACE_plan_PRO"
+WHOP_CHECKOUT_AGENCY = "https://whop.com/checkout/REPLACE_plan_AGENCY"
+WHOP_CHECKOUT_SPRINT = "https://whop.com/checkout/REPLACE_plan_SPRINT"
+ACCESS_TEAM_DOMAIN = "REPLACE_WITH_TEAM.cloudflareaccess.com"
+ACCESS_AUD = "REPLACE_WITH_ACCESS_APP_AUD"
+DEV_MODE = "false"                   # dev.mjs sets "true" locally; forced off on tightbucket.com regardless
+LINKEDIN_API_VERSION = "202509"
+COMMUNITY_FEEDS = '[{"source":"reddit","url":"https://www.reddit.com/r/shopify/search.rss?q=slow+OR+conversion&restrict_sr=1&sort=new","module":"ecom"},{"source":"reddit","url":"https://www.reddit.com/r/SaaS/search.rss?q=churn+OR+onboarding&restrict_sr=1&sort=new","module":"saas"},{"source":"reddit","url":"https://www.reddit.com/r/sales/search.rss?q=spam+OR+deliverability+OR+demo&restrict_sr=1&sort=new","module":"sales"},{"source":"reddit","url":"https://www.reddit.com/r/agency/search.rss?q=clients+OR+leads&restrict_sr=1&sort=new","module":"agency"}]'
+FUNDING_FEEDS = '[]'
+# Optional: fill in once each listing is live; the site then links to it (partners page, Whop view, emails).
+# WHOP_APP_URL = "https://whop.com/tightbucket/"
+# CHROME_STORE_URL = "https://chromewebstore.google.com/detail/REPLACE_EXTENSION_ID"
+# SHOPIFY_LISTING_URL = "https://apps.shopify.com/tightbucket"
+
+# Secrets (wrangler secret put NAME; locally in worker/.dev.vars):
+# APP_SECRET, WHOP_WEBHOOK_SECRET, WHOP_API_KEY, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
+# PSI_API_KEY, GEMINI_API_KEY, HUNTER_API_KEY, LINKEDIN_CLIENT_ID, LINKEDIN_CLIENT_SECRET,
+# INTERNAL_API_KEY (only if you ship the Shopify app; same value as its ENGINE_INTERNAL_KEY)

@@ -1,0 +1,164 @@
+// Cockpit SPA (vanilla JS). Protected by Cloudflare Access; the Worker re-verifies the Access JWT on every API call.
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const api = async (path, body) => {
+  const r = await fetch(`/admin/api/${path}`, body ? { method: "POST", headers: { "content-type": "application/json", "x-requested-with": "tightbucket-cockpit" }, body: JSON.stringify(body) } : {});
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || r.statusText);
+  return d;
+};
+const toast = (m) => { const t = $("#toast"); t.textContent = m; t.hidden = false; setTimeout(() => (t.hidden = true), 2500); };
+const copy = async (text) => { await navigator.clipboard.writeText(text); toast("Copied"); };
+window.cockpit = { api, copy, toast };
+
+const views = {
+  async today() {
+    const d = await api("today");
+    const k = d.kpi || {};
+    const due = d.touches.filter((t) => t.status !== "sent").length;
+    return `<div class="kpis">
+      ${[["Audits 24h", k.audits24h], ["Instant 7d", k.instant7d], ["Members 7d", k.members7d], ["Paying", k.paying], ["Revenue 30d", "$" + ((k.revenue30d_cents || 0) / 100).toFixed(0)], ["Shares 7d", k.shares7d], ["Compares 7d", k.compares7d]]
+        .map(([l, v]) => `<div class="card kpi"><span class="muted small">${l}</span><b>${esc(v ?? 0)}</b></div>`).join("")}</div>
+      <div class="card"><b>Your ~25 minutes</b><ol>
+        <li><a href="#inbox">${d.inbox.length} replies/drafts</a> to review (≈8 min)</li>
+        <li><a href="#outreach">${due} LinkedIn actions</a> (≈10 min)</li>
+        <li><a href="#community">${d.community.length} community threads</a>: answer 2 or 3 genuinely (≈5 min)</li>
+        <li><a href="#content">${d.content.length} content drafts</a>: approve or schedule (≈2 min)</li></ol></div>
+      <div class="card"><b>Gates</b>${gatesTable(d.gates)}</div>`;
+  },
+
+  async outreach() {
+    const d = await api("today");
+    return `<p class="muted small">Connect WITHOUT a note (free accounts get ~3 notes/month). After they accept, send the message. Never automate LinkedIn.</p>` +
+      d.touches.map((t) => `<div class="card"><div class="row"><span class="tag">${esc(t.status)}</span><b>${esc(t.company || t.domain)}</b>
+        <span class="muted small">${esc(t.module)} · score ${esc(t.score)} · variant ${esc(t.variant)}</span></div>
+        <div class="row small" style="margin:6px 0"><a class="btn" target="_blank" href="${esc(t.searchUrl)}">Find person ↗</a><a class="btn" target="_blank" href="${esc(t.reportUrl)}">Report ↗</a></div>
+        <pre>${esc(t.body)}</pre>
+        <div class="row"><input placeholder="First name (fills {firstName})" id="fn${t.id}" style="max-width:220px"><input placeholder="LinkedIn profile URL" id="li${t.id}" style="max-width:320px">
+        <button data-action="copyMsg" data-id="${t.id}">Copy message</button></div>
+        <span id="t${t.id}" hidden>${esc(t.body)}</span>
+        <div class="row" style="margin-top:6px">${["sent", "accepted", "replied", "positive", "skipped"].map((s) => `<button data-action="touch" data-id="${t.id}" data-arg="${s}">${s}</button>`).join("")}</div></div>`).join("") || `<div class="card">Nothing queued. The daily cron builds the queue at 04:00 UTC. <button data-action="buildQueue">Build now</button></div>`;
+  },
+
+  async inbox() {
+    const rows = await api("inbox");
+    return rows.map((t) => `<div class="card"><div class="row"><span class="tag">${esc(t.intent)}</span><b>${esc(t.from_email)}</b><span class="muted small">${esc(t.subject)}</span></div>
+      <p class="small">${esc(t.snippet)}</p>
+      ${t.draft_id ? `<p class="small ok">Draft saved in Gmail. Review and send there, or edit here:</p>` : ""}
+      <textarea id="r${t.id}">${esc(t.suggested_reply || "")}</textarea>
+      <div class="row" style="margin-top:6px"><button class="primary" data-action="reply" data-id="${t.id}">Send reply</button><button data-action="mark" data-id="${t.id}" data-arg="sent">Sent in Gmail</button><button data-action="mark" data-id="${t.id}" data-arg="skipped">Skip</button>
+      <a class="btn" target="_blank" href="https://mail.google.com/mail/u/0/#inbox/${esc(t.gmail_thread_id)}">Open in Gmail ↗</a></div></div>`).join("") || `<div class="card">Inbox zero.</div>`;
+  },
+
+  async community() {
+    const d = await api("today");
+    return `<p class="muted small">Answer genuinely. Link only if someone asks for a tool and the community allows it.</p>` + d.community.map((c) => `<div class="card"><div class="row"><span class="tag">${esc(c.source)} · ${esc(c.module)}</span><a target="_blank" href="${esc(c.url)}">${esc(c.title)}</a></div>
+      ${c.suggested_answer ? `<pre>${esc(c.suggested_answer)}</pre><button data-action="copyPrev">Copy draft</button>` : ""}
+      <button data-action="comm" data-id="${c.id}" data-arg="answered">Answered</button><button data-action="comm" data-id="${c.id}" data-arg="skipped">Skip</button></div>`).join("") || `<div class="card">No new threads.</div>`;
+  },
+
+  async content() {
+    const rows = await api("content");
+    return `<div class="card"><b>New post</b><select id="nc"><option>linkedin</option><option>x</option><option>newsletter</option></select><textarea id="nb"></textarea><button class="primary" data-action="newPost">Save draft</button></div>` +
+      rows.map((c) => `<div class="card"><div class="row"><span class="tag">${esc(c.channel)} · ${esc(c.status)}</span><span class="muted small">${esc(c.scheduled_for || "")} ${esc(c.error || "")}</span></div>
+      <textarea id="c${c.id}">${esc(c.body)}</textarea>
+      <div class="row" style="margin-top:6px"><input type="datetime-local" id="s${c.id}" style="max-width:230px">
+      <button data-action="sched" data-id="${c.id}">Schedule</button>${c.channel === "linkedin" ? `<button class="primary" data-action="postNow" data-id="${c.id}">Post now</button>` : `<button data-action="copyContent" data-id="${c.id}">Copy</button>`}
+      <button data-action="setContent" data-id="${c.id}" data-arg="posted">Mark posted</button><button data-action="setContent" data-id="${c.id}" data-arg="draft">Unschedule</button></div></div>`).join("");
+  },
+
+  async gates() {
+    const d = await api("gates");
+    return `<div class="card">${gatesTable(d.gates)}</div><div class="card"><b>Variants (60d)</b><table><tr><th>Channel</th><th>Variant</th><th>Sent</th><th>Accepted</th><th>Replied</th><th>Positive</th></tr>
+      ${d.variants.map((v) => `<tr><td>${esc(v.channel)}</td><td>${esc(v.variant)}</td><td>${v.sent}</td><td>${v.accepted}</td><td>${v.replied}</td><td>${v.positive}</td></tr>`).join("")}</table></div>`;
+  },
+
+  async seeds() {
+    return `<div class="card"><b>ATS boards</b><p class="muted small">One per line: <code>provider,slug,domain,Company Name</code> (provider = greenhouse | lever | ashby)</p><textarea id="ats"></textarea><button class="primary" data-action="seed" data-arg="ats">Add boards</button></div>
+      <div class="card"><b>Companies</b><p class="muted small"><code>domain,audience,Name</code> (audience = ecom | saas | sales | agency)</p><textarea id="companies"></textarea><button class="primary" data-action="seed" data-arg="companies">Add companies</button></div>
+      <div class="card"><b>Manual audit</b><div class="row"><input id="au" placeholder="site.com" style="max-width:300px"><select id="am" style="max-width:160px"><option>ecom</option><option selected>saas</option><option>sales</option><option>agency</option></select><button class="primary" data-action="manualAudit">Run</button></div><p id="aout" class="small"></p></div>
+      <div class="card"><b>Benchmark pages</b><div id="pages">…</div></div>`;
+  },
+
+  async privacy() {
+    const d = await api("privacy");
+    return `<p class="muted small">Promises on tightbucket.com/privacy and /bot: bot opt-outs within 2 business days, data deletion within 30 days. Most deletions happen self-serve via the link in every email; use this for requests that arrive by email.</p>
+      <div class="card"><b>Bot opt-out</b><p class="small muted">Blocks the domain (and its subdomains) from all future audits and stops planned outreach.</p><div class="row"><input id="bo" placeholder="example.com" style="max-width:300px"><button class="primary" data-action="botOptout">Block domain</button></div>
+      <table>${d.botOptouts.map((b) => `<tr><td>${esc(b.domain)}</td><td class="small muted">${esc(b.source)}</td><td class="small">${esc(b.created_at)}</td></tr>`).join("") || "<tr><td class='muted'>None yet.</td></tr>"}</table></div>
+      <div class="card"><b>Delete someone's data</b><div class="row"><input id="de" type="email" placeholder="person@company.com" style="max-width:300px"><button class="primary" data-action="deleteData">Delete</button></div>
+      <table>${d.deletions.map((x) => `<tr><td class="small">${esc(x.created_at)}</td><td class="small">${x.rows_deleted} records</td></tr>`).join("") || "<tr><td class='muted'>No deletions yet.</td></tr>"}</table></div>`;
+  },
+
+  async health() {
+    const d = await api("health");
+    const s = d.settings;
+    const liDays = s.linkedin_expires ? Math.round((new Date(s.linkedin_expires) - Date.now()) / 86400000) : null;
+    return `${d.devMode ? `<div class="card stop"><b>DEV_MODE is on.</b> It is forced off on tightbucket.com, but set DEV_MODE="false" anyway.</div>` : ""}
+      <div class="card"><b>Gmail</b>: <span class="${s.google_status === "ok" ? "ok" : "stop"}">${esc(s.google_status || "not connected")}</span> ${esc(s.google_email || "")}
+        <a class="btn" href="/admin/api/oauth/google/start">${s.google_status === "ok" ? "Reconnect" : "Connect"} Gmail</a>
+        <p class="small">Sent 24h: ${d.email.sent24h}/${d.email.cap} · cold ${d.email.cold24h}</p></div>
+      <div class="card"><b>LinkedIn posting</b>: ${liDays === null ? "not connected" : `<span class="${liDays > 7 ? "ok" : "warn"}">token expires in ${liDays} days</span>`} <a class="btn" href="/admin/api/oauth/linkedin/start">Connect</a></div>
+      <div class="card"><b>Kill switches & settings</b>
+        <div class="row">${["kill_email", "kill_cold"].map((k) => `<label class="row" style="width:auto"><input type="checkbox" style="width:auto" ${s[k] === "1" ? "checked" : ""} data-setting="${k}"> ${k}</label>`).join("")}</div>
+        <label class="small">Postal address (required in marketing emails)<input value="${esc(s.postal_address || "")}" data-setting="postal_address"></label>
+        <label class="small">LinkedIn tasks per day<input type="number" value="${esc(s.linkedin_daily_cap || 15)}" data-setting="linkedin_daily_cap"></label></div>
+      <div class="card"><b>Cron</b>: 10-min ${esc(s.last_cron_10 || "never")} · daily ${esc(s.last_cron_daily || "never")}</div>
+      <div class="card"><b>Outbox</b><table>${d.outbox.map((o) => `<tr><td>${esc(o.class)}</td><td>${esc(o.status)}</td><td>${o.n}</td></tr>`).join("")}</table></div>
+      <div class="card"><b>Jobs</b><table>${d.jobs.map((o) => `<tr><td>${esc(o.type)}</td><td>${esc(o.status)}</td><td>${o.n}</td></tr>`).join("")}</table></div>
+      <div class="card"><b>Recent webhooks</b><table>${d.webhooks.map((w) => `<tr><td>${esc(w.type)}</td><td class="small">${esc(w.received_at)}</td><td class="${w.error ? "stop" : "ok"}">${esc(w.error || (w.processed_at ? "ok" : "pending"))}</td></tr>`).join("")}</table></div>
+      <div class="card"><b>Errors</b><table>${d.errors.map((e) => `<tr><td class="small">${esc(e.at)}</td><td>${esc(e.scope)}</td><td class="small">${esc(e.message)}</td></tr>`).join("")}</table></div>`;
+  },
+};
+
+function gatesTable(gates) {
+  return `<table>${gates.map((g) => `<tr><td>${esc(g.label)}</td><td>${g.value ?? "–"}${typeof g.value === "number" && g.id !== "errors" ? "%" : ""}</td><td class="muted">${esc(g.threshold)}</td><td class="${g.status}">${esc(g.status)}</td><td class="small">${esc(g.action)}</td></tr>`).join("")}</table>`;
+}
+
+// Actions: CSP forbids inline handlers, so buttons carry data-action/data-id/data-arg and one listener dispatches.
+const actions = {
+  touch: async (id, status) => { await api(`touches/${id}`, { status, contactName: $(`#fn${id}`)?.value || undefined, linkedinUrl: $(`#li${id}`)?.value || undefined }); toast(status); route(); },
+  buildQueue: async () => { const r = await api("queue/build", {}); toast(`Queued: ${r.linkedin ?? 0} LinkedIn, ${r.cold ?? 0} email, ${r.auditJobs ?? 0} audits`); route(); },
+  reply: async (id) => { await api(`inbox/${id}`, { reply: $(`#r${id}`).value }); toast("Queued"); route(); },
+  mark: async (id, status) => { await api(`inbox/${id}`, { status }); route(); },
+  comm: async (id, status) => { await api(`community/${id}`, { status }); route(); },
+  newPost: async () => { await api("content", { channel: $("#nc").value, body: $("#nb").value }); route(); },
+  sched: async (id) => { const v = $(`#s${id}`).value; if (!v) return toast("Pick a time"); await api(`content/${id}`, { body: $(`#c${id}`).value, scheduledFor: new Date(v).toISOString().replace("T", " ").slice(0, 19) }); toast("Scheduled"); route(); },
+  postNow: async (id) => { if (!confirm("Post this to LinkedIn now?")) return; await api(`content/${id}`, { body: $(`#c${id}`).value, postNow: true }); toast("Posted"); route(); },
+  setContent: async (id, status) => { await api(`content/${id}`, { status }); route(); },
+  seed: async (_id, kind) => { const r = await api(`seeds/${kind}`, { lines: $(`#${kind}`).value }); toast(`Added ${r.added}`); },
+  manualAudit: async () => { $("#aout").textContent = "Running…"; const r = await api("audit", { url: $("#au").value, module: $("#am").value }); $("#aout").innerHTML = `<a target="_blank" rel="noopener" href="${esc(r.url)}">${esc(r.url)}</a> · ${r.score}/100`; },
+  pagePub: async (id, status) => { await api(`pages/${id}`, { status }); route(); },
+  copyMsg: (id) => copy($(`#t${id}`).textContent.replace("{firstName}", $(`#fn${id}`).value || "there")),
+  copyPrev: (_id, _a, el) => copy(el.previousElementSibling.textContent),
+  copyContent: (id) => copy($(`#c${id}`).value),
+  botOptout: async () => { const r = await api("privacy/bot-optout", { domain: $("#bo").value }); toast(`Blocked ${r.domain}`); route(); },
+  deleteData: async () => { const e = $("#de").value.trim(); if (!e || !confirm(`Delete all data for ${e}? This can't be undone.`)) return; const r = await api("privacy/delete", { email: e }); toast(`Deleted ${r.rows} records${r.activeMember ? " (active paid member kept)" : ""}`); route(); },
+};
+document.addEventListener("click", async (ev) => {
+  const el = ev.target.closest("[data-action]");
+  if (!el || !actions[el.dataset.action]) return;
+  ev.preventDefault();
+  el.disabled = true;
+  try { await actions[el.dataset.action](el.dataset.id, el.dataset.arg, el); } catch (e) { toast(e.message); } finally { el.disabled = false; }
+});
+document.addEventListener("change", async (ev) => {
+  const el = ev.target.closest("[data-setting]");
+  if (!el) return;
+  const value = el.type === "checkbox" ? (el.checked ? "1" : "0") : el.value;
+  try { await api("settings", { key: el.dataset.setting, value }); toast("Saved"); } catch (e) { toast(e.message); }
+});
+
+async function route() {
+  const tab = (location.hash || "#today").slice(1);
+  document.querySelectorAll("#tabs a").forEach((a) => a.classList.toggle("on", a.getAttribute("href") === `#${tab}`));
+  try {
+    $("#view").innerHTML = await (views[tab] || views.today)();
+    if (tab === "seeds") {
+      const pages = await api("pages");
+      $("#pages").innerHTML = pages.map((p) => `<div class="row"><span class="tag">${esc(p.status)}</span><a target="_blank" href="/p/${esc(p.slug)}">${esc(p.title)}</a><button data-action="pagePub" data-id="${p.id}" data-arg="${p.status === "published" ? "draft" : "published"}">${p.status === "published" ? "Unpublish" : "Publish"}</button></div>`).join("") || "None yet (drafted monthly).";
+    }
+  } catch (e) { $("#view").innerHTML = `<div class="card stop">${esc(e.message)}</div>`; }
+}
+addEventListener("hashchange", route);
+route();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/admin/sw.js", { scope: "/admin/" });

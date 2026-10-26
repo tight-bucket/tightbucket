@@ -1,0 +1,176 @@
+import type { Env, Module } from "../env";
+import { MODULES, isDev } from "../env";
+import { all, first, run } from "../lib/db";
+import { HttpError, html, redirect } from "../lib/http";
+import { bumpUsage } from "../lib/usage";
+import { domainOf, escapeHtml, normalizeUrl } from "../lib/util";
+import { layout } from "../render/layout";
+import { MODULE_LABEL } from "../render/report";
+import { runAudit } from "../audit/runner";
+import { ensureRefCode, recordReferral } from "../growth/referrals";
+import { apiKeyFor } from "../api/v1";
+import { checkAccess, getUser } from "./client";
+import { ensureMember, entitlements, type Member } from "./entitlements";
+import { whopUserId } from "./token";
+import { BRAND, band, bandClass } from "../brand";
+
+/** Whop app (iframe) — configure in Whop dev dashboard:
+ *   Base URL:        {SITE_URL}/whop
+ *   Experience path: /experiences/[experienceId]
+ *   Dashboard path:  /dashboard/[companyId]
+ *  All in-app links/forms are RELATIVE ("../api/x") so they work both through the Whop proxy and directly. */
+export async function whopApp(req: Request, env: Env, path: string): Promise<Response> {
+  const userId = await whopUserId(req, env);
+  const url = new URL(req.url);
+  const seg = path.replace(/^\/whop\/?/, "").split("/").filter(Boolean);
+
+  // Seller dashboard → point at our own cockpit (Access-protected)
+  if (seg[0] === "dashboard") return html(layout(env, { title: "Dashboard", noindex: true, body: `<div class="card">Seller tools live in the cockpit: <a target="_blank" href="${env.SITE_URL}/admin/">${env.SITE_URL}/admin/</a></div>` }));
+
+  const expId = seg[0] === "experiences" ? seg[1] : (url.searchParams.get("exp") || (await readForm(req.clone())).get("exp") || "");
+  if (expId && env.WHOP_API_KEY && !isDev(env)) {
+    const level = await checkAccess(env, userId, expId);
+    if (level === "no_access") return html(layout(env, { title: "No access", noindex: true, body: `<div class="card">You don't have access yet. <a href="${env.WHOP_FREE_URL}" target="_blank">Join free on Whop</a>.</div>` }), 403);
+  }
+  let member = await first<Member>(env, "SELECT * FROM members WHERE whop_user_id = ?", userId);
+  if (!member) {
+    const profile = env.WHOP_API_KEY ? await getUser(env, userId) : null;
+    member = await ensureMember(env, userId, { email: profile?.email, name: profile?.name || profile?.username });
+  }
+  const back = `../experiences/${encodeURIComponent(expId || "_")}${isDev(env) ? `?dev_user=${encodeURIComponent(userId)}` : ""}`;
+
+  if (req.method === "POST" && seg[0] === "api") {
+    const f = await readForm(req);
+    try {
+      await handleAction(env, member, seg.slice(1), f);
+      return redirect(`${back}${back.includes("?") ? "&" : "?"}ok=1`, 303);
+    } catch (e) {
+      const msg = e instanceof HttpError ? e.message : "Something went wrong";
+      return redirect(`${back}${back.includes("?") ? "&" : "?"}err=${encodeURIComponent(msg)}`, 303);
+    }
+  }
+  if (seg[0] === "api" && seg[1] === "export.csv") return exportCsv(env, member);
+  return dashboard(env, member, expId, url.searchParams);
+}
+
+async function readForm(req: Request): Promise<URLSearchParams> {
+  if (req.method !== "POST") return new URLSearchParams();
+  const ct = req.headers.get("content-type") || "";
+  if (ct.includes("application/x-www-form-urlencoded")) return new URLSearchParams(await req.text());
+  if (ct.includes("multipart/form-data")) { const fd = await req.formData(); const p = new URLSearchParams(); fd.forEach((v, k) => typeof v === "string" && p.set(k, v)); return p; }
+  return new URLSearchParams();
+}
+
+async function handleAction(env: Env, m: Member, action: string[], f: URLSearchParams) {
+  const ent = await entitlements(env, m);
+  const module = (MODULES.includes(f.get("module") as Module) ? f.get("module") : "saas") as Module;
+  switch (action.join("/")) {
+    case "audit": {
+      if (ent.auditsLeft <= 0) throw new HttpError(402, `You've used all ${ent.auditsPerPeriod} audits this ${ent.period}. Upgrade for more.`);
+      await bumpUsage(env, `member:${m.id}:audit`, ent.period);
+      await runAudit(env, { url: f.get("url") || "", module, source: "member", memberId: m.id, withLlm: true });
+      return;
+    }
+    case "monitors": {
+      if (ent.monitorsUsed >= ent.monitorsAllowed) throw new HttpError(402, `Your plan includes ${ent.monitorsAllowed} monitored site(s). Upgrade or remove one.`);
+      const u = normalizeUrl(f.get("url") || "");
+      const mon = await first<{ id: number }>(env, "INSERT INTO monitors (member_id, url, domain, module) VALUES (?, ?, ?, ?) RETURNING id", m.id, u.toString(), domainOf(u), module);
+      // first scan soon via the job queue
+      await run(env, "INSERT INTO jobs (type, payload_json) VALUES ('monitor', ?)", JSON.stringify({ monitorId: mon?.id }));
+      return;
+    }
+    case "monitors/delete":
+      await run(env, "UPDATE monitors SET active = 0 WHERE id = ? AND member_id = ?", Number(f.get("id")), m.id);
+      return;
+    case "branding": {
+      if (!ent.whiteLabel) throw new HttpError(402, "White-label is on the Agency plan.");
+      const color = f.get("color") || "";
+      const logo = f.get("logoUrl") || "";
+      const branding = {
+        name: (f.get("name") || "").slice(0, 60),
+        logoUrl: /^https:\/\//.test(logo) ? logo.slice(0, 300) : "",
+        color: /^#[0-9a-f]{3,8}$/i.test(color) ? color : "",
+        website: /^https:\/\//.test(f.get("website") || "") ? f.get("website")!.slice(0, 200) : "",
+      };
+      await run(env, "UPDATE members SET branding_json = ?, updated_at = datetime('now') WHERE id = ?", JSON.stringify(branding), m.id);
+      return;
+    }
+    case "referral":
+      await recordReferral(env, (f.get("code") || "").trim(), m.id);
+      return;
+    case "audience":
+      await run(env, "UPDATE members SET audience = ? WHERE id = ?", module, m.id);
+      return;
+    default:
+      throw new HttpError(404, "Unknown action");
+  }
+}
+
+async function dashboard(env: Env, m: Member, expId: string, qs: URLSearchParams) {
+  const ent = await entitlements(env, m);
+  const monitors = await all<any>(env, "SELECT * FROM monitors WHERE member_id = ? AND active = 1 ORDER BY id", m.id);
+  const audits = await all<any>(env, "SELECT slug, domain, module, score, created_at FROM audits WHERE member_id = ? ORDER BY id DESC LIMIT 25", m.id);
+  const ref = await ensureRefCode(env, m.id);
+  const branding = m.branding_json ? JSON.parse(m.branding_json) : {};
+  const moduleOpts = (sel?: string | null) => MODULES.map((x) => `<option value="${x}"${x === sel ? " selected" : ""}>${MODULE_LABEL[x]}</option>`).join("");
+  const hidden = `<input type="hidden" name="exp" value="${escapeHtml(expId)}">`;
+  const msg = qs.get("err") ? `<div class="card" role="alert" style="border-color:#FECACA;background:#FEF2F2">${escapeHtml(qs.get("err"))}</div>` : qs.get("ok") ? `<div class="card" role="status" style="border-color:#B9E2DC;background:var(--tint)">Done.</div>` : "";
+  const planName = { anon: "Free", free: "Free", pro: "Pro", agency: "Agency" }[ent.plan];
+  const h2 = (t: string, sub = "") => `<h2 style="margin:0 0 4px;font-size:20px">${t}</h2>${sub ? `<p class="small muted" style="margin:0 0 12px">${sub}</p>` : ""}`;
+  const scorePill = (n: number | null) => n == null ? `<span class="small muted">pending</span>` : `<span class="band ${bandClass(n)}" style="font-size:12px;padding:3px 10px">${n} · ${escapeHtml(band(n).label)}</span>`;
+  const upgradeKey = ent.plan === "pro" ? "agency" : "pro";
+
+  const body = `${msg}
+<div class="card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+  <div><div class="small muted">Your plan</div><div style="font-family:var(--display);font-size:24px">${planName}</div>
+  <div class="small">${ent.auditsUsed}/${ent.auditsPerPeriod} audits this ${ent.period} · ${ent.monitorsUsed}/${ent.monitorsAllowed} monitored sites</div></div>
+  ${ent.plan !== "agency" ? `<a class="btn" target="_blank" rel="noopener" href="${env.SITE_URL}/go/${upgradeKey}?src=whop-app">Upgrade to ${upgradeKey === "pro" ? "Pro" : "Agency"}</a>` : ""}
+</div>
+
+<div class="card">${h2("Run an audit", "About 20 seconds. Every finding comes with its evidence and a one-line fix.")}
+<form method="post" action="../api/audit" class="row-gap" data-once>${hidden}
+  <input name="url" placeholder="example.com" required aria-label="Website" style="flex:2;min-width:200px"><select name="module" aria-label="Audit type" style="flex:1;min-width:180px">${moduleOpts(m.audience)}</select>
+  <button class="btn" type="submit">Check it</button></form></div>
+
+<div class="card">${h2("Monitored sites", `${ent.plan === "pro" || ent.plan === "agency" ? "Re-checked weekly." : "Re-checked monthly (weekly on Pro)."} You only get an email when something changes.`)}
+${monitors.length ? monitors.map((x) => `<div class="f" style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap">
+  <div><strong>${escapeHtml(x.domain)}</strong> <span class="muted small">${MODULE_LABEL[x.module as Module]}</span><br>
+  ${scorePill(x.last_score)} <span class="small muted">last check ${escapeHtml(x.last_run?.slice(0, 10) ?? "pending")}</span>
+  ${x.last_slug ? ` · <a class="small" target="_blank" rel="noopener" href="${env.SITE_URL}/r/${x.last_slug}">report</a>` : ""}</div>
+  <form method="post" action="../api/monitors/delete" data-confirm="Stop monitoring ${escapeHtml(x.domain)}?">${hidden}<input type="hidden" name="id" value="${x.id}"><button class="btn alt sm" type="submit">Remove</button></form></div>`).join("") : `<p class="muted">No sites yet. Add your own first, then a competitor or two.</p>`}
+<form method="post" action="../api/monitors" class="row-gap" style="margin-top:12px">${hidden}
+  <input name="url" placeholder="yoursite.com" required aria-label="Website to monitor" style="flex:2;min-width:200px"><select name="module" aria-label="Audit type" style="flex:1;min-width:180px">${moduleOpts(m.audience)}</select><button class="btn" type="submit">Add site</button></form></div>
+
+<div class="card">${h2("Recent reports")}
+${audits.length ? `<div style="overflow:auto"><table><tr><th align="left">Site</th><th align="left">Score</th><th align="left">Audit</th><th align="left">Date</th></tr>${audits.map((a) => `<tr><td><a target="_blank" rel="noopener" href="${env.SITE_URL}/r/${a.slug}">${escapeHtml(a.domain)}</a></td><td>${scorePill(a.score)}</td><td class="small">${MODULE_LABEL[a.module as Module]}</td><td class="small">${escapeHtml(a.created_at.slice(0, 10))}</td></tr>`).join("")}</table></div>` : `<p class="muted">None yet.</p>`}
+${ent.exports ? `<p style="margin:14px 0 0"><a class="btn alt sm" href="../api/export.csv">Export CSV</a></p>` : ""}</div>
+
+${ent.whiteLabel ? `<div class="card">${h2("White-label branding", "Reports you run here show your brand instead of ours, with no mention of TightBucket. Send clients the link or print to PDF.")}
+<form method="post" action="../api/branding" class="grid two" style="gap:10px">${hidden}
+<input name="name" placeholder="Agency name" value="${escapeHtml(branding.name || "")}" required aria-label="Agency name">
+<input name="logoUrl" placeholder="https://youragency.com/logo.png" value="${escapeHtml(branding.logoUrl || "")}" aria-label="Logo URL (https)">
+<input name="color" placeholder="#0F766E" value="${escapeHtml(branding.color || "")}" aria-label="Brand colour (hex)">
+<input name="website" placeholder="https://youragency.com" value="${escapeHtml(branding.website || "")}" aria-label="Website">
+<div><button class="btn" type="submit">Save branding</button></div></form></div>` : ""}
+
+${ent.exports ? `<div class="card">${h2("API key", "For the WordPress plugin, the Chrome extension, or your own scripts.")}<pre>${escapeHtml(await apiKeyFor(env, m.id))}</pre><p class="small muted" style="margin:8px 0 0"><code>POST ${env.SITE_URL}/api/v1/audits</code> with header <code>x-api-key</code>. Keep it secret.</p></div>` : ""}
+
+<div class="card">${h2("Share and earn", "Each person who joins through your link gives you +1 monitored site, up to 10.")}
+<pre>${env.SITE_URL}/?ref=${ref}</pre>
+<p class="small">Prefer cash? Our Whop affiliate program pays 30% recurring: <a target="_blank" rel="noopener" href="${env.SITE_URL}/partners">details</a>.</p>
+<form method="post" action="../api/referral" class="row-gap">${hidden}<input name="code" placeholder="Got a referral code?" aria-label="Referral code" style="flex:1;min-width:180px"><button class="btn alt" type="submit">Apply</button></form></div>`;
+  return html(layout(env, { title: `Your dashboard · ${BRAND.name}`, body, noindex: true, scripts: ["report.js"], navCta: false }));
+}
+
+async function exportCsv(env: Env, m: Member) {
+  const ent = await entitlements(env, m);
+  if (!ent.exports) throw new HttpError(402, "CSV export is on Pro and Agency.");
+  const rows = await all<any>(env,
+    `SELECT a.domain, a.module, a.score, a.created_at, a.slug, f.title, f.pass, f.severity, f.metric
+     FROM audits a JOIN findings f ON f.audit_id = a.id WHERE a.member_id = ? ORDER BY a.id DESC LIMIT 5000`, m.id);
+  // Quote every cell; neutralise spreadsheet formulas (CSV injection) by prefixing a quote.
+  const esc = (v: unknown) => { let t = String(v ?? ""); if (/^[=+\-@\t\r]/.test(t)) t = `'${t}`; return `"${t.replace(/"/g, '""')}"`; };
+  const csv = ["domain,module,score,date,report_url,check,pass,severity,metric",
+    ...rows.map((r) => [r.domain, r.module, r.score, r.created_at, `${env.SITE_URL}/r/${r.slug}`, r.title, r.pass ? "yes" : "no", r.severity, r.metric].map(esc).join(","))].join("\n");
+  return new Response(csv, { headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": "attachment; filename=tightbucket-reports.csv" } });
+}

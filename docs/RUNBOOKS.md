@@ -1,0 +1,84 @@
+# TightBucket runbooks
+
+Everything runs on crons. You show up for about **25 min/day + 45 min/week**, all from the cockpit (`/admin/`, installable as a phone app).
+
+## Daily loop (≈25 min, any time after 04:00 UTC when the daily cron has run)
+1. **Today tab → Gates (1 min).** Anything red is the only thing that matters today; follow its action text. Grey "insufficient" means there's not enough data yet, which is normal for weeks 1–4.
+2. **Inbox (5–8 min).** Replies are pre-sorted by intent (interested / pricing / link_request / question / not_now / wrong_person / unsubscribe / other). Rules decide first and the LLM decides only when the rules can't. Most come with a suggested reply; edit it and hit Send. Unsubscribes and bounces are handled automatically (opt-out recorded, contact suppressed).
+3. **Outreach (8–10 min, ≤15 people, set by `linkedin_daily_cap`).** Each card has a company, a score, a LinkedIn people-search link, and copy-paste text with `{firstName}`. Open the search, pick the right person, paste their name, copy, then send the connection request with **no note** (free accounts get only about 3 notes/month). Mark the card *Sent*. When someone accepts, mark *Accepted*, and the follow-up DM text appears (it includes their live report link).
+4. **Community (5 min).** Reddit/HN posts where someone describes the exact problem. Reply only when you're genuinely helping: answer first, link the free tool only if it directly answers the question. Skip anything else.
+5. **Privacy inbox (1 min).** Anything at hello@ asking to stop scanning a site, or to delete someone's data, goes into cockpit → **Privacy** the same day (see below). The promises are 2 business days for bot opt-outs and 30 days for deletions.
+6. **Content (2 min).** Approve/edit drafted posts; approved posts publish at the scheduled time via the LinkedIn API.
+
+## Weekly loop (Monday, ≈45 min)
+- **Gates tab → variant table.** Kill any A/B variant with ≥50 sends that's clearly worse; write one new challenger in `worker/src/outreach.ts` templates.
+- **Seeds.** Add 20–40 fresh companies per audience that's working, and 10 ATS boards.
+- **Partners.** Message 3–5 agencies/consultants/newsletter owners. The offer is white-label reports plus 30% recurring via Whop affiliates.
+- **Monthly (1st):** the data report ("State of [audience] leaks, Month") is drafted automatically. Proofread it, publish it, and pitch it to 3 newsletters/journalists. It's the backlink engine.
+
+## Incidents
+
+### Gmail stopped sending (Gates: "Gmail connected" = stop)
+Cause: the refresh token was revoked or expired. That happens after a password change, when you remove app access, or if the OAuth app was left in *Testing* (7-day expiry).
+1. Google Cloud → OAuth consent screen: confirm **In production**.
+2. Cockpit → Health → **Reconnect Gmail** (same account as before).
+3. The outbox resumes on the next 10-min run. Nothing is lost, because pending mail waits in D1. Transactional mail goes first.
+
+### Whop webhook disabled
+Symptom: Health → Webhooks shows no events for a day while Whop shows sales, or Whop emails you that the endpoint is disabled (this happens after about 72 h of failures).
+1. Fix the cause. Usually that's a deploy error (check `/api/health`) or a rotated secret (`WHOP_WEBHOOK_SECRET` must match the `ws_…` value).
+2. Re-enable it in the Whop dashboard, or `curl -X PATCH https://api.whop.com/api/v1/webhooks/{id} -H "Authorization: Bearer $WHOP_API_KEY" -H 'content-type: application/json' -d '{"enabled":true}'`.
+3. Send a test event, then reconcile. The member area checks *access* live through the Whop API, so nobody gets locked out. The *plan tier* (free/pro/agency), though, comes from webhook events. For anyone who bought during the outage, compare Whop → Memberships with `npx wrangler d1 execute tightbucket --remote --command "SELECT whop_user_id, plan, status FROM members ORDER BY updated_at DESC LIMIT 50"`, and fix mismatches with an `UPDATE members SET plan = 'pro' WHERE whop_user_id = '…'`.
+
+### Cold bounce gate tripped (kill_cold auto-set to 1)
+Bounces above 5% over 14 days hurt your Gmail reputation for *all* mail, so cold sending pauses automatically.
+1. Health → Errors / Inbox bounces: find the source (usually guessed or old addresses).
+2. Only send cold to Hunter-verified or opt-in addresses; remove the bad source.
+3. Wait 7 days, then untick `kill_cold`. Restart at about 10/day for a week before going back to `EMAIL_CAP_COLD`.
+
+### LinkedIn token expiring (Gates: "LinkedIn token" warn)
+Tokens last about 60 days. Cockpit → Health → Connect LinkedIn (30 seconds). Posts scheduled while it's expired are marked *failed*; use **Post now** after reconnecting.
+
+### Worker CPU limit (errors mention "exceeded CPU" or the cron stops updating `last_cron_*`)
+The free plan gives 10 ms of CPU per invocation. HTML parsing of very heavy pages is the usual culprit.
+1. Health → Errors to find the job type.
+2. Short term: lower the audits per slot in `worker/src/cron.ts` (default 3).
+3. Proper fix: Workers Paid, $5/mo (30 s CPU, 1,000 subrequests). That's the only paid upgrade this design should ever need.
+
+### Email reputation emergency (spam complaints, Gmail warning)
+Tick **kill_email** in Health. That stops all sending immediately, including transactional, so untick it as soon as you've found the cause. Review the last 50 sent items in the outbox.
+
+### "My score is wrong" (customer complaint)
+Open the report. Every finding stores the metric and evidence it was based on. If the check misfired, fix it in `worker/src/audit/checks/`, add a fixture test, and bump `CHECKS_VERSION`. Then re-run the audit from the cockpit and reply with the new link. These complaints are great sources for test cases.
+
+### Rotating secrets
+`APP_SECRET` rotation invalidates **all API keys and unsubscribe links**. Avoid it unless the secret leaked; if you do rotate, email Pro/Agency members to get new keys from the Whop app. All other secrets can be rotated freely with `wrangler secret put`.
+
+## Privacy requests (promised on /privacy and /bot)
+
+### "Stop scanning my site" (bot opt-out, promised within 2 business days)
+Cockpit → Privacy → enter the domain (any form: `https://www.example.com/page` normalises to `example.com`) → **Block**. From then on, the audit API refuses that domain for everyone, including the cron and partners, and existing queued jobs for it are skipped. Reply: "Done: TightBucket will no longer fetch example.com. Sorry for the noise." Site owners can also self-serve by following the instructions on `/bot`.
+
+### "Delete my data" (promised within 30 days)
+Most people use the delete link in the footer of every email, which is instant and self-serve. For requests by email: cockpit → Privacy → enter the address → **Delete**. This removes the subscriber, contact, outbox, inbox and sequence rows and keeps a hashed suppression entry, so they're never emailed again. An **active paying member** is kept, because Whop holds the billing relationship: tell them to cancel on Whop first, then run Delete again. Reply confirming the number of records removed. The `deletion_requests` table logs a count only, never the address.
+
+### Retention sweep
+It runs in the daily cron (`retentionSweep`): IP counters older than 35 days and reports older than 24 months are removed automatically. If you change these numbers, change `/privacy` in the same commit.
+
+## Shopify app
+
+### Merchants see "Something went wrong. Please reopen the app"
+Usually the token exchange failed. Check `npx wrangler tail tightbucket-shopify`.
+- `401` from Shopify: the app was uninstalled, or `SHOPIFY_API_SECRET` was rotated. The next page load re-runs token exchange automatically. If the secret changed, update it with `wrangler secret put … -c integrations/shopify-app/wrangler.toml`.
+- Audits fail with "limit"/429 after a few installs: `ENGINE_INTERNAL_KEY` on the Shopify Worker doesn't equal `INTERNAL_API_KEY` on the main Worker, so the engine is treating the app as an anonymous visitor (5 audits/day). Set both to the same value.
+
+### Billing looks wrong
+The plan syncs from the `app_subscriptions/update` webhook *and* on every app load (`currentAppInstallation.activeSubscriptions`), so opening the app inside the store fixes drift. `BILLING_TEST="true"` creates test charges; set it to `"false"` only after the listing is approved.
+
+## Releases
+
+### Main site and Worker
+Push to `main`. CI runs tests, does an end-to-end boot with a browser crawl, deploys, then smoke-tests production. If production looks broken, run `cd worker && npx wrangler rollback` first and debug second.
+
+### Chrome extension or WordPress plugin update
+Bump the version (`manifest.json`, or plugin header `Version` + readme `Stable tag`), run `npm run package`, then upload the new zip (Chrome) or `svn cp trunk tags/X.Y.Z` (WordPress). The API they call is versioned (`/api/v1`), so old installs keep working. Never make a breaking change to `/api/v1` or `/api/audit` response fields; add new fields instead.

@@ -1,0 +1,92 @@
+# TightBucket
+
+**Stop pouring traffic into a leaky bucket.** [tightbucket.com](https://tightbucket.com)
+
+TightBucket finds where a website leaks revenue (speed, pricing clarity, forms, proof, email deliverability), scores it out of 100, and ranks the fixes by impact. One brand serves four audiences, each with its own audit, free tools and upgrade path:
+
+| Audience | Audit | Free tools |
+|---|---|---|
+| E-commerce | `/store-audit` | Shopify speed test, cart-abandonment calculator |
+| SaaS founders | `/saas-audit` | Pricing-page grader, churn-risk scorer, SaaS churn calculator |
+| Sales directors | `/pipeline-audit` | DMARC checker, cold-email grader, demo-form grader, lead-list prioritiser, pipeline-velocity calculator |
+| Agencies | `/agency-audit` | Cold-email grader, lead-list prioritiser, plus white-label reports and a 30% recurring partner programme |
+
+Everything runs on **one Cloudflare Worker on the free tier**: static site, API, report pages, Whop member app, admin cockpit, webhooks and cron. Checkout is on **Whop**, and email goes through the **Gmail API**. A human is needed for about 25 minutes a day, through a phone-installable cockpit.
+
+```
+                ┌──────────────────── inbound "flower" ─────────────────────┐
+  SEO landers · 10 free tools · share cards + score badges · open methodology
+  Chrome extension · WordPress plugin · Shopify app · data reports · Whop Discover
+                └──────────────────────────┬────────────────────────────────┘
+                                           ▼
+  instant audit (/api/audit) ──► report /r/:slug ──► email capture ──► nurture (Gmail API)
+                                           │                                │
+  cron 04:00 UTC: hiring/community signals ──► audits ──► touches (cockpit; LinkedIn stays manual)
+                                           ▼                                ▼
+                     /go/pro → Whop checkout ──► webhook ──► member + Whop app (monitors, API key, white-label)
+```
+
+## Products
+| Plan | Price | Includes | Sold on |
+|---|---|---|---|
+| Anonymous | free | 5 instant audits/day, all browser tools and calculators | |
+| TightBucket Free | $0 | 3 audits/mo, 1 monthly monitor, report history | Whop |
+| TightBucket Pro | $39/mo | 500 audits/mo, 5 weekly monitors, CSV export, API key (`tb_…`) for the extension and plugin | Whop |
+| TightBucket Agency | $149/mo | 25 monitors, white-label reports, API, partner terms | Whop |
+| Fix Sprint | from $300 | Done-for-you fixes for the top leaks, scoped first | Whop |
+| Shopify Pro | $19/mo | Weekly store re-checks and alerts, inside Shopify admin | Shopify Billing |
+
+Referrals: +1 monitor per activated referral (max 10).
+
+## Quick start
+```bash
+npm install
+npm run dev          # http://localhost:8787 · cockpit /admin/ · no Cloudflare login needed
+npm run check        # typecheck + 81 tests + methodology drift
+node scripts/smoke.mjs http://localhost:8787 --browser   # HTTP checks + headless crawl for JS/CSP errors
+npm run package      # store-ready zips + art + listing copy → release/
+npm run deploy       # build → preflight → migrations → deploy (or push to main)
+```
+Going live: **[docs/SETUP.md](docs/SETUP.md)**. Daily and weekly loops and incident playbooks: **[docs/RUNBOOKS.md](docs/RUNBOOKS.md)**. Brand rules: **[docs/BRAND.md](docs/BRAND.md)**.
+
+## Repo map
+| Path | What |
+|---|---|
+| `brand/` | `brand.json` is the single source of truth: name, colours, bands, modules, products, store names. Also holds the logo SVGs and generators. |
+| `worker/src/index.ts` | Router: public API, reports, Whop app, webhooks, OAuth, admin API, `/go/*`, `/p/*`. Static assets are the fallback. |
+| `worker/src/audit/` | Fetch (SSRF-guarded) → extract → weighted checks in 4 modules, plus PageSpeed and DNS. Honours bot opt-outs. |
+| `worker/src/api/` | `/api/audit` (anonymous, IP-limited) and `/api/v1` (API key: `GET /me`, `POST /audits`, `GET /audits/:slug`) |
+| `worker/src/mail/` | Gmail OAuth, MIME, priority outbox with budgets, reply triage, sequences, digest, unsubscribe and delete links |
+| `worker/src/growth/` | Share cards, badges, compare, programmatic pages, data report, referrals, content drafts |
+| `worker/src/whop/`, `webhooks/` | Whop app iframe (ES256 JWT via JWKS), entitlements, Standard-Webhooks verification and dedupe |
+| `worker/src/lib/` | Security headers/CSP, SSRF guard, body limits, privacy (deletion, opt-outs, retention), crypto |
+| `worker/src/admin/` | Cockpit API behind Cloudflare Access (JWT verified in the Worker too, with a same-origin check) |
+| `worker/migrations/` | D1 schema 0001–0003 |
+| `apps/web/` | Static site: hub, 4 audit landers, 7 tools, 3 calculators, pricing, partners, benchmarks, methodology, privacy, terms, bot |
+| `apps/cockpit/` | PWA at `/admin/`: Today, Outreach, Inbox, Community, Content, Gates, Seeds, Privacy, Health |
+| `integrations/chrome-extension/` | MV3 "TightBucket: Website Leak Checker" |
+| `integrations/wordpress-plugin/tightbucket-leak-monitor/` | WordPress.org plugin "TightBucket Leak Monitor" |
+| `integrations/shopify-app/` | "TightBucket: Store Leak Audit", a separate Worker using managed install, token exchange and Shopify Billing |
+| `checks-oss/` | Generated public methodology, published as `tightbucket-checks`. CI fails if it drifts from the code. |
+| `scripts/` | `build-web`, `dev`, `preflight`, `smoke`, `package`, `brand-assets` |
+
+## Production hardening (what's in place)
+- **Security:**
+  - Strict CSP with no inline scripts, enforced by preflight. HSTS, `frame-ancestors 'none'` (Whop and Shopify views allow only their hosts), and `nosniff` with a referrer policy.
+  - SSRF guard on every fetch: no private, loopback or metadata IPs, and no odd ports or redirects into them.
+  - Request body limits, same-origin checks on admin writes, and timing-safe comparisons. Webhook replay windows and dedupe.
+  - API keys are HMAC-derived (`tb_<member>_<mac>`).
+- **Privacy:**
+  - Every email carries unsubscribe and delete links, with hashed suppression kept after deletion.
+  - Bot opt-out on `/bot` plus cockpit handling. Automatic retention sweep (IP counters 35 days, reports 24 months).
+  - No cookies, and cookieless analytics.
+- **Reliability:**
+  - Priority email budgets under Gmail limits, plus kill switches (`kill_email`, `kill_cold`) and an auto-tripping cold-bounce gate.
+  - Job retries with backoff, while permanent 4xx failures stop immediately. Error log and daily owner digest.
+- **Shipping:** CI runs typecheck, tests, PHP lint, a full build, a local end-to-end boot with a browser crawl, then deploys and smoke-tests production. Preflight blocks deploys with placeholders, `DEV_MODE`, stale builds or missing secrets. `wrangler rollback` restores the previous version in seconds.
+
+## Before you take money
+- Register **tightbucket.com** and finish every step in [docs/SETUP.md](docs/SETUP.md) (preflight enforces most of it).
+- Have a lawyer review `/privacy` and `/terms`. They are complete drafts that match what the code does, but they aren't legal advice.
+- After the first real Whop payment, check that `payments.amount_cents` looks right.
+- Workers Free allows 10 ms of CPU per request. If logs show `exceeded CPU` on heavy pages, Workers Paid ($5/mo) is the only upgrade this design needs.

@@ -1,0 +1,30 @@
+# TightBucket: Store Leak Audit (Shopify embedded app). Served at https://shopify.tightbucket.com
+name = "tightbucket-shopify"
+main = "src/index.ts"
+compatibility_date = "2025-09-01"
+workers_dev = false
+routes = [{ pattern = "shopify.tightbucket.com", custom_domain = true }]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "tightbucket"
+database_id = "REPLACE_WITH_D1_ID"   # same DB as the main worker (migrations 0002 + 0003)
+
+# Calls the main engine Worker directly (no public-internet hop, no shared-IP rate limit).
+[[services]]
+binding = "ENGINE"
+service = "tightbucket"
+
+[observability]
+enabled = true
+
+[vars]
+ENGINE_URL = "https://tightbucket.com"
+SHOPIFY_API_VERSION = "2025-10"
+PRO_PRICE_USD = "19.00"
+TRIAL_DAYS = "7"
+BILLING_TEST = "true"     # set "false" once the listing is approved
+
+# Secrets (npx wrangler secret put NAME -c integrations/shopify-app/wrangler.toml):
+#   SHOPIFY_API_KEY, SHOPIFY_API_SECRET, TOKEN_ENC_KEY (random 32+ chars),
+#   ENGINE_INTERNAL_KEY (must equal the main worker's INTERNAL_API_KEY secret)
