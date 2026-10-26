@@ -21,6 +21,7 @@ import { SmtpSession } from "../mail/smtp";
 import { ImapSession } from "../mail/imap";
 import { buildMime } from "../mail/mime";
 import { coldBlocker } from "../outreach";
+import { ownerNameMissing } from "../lib/identity";
 
 /** Cockpit API (/admin/api/*). Static cockpit UI is served from /admin/ (apps/cockpit → dist/admin). */
 const r = new Router<Env>();
@@ -71,9 +72,10 @@ r.post("/admin/api/touches/:id", async (q, env, _c, p) => {
   const tid = id(p);
   const t = await first<{ company_id: number; contact_id: number | null }>(env, "SELECT company_id, contact_id FROM touches WHERE id = ?", tid);
   if (!t) throw new HttpError(404, "Touch not found");
-  await run(env, "UPDATE touches SET status = ?, sent_at = CASE WHEN ? = 'sent' THEN datetime('now') ELSE sent_at END WHERE id = ?", b.status, b.status, tid);
+  // Validate everything before the first write: a 400 must leave the card unchanged.
   const name = text(b.contactName, 200, "contactName"), li = text(b.linkedinUrl, 500, "linkedinUrl");
   if (li && !/^https:\/\/([a-z]+\.)?linkedin\.com\//i.test(li)) throw new HttpError(400, "linkedinUrl must be a linkedin.com link");
+  await run(env, "UPDATE touches SET status = ?, sent_at = CASE WHEN ? = 'sent' THEN datetime('now') ELSE sent_at END WHERE id = ?", b.status, b.status, tid);
   if ((name || li) && !t.contact_id) { // attach once; later status changes on the same card must not duplicate the contact
     const c = await first<{ id: number }>(env, "INSERT INTO contacts (company_id, name, linkedin_url, email_source) VALUES (?, ?, ?, 'manual') RETURNING id", t.company_id, name, li);
     await run(env, "UPDATE touches SET contact_id = ? WHERE id = ?", c?.id ?? null, tid);
@@ -348,7 +350,7 @@ export async function adminApi(req: Request, env: Env, ctx: ExecutionContext): P
     // Sliding session: an active cockpit keeps its cookie fresh; idle for 12 h → sign in again.
     const extra: Record<string, string> = { "cache-control": "no-store" };
     if (who.method === "owner-login") extra["set-cookie"] = sessionCookie(await issueSession(env));
-    return json({ ...who, name: env.OWNER_NAME }, 200, extra);
+    return json({ ...who, name: ownerNameMissing(env) ? "Owner" : env.OWNER_NAME }, 200, extra);
   }
   const m = r.match(req.method, path);
   if (!m) throw new HttpError(404, "Not found");

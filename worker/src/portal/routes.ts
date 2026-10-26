@@ -27,7 +27,7 @@ import { sendTransactional } from "../mail/sequences";
  *
  *  Abuse limits: LOGIN_RL burst guard (5/min per IP); 20 failed passwords per IP per day; 10 per account per day
  *  (then that account's password sign-in pauses until midnight UTC; email link and Whop still work); 5 email links
- *  per address per day. Counters live in `usage` under ip: keys, which the retention sweep prunes. */
+ *  per address per day and 60 in total per day. Counters live in `usage` under ip: keys, which the retention sweep prunes. */
 
 const COOKIE = "tb_member";
 const OAUTH_COOKIE = "tb_oauth";
@@ -36,6 +36,10 @@ const LINK_TTL = 30 * 60;
 const IP_FAIL_MAX = 20;
 const ACCOUNT_FAIL_MAX = 10;
 const LINKS_PER_DAY = 5;
+// All addresses together: sign-in links go out on the transactional lane, whose hourly cap is shared with replies
+// and receipts (inbox.lv: 15/h). Generous for real members, but a script cycling many member addresses can't
+// crowd out everything else.
+const LINKS_GLOBAL_PER_DAY = 60;
 const MIN_PASSWORD = 10;
 // Same cost as a real check, so "no such account" and "wrong password" take the same time.
 const DUMMY_HASH = "pbkdf2$100000$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
@@ -84,15 +88,17 @@ export async function portalApp(req: Request, env: Env, ctx: ExecutionContext, p
   const seg = path.replace(/^\/app\/?/, "").split("/").filter(Boolean);
   const route = seg.join("/");
   const post = req.method === "POST";
+  // HEAD = GET without a body (link checkers, uptime monitors). Not for the Whop OAuth hops, which have side effects.
+  const get = req.method === "GET" || req.method === "HEAD";
   if (post) assertOwnOrigin(req, env);
 
-  if (route === "login" && req.method === "GET") {
+  if (route === "login" && get) {
     if (await currentMember(req, env)) return go("/app/");
     return loginPage(env, new URL(req.url).searchParams);
   }
   if (route === "auth/password" && post) return passwordLogin(req, env);
   if (route === "auth/email" && post) return emailLink(req, env);
-  if (route === "auth/link" && req.method === "GET") return linkConfirm(env, new URL(req.url).searchParams.get("t") || "");
+  if (route === "auth/link" && get) return linkConfirm(env, new URL(req.url).searchParams.get("t") || "");
   if (route === "auth/link" && post) return linkConsume(req, env);
   if (route === "auth/whop" && req.method === "GET") return whopStart(req, env);
   if (route === "auth/whop/callback" && req.method === "GET") return whopCallback(req, env, ctx);
@@ -119,8 +125,8 @@ export async function portalApp(req: Request, env: Env, ctx: ExecutionContext, p
       return go(`/app/?err=${encodeURIComponent(e instanceof HttpError ? e.message : "Something went wrong")}`);
     }
   }
-  if (route === "api/export.csv" && req.method === "GET") return exportCsv(env, m);
-  if (route === "" && req.method === "GET") return portalDashboard(env, m, new URL(req.url).searchParams);
+  if (route === "api/export.csv" && get) return exportCsv(env, m);
+  if (route === "" && get) return portalDashboard(env, m, new URL(req.url).searchParams);
   throw new HttpError(404, "Not found");
 }
 
@@ -237,7 +243,8 @@ async function emailLink(req: Request, env: Env): Promise<Response> {
     ORDER BY CASE WHEN status IN ('active','trialing','past_due') AND plan != 'free' THEN 0 ELSE 1 END, id DESC LIMIT 1`, email);
   if (m?.email) {
     const sent = await bumpUsage(env, `ip:link-${(await sha256Hex(email)).slice(0, 24)}`, "day");
-    if (sent <= LINKS_PER_DAY) {
+    if (sent <= LINKS_PER_DAY && (await getUsage(env, "ip:links-global", "day")) < LINKS_GLOBAL_PER_DAY) {
+      await bumpUsage(env, "ip:links-global", "day");
       const t = await signToken(env.APP_SECRET, { k: "mlink", m: m.id, iat: Math.floor(Date.now() / 1000) }, LINK_TTL);
       const first_ = (m.name || "").trim().split(/\s+/)[0] || "there";
       await sendTransactional(env, "login_link", m.email, { name: first_, link: `${siteOrigin(env, req)}/app/auth/link?t=${encodeURIComponent(t)}` }, { memberId: m.id });

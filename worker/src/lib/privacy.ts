@@ -1,5 +1,5 @@
 import type { Env } from "../env";
-import { first, run } from "./db";
+import { all, first, run } from "./db";
 import { HttpError } from "./http";
 
 /** Privacy-policy commitments, implemented. Keep docs (apps/web/pages.mjs → /privacy) and this file in sync. */
@@ -33,9 +33,11 @@ export async function deleteDataFor(env: Env, rawEmail: string): Promise<{ rows:
   rows += changes(await run(env, "DELETE FROM contacts WHERE lower(email) = ?", email));
   rows += changes(await run(env, "DELETE FROM email_threads WHERE lower(from_email) = ?", email));
   rows += changes(await run(env, "DELETE FROM outbox WHERE to_email = ?", email));
-  const member = await first<{ id: number; status: string; plan: string }>(env, "SELECT id, status, plan FROM members WHERE lower(email) = ?", email);
-  const activeMember = !!member && ["active", "trialing", "past_due"].includes(member.status) && member.plan !== "free";
-  if (member && !activeMember) {
+  // Every account with this address (a Whop member row and an owner-comped portal row can share one).
+  const members = await all<{ id: number; status: string; plan: string }>(env, "SELECT id, status, plan FROM members WHERE lower(email) = ?", email);
+  let activeMember = false;
+  for (const member of members) {
+    if (["active", "trialing", "past_due"].includes(member.status) && member.plan !== "free") { activeMember = true; continue; }
     await run(env, "UPDATE monitors SET active = 0 WHERE member_id = ?", member.id);
     // Also signs the member out everywhere and drops their portal password (the account can no longer be reached by email).
     rows += changes(await run(env, "UPDATE members SET email = NULL, branding_json = NULL, password_hash = NULL, session_ver = session_ver + 1 WHERE id = ?", member.id));

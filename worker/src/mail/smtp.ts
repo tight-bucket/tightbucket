@@ -93,7 +93,11 @@ export class SmtpSession {
       if (!ok.includes(r.code)) {
         // Leave the session usable for the next message after a per-message failure (including a rejected DATA or a
         // refused body: without RSET the next MAIL FROM can hit "503 bad sequence" and the whole lane looks broken).
-        if (stage === "rcpt" || stage === "mail" || stage === "data" || stage === "body") { await this.c.write("RSET\r\n"); await readReply(this.c).catch(() => null); }
+        // Best effort: if the server already hung up, the classified error below must still win (a 550 bad recipient
+        // has to fail + suppress the address, not be retried as a "connection" problem).
+        if (stage === "rcpt" || stage === "mail" || stage === "data" || stage === "body") {
+          try { await this.c.write("RSET\r\n"); await readReply(this.c); } catch { /* session is dead; the next send reconnects */ }
+        }
         throw classify(stage, r);
       }
       return r;

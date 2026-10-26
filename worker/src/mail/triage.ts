@@ -19,6 +19,15 @@ export const INTENTS = ["interested", "pricing", "link_request", "not_now", "uns
 export type Intent = (typeof INTENTS)[number];
 
 /** The reply's own words, before any quoted original (works on Gmail's one-line snippets too). */
+/** An explicit erasure request ("delete my data", "erase my details", "remove all my information", "GDPR deletion").
+ *  Deletion is irreversible, so a bare "delete" in an unsubscribe reply ("how do I delete a monitor?") never triggers it. */
+export function wantsErasure(subject: string, own: string): boolean {
+  // Our link-free footer promises: reply "delete" and we erase your details.
+  if (/^(please\s+)?(delete|erase)(\s+(me|it|them|please))?[\s.!]*$/i.test(own.trim())) return true;
+  const t = `${subject} ${own}`;
+  return /\b(delete|erase|remove|wipe|purge)\s+(all\s+)?(of\s+)?(my|our)\s+(personal\s+)?(data|details|info|information|records|contact details|email address)\b/i.test(t)
+    || /\b(right to (be forgotten|erasure)|gdpr (deletion|erasure|request))\b/i.test(t);
+}
 const ownWords = (s: string) => freshText(s).split(/\s(?:On\s.{4,90}wrote:|-----Original Message-----|From:\s)/i)[0].trim();
 
 /** Rule-first intent detection (cheap, deterministic); LLM only when rules don't decide. */
@@ -180,7 +189,7 @@ async function act(env: Env, x: Acted) {
   switch (x.intent) {
     case "unsubscribe":
       await optOut(env, x.from, "reply");
-      if (/\b(delete|erase)\b/i.test(ownWords(x.snippet))) await deleteDataFor(env, x.from);
+      if (wantsErasure(x.subject, ownWords(x.snippet))) await deleteDataFor(env, x.from);
       await done();
       if (x.mailbox) await enforceLaneHealth(env, x.mailbox);
       return;

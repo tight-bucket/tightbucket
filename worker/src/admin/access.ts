@@ -10,7 +10,7 @@ const accessConfigured = (env: Env) =>
   !!env.ACCESS_TEAM_DOMAIN && !!env.ACCESS_AUD && !/REPLACE/.test(env.ACCESS_TEAM_DOMAIN + env.ACCESS_AUD);
 
 /** Who may call /admin/api/*. Accepted, in order:
- *   1. Built-in owner login session cookie (password + authenticator code), see owner-auth.ts
+ *   1. Built-in owner login session cookie (password; an authenticator code only if OWNER_TOTP_SECRET is set), see owner-auth.ts
  *   2. Cloudflare Access JWT (optional alternative, free ≤50 users), verified here as well as at the edge
  *   3. Local dev with no owner login configured (never on a production host) */
 export async function requireAdmin(req: Request, env: Env): Promise<AdminIdentity> {

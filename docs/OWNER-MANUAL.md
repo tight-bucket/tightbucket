@@ -197,7 +197,9 @@ link there.
   5 minutes, they work once, for 30 minutes). Password sign-in pauses for the rest of the UTC day after 10 wrong tries.
 - **Give someone a free account** (a partner, a reviewer, yourself):
   `node scripts/comp-member.mjs --email them@example.com --plan agency --name "Name" --remote`. It prints a password.
-  Comped accounts don't count as revenue anywhere and Whop never changes them. Re-run it to reset the password.
+  Comped accounts don't count as revenue anywhere. Whop can only raise them: if the person signs in with Whop and buys
+  a bigger plan they get it, and when that ends they drop back to the comped plan, never to free. Re-run it to reset
+  the password (or change the comped plan).
 
 Point them to these:
 

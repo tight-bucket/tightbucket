@@ -63,9 +63,13 @@ export function extract(evt: any) {
 
 const RANK: Record<string, number> = { free: 0, pro: 1, agency: 2 };
 const LIVE = ["active", "trialing", "past_due"];
-type MemberRow = { id: number; plan: string; status: string; email: string | null; audience: string | null; whop_membership_id: string | null };
+type MemberRow = { id: number; plan: string; status: string; email: string | null; audience: string | null; whop_membership_id: string | null; comped: number; comp_plan: string | null };
+const MEMBER_COLS = "id, plan, status, email, audience, whop_membership_id, comped, comp_plan";
 const getMember = (env: Env, userId: string) =>
-  first<MemberRow>(env, "SELECT id, plan, status, email, audience, whop_membership_id FROM members WHERE whop_user_id = ?", userId);
+  first<MemberRow>(env, `SELECT ${MEMBER_COLS} FROM members WHERE whop_user_id = ?`, userId);
+/** Owner-comped accounts keep their comp plan whatever Whop says (see migration 0008). */
+const compFloor = (m: Pick<MemberRow, "comped" | "comp_plan">) => (m.comped && m.comp_plan && RANK[m.comp_plan] !== undefined ? m.comp_plan : null);
+const higher = (a: string | null | undefined, b: string | null | undefined) => ((RANK[a ?? ""] ?? -1) >= (RANK[b ?? ""] ?? -1) ? a : b) ?? "free";
 
 /** Make sure the member row exists and has fresh contact details, WITHOUT touching plan or status. */
 async function touchMember(env: Env, x: ReturnType<typeof extract>): Promise<MemberRow> {
@@ -101,16 +105,21 @@ async function recompute(env: Env, m: MemberRow, reactivate: boolean): Promise<M
   const live = await all<{ whop_membership_id: string; plan: string }>(env,
     "SELECT whop_membership_id, plan FROM memberships WHERE member_id = ? AND status = 'active'", m.id);
   const best = live.sort((p, q) => (RANK[q.plan] ?? 0) - (RANK[p.plan] ?? 0))[0];
-  if (best) {
+  const floor = compFloor(m);
+  if (floor) {
+    // Comped: the better of the comp and any live purchase; always active (there's no payment state to track).
+    await run(env, "UPDATE members SET plan = ?, status = 'active', whop_membership_id = ?, updated_at = datetime('now') WHERE id = ?",
+      higher(best?.plan, floor), best?.whop_membership_id ?? m.whop_membership_id, m.id);
+  } else if (best) {
     // A membership (re)becoming valid means it's paid up: clear past_due. Otherwise keep the payment state we know.
     const status = reactivate || best.plan !== m.plan || !LIVE.includes(m.status) ? "active" : m.status;
     await run(env, "UPDATE members SET plan = ?, status = ?, whop_membership_id = ?, updated_at = datetime('now') WHERE id = ?", best.plan, status, best.whop_membership_id, m.id);
   } else {
     await run(env, "UPDATE members SET plan = 'free', status = 'inactive', updated_at = datetime('now') WHERE id = ?", m.id);
   }
-  const plan = best?.plan ?? "free";
+  const plan = floor ? higher(best?.plan, floor) : best?.plan ?? "free";
   if ((RANK[plan] ?? 0) < (RANK[m.plan] ?? 0)) await pauseExtraMonitors(env, m.id, plan);
-  return (await first<MemberRow>(env, "SELECT id, plan, status, email, audience, whop_membership_id FROM members WHERE id = ?", m.id))!;
+  return (await first<MemberRow>(env, `SELECT ${MEMBER_COLS} FROM members WHERE id = ?`, m.id))!;
 }
 
 /** Keep the plan's allowance (+ referral bonus) of monitors, oldest first; pause the rest. */
@@ -132,7 +141,7 @@ async function grant(env: Env, x: ReturnType<typeof extract>, plan: string): Pro
   } else {
     // No membership id: we can't tell memberships apart, so never let this event lower a live plan.
     if (before && LIVE.includes(before.status) && (RANK[plan] ?? 0) < (RANK[before.plan] ?? 0)) return { before, after: m, changed: false };
-    await run(env, "UPDATE members SET plan = ?, status = 'active', updated_at = datetime('now') WHERE id = ?", plan, m.id);
+    await run(env, "UPDATE members SET plan = ?, status = 'active', updated_at = datetime('now') WHERE id = ?", higher(plan, compFloor(m)), m.id);
     after = (await getMember(env, x.userId))!;
   }
   return { before, after, changed: !before || before.plan !== after.plan || !LIVE.includes(before.status) };
@@ -143,7 +152,13 @@ async function revoke(env: Env, x: ReturnType<typeof extract>, plan: string | nu
   if (!x.userId) throw new Error("event without user id");
   const m = await touchMember(env, x);
   if (await setMembership(env, m.id, x, plan, false)) { await recompute(env, m, false); return; }
-  // No membership id (shouldn't happen with Whop's payloads): fall back to ending the current plan.
+  // No membership id (shouldn't happen with Whop's payloads): fall back to ending the current plan (comped → the comp).
+  const floor = compFloor(m);
+  if (floor) {
+    await run(env, "UPDATE members SET plan = ?, status = 'active', updated_at = datetime('now') WHERE id = ?", floor, m.id);
+    if ((RANK[floor] ?? 0) < (RANK[m.plan] ?? 0)) await pauseExtraMonitors(env, m.id, floor);
+    return;
+  }
   await run(env, "UPDATE members SET plan = 'free', status = 'inactive', updated_at = datetime('now') WHERE id = ?", m.id);
   if (m.plan !== "free") await pauseExtraMonitors(env, m.id, "free");
 }
@@ -186,14 +201,16 @@ export async function handleEvent(env: Env, evt: any) {
       // A payment can arrive before its membership event: create the member row so the payment is linked.
       const member = x.userId ? await touchMember(env, x) : null;
       const cents = x.amount == null || !Number.isFinite(Number(x.amount)) ? null : Math.round(Number(x.amount) * 100);
-      await run(env,
+      // Without a payment id the row can't be deduplicated (NULL never conflicts), so Whop's retries would double it.
+      if (x.paymentId) await run(env,
         "INSERT INTO payments (whop_payment_id, member_id, amount_cents, currency, status, plan_id) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(whop_payment_id) DO UPDATE SET status = excluded.status, member_id = COALESCE(payments.member_id, excluded.member_id)",
         x.paymentId, member?.id ?? null, cents, String(x.currency || "usd").slice(0, 8), x.type === "payment.succeeded" ? "succeeded" : "failed", x.planId);
       if (!member) return;
       // Only a payment for the plan the member is actually on affects that plan (a failed Sprint charge doesn't).
-      const forCurrentPlan = member.plan !== "free" && (!mapped || mapped === member.plan);
+      // Comped accounts have no payment state: a failed charge for something else never marks them past due.
+      const forCurrentPlan = member.plan !== "free" && (!mapped || mapped === member.plan) && !compFloor(member);
       if (x.type === "payment.succeeded") {
-        await activateReferral(env, member.id);
+        if (cents == null || cents > 0) await activateReferral(env, member.id); // a $0 "payment" (free plan) isn't a paid conversion
         if (forCurrentPlan && member.status === "past_due") await run(env, "UPDATE members SET status = 'active' WHERE id = ?", member.id);
       } else if (forCurrentPlan && LIVE.includes(member.status)) {
         await run(env, "UPDATE members SET status = 'past_due' WHERE id = ?", member.id);

@@ -282,5 +282,5 @@ export async function exportCsv(env: Env, m: Member) {
   const esc = (v: unknown) => { let t = String(v ?? ""); if (/^[=+\-@\t\r]/.test(t)) t = `'${t}`; return `"${t.replace(/"/g, '""')}"`; };
   const csv = ["domain,module,score,date,report_url,check,pass,severity,metric",
     ...rows.map((r) => [r.domain, r.module, r.score, r.created_at, `${env.SITE_URL}/r/${r.slug}`, r.title, r.pass ? "yes" : "no", r.severity, r.metric].map(esc).join(","))].join("\n");
-  return new Response(csv, { headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": "attachment; filename=tightbucket-reports.csv" } });
+  return new Response(csv, { headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": "attachment; filename=tightbucket-reports.csv", "cache-control": "private, no-store" } });
 }

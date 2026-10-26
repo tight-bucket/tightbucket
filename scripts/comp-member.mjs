@@ -51,10 +51,10 @@ const hash = await hashPassword(password);
 const lit = (v) => (v === null ? "NULL" : `'${String(v).replace(/'/g, "''")}'`); // inputs are validated above; quotes doubled anyway
 
 const sql = [
-  `INSERT INTO members (whop_user_id, email, name, plan, status, comped, password_hash)
-   SELECT NULL, ${lit(email)}, ${lit(name || null)}, ${lit(plan)}, 'active', 1, ${lit(hash)}
+  `INSERT INTO members (whop_user_id, email, name, plan, status, comped, comp_plan, password_hash)
+   SELECT NULL, ${lit(email)}, ${lit(name || null)}, ${lit(plan)}, 'active', 1, ${lit(plan)}, ${lit(hash)}
    WHERE NOT EXISTS (SELECT 1 FROM members WHERE lower(email) = ${lit(email)} AND comped = 1);`,
-  `UPDATE members SET plan = ${lit(plan)}, status = 'active', password_hash = ${lit(hash)}, session_ver = session_ver + 1,
+  `UPDATE members SET plan = ${lit(plan)}, comp_plan = ${lit(plan)}, status = 'active', password_hash = ${lit(hash)}, session_ver = session_ver + 1,
      name = COALESCE(${lit(name || null)}, name), updated_at = datetime('now')
    WHERE lower(email) = ${lit(email)} AND comped = 1;`,
 ].join("\n");

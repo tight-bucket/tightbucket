@@ -33,6 +33,7 @@ export async function googleCallback(req: Request, env: Env): Promise<Response> 
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ code, client_id: env.GOOGLE_CLIENT_ID!, client_secret: env.GOOGLE_CLIENT_SECRET!, redirect_uri: redirectUri(env), grant_type: "authorization_code" }),
+    signal: AbortSignal.timeout(10000),
   });
   const tok: any = await res.json().catch(() => ({}));
   if (!res.ok || !tok.refresh_token) throw new HttpError(400, `Token exchange failed: ${tok.error_description || tok.error || "no refresh_token (revoke app access and retry)"}`);

@@ -8,7 +8,8 @@ export class GmailError extends Error { constructor(public status: number, msg: 
 
 async function call<T = any>(env: Env, path: string, init: RequestInit = {}): Promise<T> {
   const token = await getGoogleAccessToken(env);
-  const res = await fetch(`${API}${path}`, { ...init, headers: { authorization: `Bearer ${token}`, "content-type": "application/json", ...(init.headers || {}) } });
+  // Bounded: a hung Gmail call would otherwise hold the whole cron tick (and its other outbox/inbox work).
+  const res = await fetch(`${API}${path}`, { signal: AbortSignal.timeout(15_000), ...init, headers: { authorization: `Bearer ${token}`, "content-type": "application/json", ...(init.headers || {}) } });
   if (!res.ok) throw new GmailError(res.status, `Gmail ${path.split("?")[0]} ${res.status}: ${(await res.text()).slice(0, 300)}`);
   return res.json() as Promise<T>;
 }
