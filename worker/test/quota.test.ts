@@ -39,7 +39,7 @@ describe("findings on the audit row", () => {
 
   it("an audit costs a handful of row writes (was ~115), and loads in report order", async () => {
     meter.writes = 0;
-    const a = await persistAudit(env, result as any, { url: "acme.io", module: "saas", source: "auto", summary: "s", mailtos: ["hi@acme.io"] });
+    const a = await persistAudit(env, result as any, { url: "acme.io", module: "saas", source: "auto", summary: "s", contacts: [{ email: "hi@acme.io", quality: 2, url: "https://acme.io/contact" }] });
     expect(meter.writes).toBeLessThanOrEqual(6); // company + audit + 2 signals + contact (+ index rows on D1)
     expect(q("SELECT name FROM sqlite_master WHERE name = 'findings'")).toHaveLength(0);
     const back = await loadAudit(env, a.slug);

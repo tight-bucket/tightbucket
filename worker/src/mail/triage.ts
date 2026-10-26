@@ -8,19 +8,43 @@ import { enqueue, optOut } from "./outbox";
 import { baseVars } from "./sequences";
 import { REPLY_FALLBACK } from "./templates";
 import { BRAND } from "../brand";
+import { deleteDataFor } from "../lib/privacy";
+import { notifyOwner } from "../lib/notify";
+import { ImapError, ImapSession } from "./imap";
+import { addrOf, bodyText, failedRecipient, freshText, isAutoReply, isBounce, parseHeaders, snippetOf } from "./parse";
+import { enforceLaneHealth, getState, pauseMailbox, saveState, smtpMailboxes, type MailboxConfig } from "./mailboxes";
 
 export const INTENTS = ["interested", "pricing", "link_request", "not_now", "unsubscribe", "wrong_person", "question", "other"] as const;
 export type Intent = (typeof INTENTS)[number];
 
+/** The reply's own words, before any quoted original (works on Gmail's one-line snippets too). */
+const ownWords = (s: string) => freshText(s).split(/\s(?:On\s.{4,90}wrote:|-----Original Message-----|From:\s)/i)[0].trim();
+
 /** Rule-first intent detection (cheap, deterministic); LLM only when rules don't decide. */
 export function ruleIntent(subject: string, snippet: string): Intent | null {
   const t = `${subject} ${snippet}`.toLowerCase();
-  if (/\b(unsubscribe|remove me|stop emailing|take me off|opt.?out)\b/.test(t)) return "unsubscribe";
+  const own = ownWords(snippet).toLowerCase();
+  if (/\b(unsubscribe|remove me|stop emailing|take me off|opt.?out|delete my (data|details|info))\b/.test(t)) return "unsubscribe";
+  // Our link-free footer says: reply "no" to stop, "delete" to erase. Short replies only.
+  if (own.length <= 60 && /^(no|nope|no thanks?|no thank you|not interested|delete|stop|pass)\b[\s.!]*$/.test(own)) return "unsubscribe";
+  if (own.length <= 160 && /\b(stop|not interested|no thanks|don'?t (email|contact|write|message)|do not (email|contact|write|message))\b/.test(own)) return "unsubscribe";
   if (/\b(wrong person|not the right person|no longer (work|with)|left the company)\b/.test(t)) return "wrong_person";
   if (/\b(send (me )?the (link|report)|where.*(link|report)|share the (link|report)|link please)\b/.test(t)) return "link_request";
   if (/\b(how much|pricing|price|cost|quote)\b/.test(t)) return "pricing";
   if (/\b(not now|maybe later|next quarter|circle back|not a priority)\b/.test(t)) return "not_now";
+  // Answer to a permission ask ("Want me to send it?"): a short yes = send the report.
+  if (own.length <= 160 && /^(hi|hey|hello)?[^a-z]{0,3}\b(yes|yep|yeah|yup|sure|ok|okay|please|go ahead|send (it|it over|over|away|me)|sounds good|absolutely|definitely|why not|of course|i'?d (like|love)|would (like|love)|happy to (see|take a look)|interested)\b/i.test(own.replace(/^(hi|hey|hello)[^\n,.!]*[,.!\n]\s*/i, ""))) return "link_request";
   return null;
+}
+
+/** A reply as seen by triage, whatever mailbox it arrived in. */
+export interface Inbound {
+  key: string;                 // unique per message (Gmail id, or "<mailbox>:<folder>:<uidvalidity>:<uid>")
+  mailbox: string | null;      // null = Gmail
+  threadId: string | null;     // Gmail thread id (SMTP lanes thread by RFC headers)
+  rfcId?: string; refs?: string;
+  from: string; subject: string; snippet: string;
+  bounce: boolean; failed?: string | null; auto: boolean;
 }
 
 /** Poll Gmail for new inbound replies (requires GMAIL_MODE=modify + gmail.modify scope). */
@@ -33,99 +57,180 @@ export async function pollInbox(env: Env, max = 15): Promise<number> {
     if (await first(env, "SELECT 1 FROM email_threads WHERE gmail_message_id = ?", id)) continue;
     try {
       const m = await getMessageMeta(env, id);
-      const from = parseFromEmail(m.headers.from || "");
-      if (/^(mailer-daemon|postmaster)@/.test(from) || /delivery status notification|undeliverable|address not found/i.test(m.headers.subject || "")) {
-        await recordBounce(env, m.snippet, me);
-        await run(env, "INSERT OR IGNORE INTO email_threads (gmail_message_id, gmail_thread_id, from_email, subject, snippet, intent, status) VALUES (?, ?, ?, ?, ?, 'bounce', 'auto')", id, m.threadId, from, m.headers.subject || "", m.snippet);
-        continue;
-      }
-      if (!from || from === me || m.headers["auto-submitted"]?.startsWith("auto") || /bulk|list/.test(m.headers.precedence || "")) {
-        await run(env, "INSERT OR IGNORE INTO email_threads (gmail_message_id, gmail_thread_id, from_email, subject, status) VALUES (?, ?, ?, ?, 'skipped')", id, m.threadId, from, m.headers.subject || "");
-        continue;
-      }
-      const contact = await first<{ id: number; company_id: number }>(env, "SELECT id, company_id FROM contacts WHERE lower(email) = ?", from.toLowerCase());
-      const member = await first<{ id: number }>(env, "SELECT id FROM members WHERE lower(email) = ?", from.toLowerCase());
-      const known = contact || member || (await first(env, "SELECT 1 FROM outbox WHERE to_email = ? AND status = 'sent'", from));
-      if (!known) { // not a reply to us: leave for the human, don't spend LLM calls
-        await run(env, "INSERT OR IGNORE INTO email_threads (gmail_message_id, gmail_thread_id, from_email, subject, snippet, status) VALUES (?, ?, ?, ?, ?, 'skipped')", id, m.threadId, from, m.headers.subject || "", m.snippet);
-        continue;
-      }
-      const subject = m.headers.subject || "";
-      const intent = ruleIntent(subject, m.snippet) ?? (await classify(env, `Subject: ${subject}\n\n${m.snippet}`, INTENTS,
-        "Classify the intent of this reply to a sales/marketing email about a website audit report.", "other"));
-
-      await run(env,
-        `INSERT INTO email_threads (gmail_message_id, gmail_thread_id, rfc_message_id, from_email, subject, snippet, contact_id, member_id, intent, status)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'new')`,
-        id, m.threadId, m.headers["message-id"] || null, from, subject, m.snippet, contact?.id ?? null, member?.id ?? null, intent);
-      if (contact) await run(env, "UPDATE touches SET status = CASE WHEN ? IN ('interested','pricing','link_request') THEN 'positive' ELSE 'replied' END WHERE contact_id = ? AND status IN ('sent','accepted')", intent, contact.id);
-
-      await act(env, { id, threadId: m.threadId, rfcId: m.headers["message-id"], refs: m.headers.references, from, subject, snippet: m.snippet, intent, contactId: contact?.id ?? null, companyId: contact?.company_id ?? null, me });
-      n++;
+      const h = Object.fromEntries(Object.entries(m.headers).map(([k, v]) => [k.toLowerCase(), v]));
+      const from = parseFromEmail(h.from || "");
+      const bounce = /^(mailer-daemon|postmaster)@/.test(from) || /delivery status notification|undeliverable|address not found/i.test(h.subject || "");
+      if (await ingest(env, {
+        key: id, mailbox: null, threadId: m.threadId, rfcId: h["message-id"], refs: h.references, from, subject: h.subject || "", snippet: m.snippet,
+        bounce, failed: bounce ? failedRecipient({}, m.snippet, [me]) : null, auto: !bounce && (!from || from === me || isAutoReply(h)),
+      }, [me])) n++;
     } catch (e) { await logError(env, "triage", e); }
   }
   return n;
 }
 
-async function act(env: Env, x: { id: string; threadId: string; rfcId?: string; refs?: string; from: string; subject: string; snippet: string; intent: Intent; contactId: number | null; companyId: number | null; me: string }) {
+/** Poll every SMTP/IMAP mailbox: INBOX and the spam folder (a prospect's reply caught by the provider's filter is
+ *  still a reply). Only UIDs above the stored high-water mark are fetched; first run just sets the mark.
+ *  Called on the inbox cron slot = once per 5 minutes (inbox.lv allows mail apps one check per 5 minutes). */
+export async function pollMailboxes(env: Env, maxPerFolder = 8): Promise<number> {
+  let n = 0;
+  for (const cfg of smtpMailboxes(env)) {
+    try { n += await pollOne(env, cfg, maxPerFolder); }
+    catch (e) {
+      if (e instanceof ImapError && e.failure === "auth") await pauseMailbox(env, cfg.id, `IMAP login rejected (${e.message.slice(0, 120)}). Update MAILBOX_${cfg.id.toUpperCase()}_PASS, then resume.`);
+      else await logError(env, `imap:${cfg.id}`, e);
+    }
+  }
+  return n;
+}
+
+async function pollOne(env: Env, cfg: MailboxConfig, maxPerFolder: number): Promise<number> {
+  const state = await getState(env, cfg.id);
+  const marks = { ...(state.imap ?? {}) };
+  const ours = [cfg.user, ...(await ownAddresses(env))];
+  const s = await ImapSession.open({ host: cfg.host, port: cfg.imapPort, user: cfg.user, pass: cfg.pass });
+  let n = 0;
+  try {
+    for (const folder of ["INBOX", cfg.spamFolder]) {
+      let box: { uidValidity: number; uidNext: number; exists: number };
+      try { box = await s.examine(folder); } catch { continue; } // e.g. no spam folder on this provider
+      const mark = marks[folder];
+      if (!mark || mark.v !== box.uidValidity) { // first run / mailbox rebuilt: start from now, don't replay history
+        marks[folder] = { v: box.uidValidity, u: Math.max(0, box.uidNext - 1) };
+        continue;
+      }
+      if (box.uidNext && box.uidNext - 1 <= mark.u) continue; // nothing new (no SEARCH needed)
+      const uids = (await s.uidSearch(`UID ${mark.u + 1}:*`)).filter((u) => u > mark.u).sort((a, b) => a - b).slice(0, maxPerFolder);
+      for (const msg of await s.fetch(uids)) {
+        const h = parseHeaders(msg.header);
+        const text = bodyText(h["content-type"] || "text/plain", h["content-transfer-encoding"] || "", msg.text);
+        const from = addrOf(h.from || "");
+        const bounce = isBounce(h);
+        const own = freshText(text);
+        try {
+          if (await ingest(env, {
+            key: `${cfg.id}:${folder === "INBOX" ? "i" : "s"}:${box.uidValidity}:${msg.uid}`, mailbox: cfg.id, threadId: null,
+            rfcId: h["message-id"], refs: h.references, from, subject: h.subject || "",
+            snippet: snippetOf(bounce ? text : own || text, 500),
+            bounce, failed: bounce ? failedRecipient(h, text, ours) : null,
+            auto: !bounce && (!from || ours.includes(from) || isAutoReply(h)),
+          }, ours)) n++;
+        } catch (e) { await logError(env, `triage:${cfg.id}`, e); }
+        marks[folder] = { v: box.uidValidity, u: Math.max(marks[folder].u, msg.uid) };
+      }
+    }
+  } finally { await s.logout(); }
+  state.imap = marks;
+  // Liveness, at most hourly (an unchanged state costs no write).
+  state.lastPollOk = new Date().toISOString().slice(0, 13);
+  await saveState(env, cfg.id, state);
+  return n;
+}
+
+async function ownAddresses(env: Env): Promise<string[]> {
+  return [(await getSetting(env, "google_email")) || "", env.OWNER_EMAIL || "", ...smtpMailboxes(env).map((m) => m.user)].map((e) => e.toLowerCase()).filter(Boolean);
+}
+
+/** Store + classify + act on one inbound message. Returns true when it was a real reply that got handled. */
+export async function ingest(env: Env, m: Inbound, ours: string[]): Promise<boolean> {
+  if (await first(env, "SELECT 1 FROM email_threads WHERE gmail_message_id = ?", m.key)) return false;
+  const base = [m.key, m.threadId, m.rfcId || null, m.from, m.subject.slice(0, 300), m.snippet.slice(0, 1000), m.mailbox, m.refs?.slice(0, 900) || null] as const;
+  const insert = (intent: string | null, status: string, contactId: number | null = null, memberId: number | null = null) => run(env,
+    `INSERT OR IGNORE INTO email_threads (gmail_message_id, gmail_thread_id, rfc_message_id, from_email, subject, snippet, mailbox, references_hdr, contact_id, member_id, intent, status)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, ...base, contactId, memberId, intent, status);
+
+  if (m.bounce) {
+    if (m.failed) await recordBounce(env, m.failed);
+    await insert("bounce", "auto");
+    if (m.mailbox) await enforceLaneHealth(env, m.mailbox);
+    return false;
+  }
+  if (m.auto || ours.includes(m.from)) { await insert(null, "skipped"); return false; }
+
+  const contact = await first<{ id: number; company_id: number }>(env, "SELECT id, company_id FROM contacts WHERE lower(email) = ?", m.from);
+  const member = await first<{ id: number }>(env, "SELECT id FROM members WHERE lower(email) = ?", m.from);
+  const known = contact || member || (await first(env, "SELECT 1 FROM outbox WHERE to_email = ? AND status = 'sent'", m.from));
+  if (!known) { await insert(null, "skipped"); return false; } // not a reply to us: leave for the human, no LLM spend
+
+  const intent = ruleIntent(m.subject, m.snippet) ?? (await classify(env, `Subject: ${m.subject}\n\n${m.snippet}`, INTENTS,
+    "Classify the intent of this reply to a sales/marketing email about a website audit report.", "other"));
+  await insert(intent, "new", contact?.id ?? null, member?.id ?? null);
+  if (contact) await run(env, "UPDATE touches SET status = CASE WHEN ? IN ('interested','pricing','link_request') THEN 'positive' ELSE 'replied' END WHERE contact_id = ? AND status IN ('sent','accepted')", intent, contact.id);
+  await act(env, { ...m, intent, contactId: contact?.id ?? null, companyId: contact?.company_id ?? null });
+  return true;
+}
+
+type Acted = Inbound & { intent: Intent; contactId: number | null; companyId: number | null };
+
+async function act(env: Env, x: Acted) {
   const reSubject = x.subject.toLowerCase().startsWith("re:") ? x.subject : `Re: ${x.subject}`;
   const vars: Record<string, unknown> = { ...baseVars(env) };
   if (x.companyId) {
-    const a = await first<{ slug: string }>(env, "SELECT slug FROM audits WHERE company_id = ? ORDER BY id DESC LIMIT 1", x.companyId);
-    if (a) vars.reportUrl = `${env.SITE_URL}/r/${a.slug}`;
+    const a = await first<{ slug: string; domain: string }>(env, "SELECT slug, domain FROM audits WHERE company_id = ? ORDER BY id DESC LIMIT 1", x.companyId);
+    if (a) { vars.reportUrl = `${env.SITE_URL}/r/${a.slug}`; vars.domain = a.domain; }
   }
+  const done = () => run(env, "UPDATE email_threads SET status = 'auto' WHERE gmail_message_id = ?", x.key);
+  const refs = x.refs ? `${x.refs} ${x.rfcId ?? ""}`.trim() : x.rfcId;
   switch (x.intent) {
     case "unsubscribe":
       await optOut(env, x.from, "reply");
-      await run(env, "UPDATE email_threads SET status = 'auto' WHERE gmail_message_id = ?", x.id);
+      if (/\b(delete|erase)\b/i.test(ownWords(x.snippet))) await deleteDataFor(env, x.from);
+      await done();
+      if (x.mailbox) await enforceLaneHealth(env, x.mailbox);
       return;
     case "wrong_person":
       await optOut(env, x.from, "wrong_person");
-      await run(env, "UPDATE email_threads SET status = 'auto' WHERE gmail_message_id = ?", x.id);
-      return;
+      return done();
     case "not_now":
-      await run(env, "UPDATE email_threads SET status = 'auto' WHERE gmail_message_id = ?", x.id);
+      await done();
       if (x.companyId) await run(env, "UPDATE companies SET status = 'retired', updated_at = datetime('now') WHERE id = ?", x.companyId); // re-eligible after 90d via score.ts
       return;
     case "link_request":
-      if (vars.reportUrl) { // safe to automate: deterministic content
-        await enqueue(env, { to: x.from, subject: reSubject, text: fill(REPLY_FALLBACK.link_request, vars), cls: "reply", threadId: x.threadId, inReplyTo: x.rfcId, references: x.refs ? `${x.refs} ${x.rfcId}` : x.rfcId, contactId: x.contactId });
-        await run(env, "UPDATE email_threads SET status = 'auto' WHERE gmail_message_id = ?", x.id);
+      if (vars.reportUrl) { // safe to automate: deterministic content, sent in-thread from the same mailbox
+        await enqueue(env, { to: x.from, subject: reSubject, text: fill(REPLY_FALLBACK.link_request, vars), cls: "reply", threadId: x.threadId, inReplyTo: x.rfcId, references: refs, contactId: x.contactId, mailbox: x.mailbox ?? "gmail" });
+        await done();
+        await notifyOwner(env, { title: `✅ ${x.from} said yes`, message: `Report sent automatically${vars.domain ? ` (${vars.domain})` : ""}.\n"${x.snippet.slice(0, 200)}"\nWatch for their next reply.`, priority: 3, tags: ["white_check_mark"] });
         return;
       }
-      return draftForHuman(env, x, vars, reSubject); // no report found → human drafts
+      return draftForHuman(env, x, vars, reSubject, refs); // no report found → human drafts
     default:
-      return draftForHuman(env, x, vars, reSubject);
+      return draftForHuman(env, x, vars, reSubject, refs);
   }
 }
 
-async function draftForHuman(env: Env, x: Parameters<typeof act>[1], vars: Record<string, unknown>, reSubject: string) {
-  // Draft (never auto-send) a reply in Gmail for the human to review and send in one tap.
+async function draftForHuman(env: Env, x: Acted, vars: Record<string, unknown>, reSubject: string, refs?: string) {
   const suggestion = (await generate(env, {
     system: `You draft short, friendly, plain-text email replies for ${env.OWNER_NAME} of ${BRAND.name} (website leak audits; Free/Pro/Agency plans on Whop; fixed-price Fix Sprints). Max 80 words. No invented facts or prices. Sign as ${env.OWNER_NAME}.`,
     prompt: `Intent: ${x.intent}\nKnown report link: ${vars.reportUrl ?? "none"}\nTheir message (snippet): ${x.snippet}`,
     maxTokens: 220,
     priority: "interactive", // a real person is waiting on this reply
   })) ?? fill(REPLY_FALLBACK[x.intent] ?? REPLY_FALLBACK.question, vars);
+  // Gmail threads get a ready draft in Gmail; SMTP-lane threads are answered from the cockpit (same mailbox).
   let draftId: string | null = null;
-  try {
-    const mime = buildMime({ from: x.me, fromName: env.OWNER_NAME, to: x.from, subject: reSubject, text: suggestion, inReplyTo: x.rfcId, references: x.refs ? `${x.refs} ${x.rfcId}` : x.rfcId });
-    draftId = (await createDraft(env, mime, x.threadId)).id;
-  } catch (e) { await logError(env, "triage_draft", e); }
-  await run(env, "UPDATE email_threads SET suggested_reply = ?, draft_id = ?, status = ? WHERE gmail_message_id = ?", suggestion, draftId, draftId ? "drafted" : "new", x.id);
-
+  if (!x.mailbox) {
+    try {
+      const me = ((await getSetting(env, "google_email")) || env.OWNER_EMAIL).toLowerCase();
+      const mime = buildMime({ from: me, fromName: env.OWNER_NAME, to: x.from, subject: reSubject, text: suggestion, inReplyTo: x.rfcId, references: refs });
+      draftId = (await createDraft(env, mime, x.threadId)).id;
+    } catch (e) { await logError(env, "triage_draft", e); }
+  }
+  await run(env, "UPDATE email_threads SET suggested_reply = ?, draft_id = ?, status = ? WHERE gmail_message_id = ?", suggestion, draftId, draftId ? "drafted" : "new", x.key);
+  const hot = x.intent === "interested" || x.intent === "pricing";
+  await notifyOwner(env, {
+    title: `${hot ? "🔥 " : ""}Reply from ${x.from} (${x.intent})`,
+    message: `"${x.snippet.slice(0, 300)}"\nA suggested answer is waiting in the cockpit Inbox.`,
+    priority: hot ? 5 : 4, tags: [hot ? "fire" : "email"],
+  });
 }
 
 export async function inboxQueue(env: Env) {
   return all(env, "SELECT * FROM email_threads WHERE status IN ('new','drafted') ORDER BY id DESC LIMIT 50");
 }
 
-/** Bounce notices quote the failed address in the snippet; mark the contact undeliverable (feeds bounce-rate gate). */
-async function recordBounce(env: Env, snippet: string, me: string) {
-  // First address in the notice that ISN'T ours (bounces often quote our own address too).
-  const email = (snippet.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi) ?? []).map((e) => e.toLowerCase()).find((e) => e !== me && !/^(mailer-daemon|postmaster)@/.test(e));
-  if (!email) return;
-  await run(env, "UPDATE contacts SET verified = -1 WHERE lower(email) = ?", email);
-  await run(env, "INSERT OR IGNORE INTO optouts (email, source) VALUES (?, 'bounce')", email);
-  await run(env, "UPDATE outbox SET error = 'bounced' WHERE id = (SELECT id FROM outbox WHERE to_email = ? AND status = 'sent' ORDER BY id DESC LIMIT 1)", email);
+/** A bounced address: mark the contact undeliverable, suppress it, and count the bounce against the lane that sent. */
+export async function recordBounce(env: Env, email: string) {
+  const e = email.toLowerCase();
+  await run(env, "UPDATE contacts SET verified = -1 WHERE lower(email) = ?", e);
+  await run(env, "INSERT OR IGNORE INTO optouts (email, source) VALUES (?, 'bounce')", e);
+  await run(env, "UPDATE outbox SET error = 'bounced' WHERE id = (SELECT id FROM outbox WHERE to_email = ? AND status = 'sent' ORDER BY id DESC LIMIT 1)", e);
 }

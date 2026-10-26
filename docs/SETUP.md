@@ -91,6 +91,17 @@ Set each one with `npx wrangler secret put NAME` (from `worker/`):
 
 Limits: personal Gmail allows about 500 recipients/day, shared with your manual sending, and `EMAIL_DAILY_CAP=400` leaves headroom. Mail goes out in priority order: transactional, then replies, then digest and nurture, then cold (capped at `EMAIL_CAP_COLD`).
 
+## 5b. Extra cold lanes: inbox.lv mailbox (10 min, optional but recommended)
+
+1. Create a free inbox.lv account. In its settings, enable IMAP/SMTP access and create an **app password**.
+2. From `worker/`: `npx wrangler secret put MAILBOX_LV1_USER` (the full address) and
+   `npx wrangler secret put MAILBOX_LV1_PASS` (the app password). `MAILBOXES` in wrangler.toml already describes
+   lane `lv1` (display name "TightBucket", 20 cold/day → 40 after 14 clean days, ≤8/hour).
+3. Deploy, open the cockpit → Health → Sending lanes → **Test** (send one test to the mailbox itself).
+4. Cold email needs a **postal address** (Health) and a real **OWNER_NAME** in wrangler.toml; the cockpit shows
+   "Cold email is on hold: …" until both are set.
+5. Optional phone push: `npx wrangler secret put NTFY_TOPIC` (see RUNBOOKS → Mailboxes).
+
 ## 6. Whop (45 min)
 1. Create the company **TightBucket**. Use the art from `npm run package`: `release/art/whop-icon-512.png`, the store banner `release/art/whop-store-banner-1920x1080.jpg` and one cover per product (`release/art/whop-{free,pro,agency,sprint}-1920x1080.jpg`). When the store is live, put its URL in `WHOP_STORE_URL`. Until then every "Visit the store" link falls back to `/pricing`. Copy-paste listing text is in `release/LISTINGS.md`.
 2. Products:

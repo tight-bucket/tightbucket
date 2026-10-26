@@ -69,6 +69,7 @@ const views = {
     return `<div class="kpis">
       ${[["Audits 24h", k.audits24h], ["Instant 7d", k.instant7d], ["Members 7d", k.members7d], ["Paying", k.paying], ["Revenue 30d", "$" + ((k.revenue30d_cents || 0) / 100).toFixed(0)], ["Shares 7d", k.shares7d], ["Compares 7d", k.compares7d]]
         .map(([l, v]) => `<div class="card kpi"><span class="muted small">${l}</span><b>${esc(v ?? 0)}</b></div>`).join("")}</div>
+      ${d.coldBlocked ? `<div class="card stop"><b>Cold email is on hold:</b> ${esc(d.coldBlocked)}. <a href="#health">Fix in Health →</a></div>` : ""}
       <div class="card"><b>Your ~25 minutes</b><ol>
         <li><a href="#inbox">${d.inbox.length} replies/drafts</a> to review (≈8 min)</li>
         <li><a href="#outreach">${due} LinkedIn actions</a> (≈10 min)</li>
@@ -92,12 +93,15 @@ const views = {
 
   async inbox() {
     const rows = await api("inbox");
-    return rows.map((t) => `<div class="card"><div class="row"><span class="tag">${esc(t.intent)}</span><b>${esc(t.from_email)}</b><span class="muted small">${esc(t.subject)}</span></div>
+    return rows.map((t) => {
+      const lane = t.mailbox || "gmail";
+      return `<div class="card"><div class="row"><span class="tag">${esc(t.intent)}</span><span class="tag">via ${esc(lane)}</span><b>${esc(t.from_email)}</b><span class="muted small">${esc(t.subject)}</span></div>
       <p class="small">${esc(t.snippet)}</p>
-      ${t.draft_id ? `<p class="small ok">Draft saved in Gmail. Review and send there, or edit here:</p>` : ""}
+      ${t.draft_id ? `<p class="small ok">Draft saved in Gmail. Review and send there, or edit here:</p>` : lane !== "gmail" ? `<p class="small muted">Your reply leaves from the ${esc(lane)} mailbox, in the same thread.</p>` : ""}
       <textarea id="r${t.id}">${esc(t.suggested_reply || "")}</textarea>
-      <div class="row" style="margin-top:6px"><button class="primary" data-action="reply" data-id="${t.id}">Send reply</button><button data-action="mark" data-id="${t.id}" data-arg="sent">Sent in Gmail</button><button data-action="mark" data-id="${t.id}" data-arg="skipped">Skip</button>
-      <a class="btn" target="_blank" href="https://mail.google.com/mail/u/0/#inbox/${esc(t.gmail_thread_id)}">Open in Gmail ↗</a></div></div>`).join("") || `<div class="card">Inbox zero.</div>`;
+      <div class="row" style="margin-top:6px"><button class="primary" data-action="reply" data-id="${t.id}">Send reply</button>${lane === "gmail" ? `<button data-action="mark" data-id="${t.id}" data-arg="sent">Sent in Gmail</button>` : `<button data-action="mark" data-id="${t.id}" data-arg="sent">Answered elsewhere</button>`}<button data-action="mark" data-id="${t.id}" data-arg="skipped">Skip</button>
+      ${lane === "gmail" && t.gmail_thread_id ? `<a class="btn" target="_blank" href="https://mail.google.com/mail/u/0/#inbox/${esc(t.gmail_thread_id)}">Open in Gmail ↗</a>` : ""}</div></div>`;
+    }).join("") || `<div class="card">Inbox zero.</div>`;
   },
 
   async community() {
@@ -147,6 +151,7 @@ const views = {
       <div class="card"><b>Gmail</b>: <span class="${s.google_status === "ok" ? "ok" : "stop"}">${esc(s.google_status || "not connected")}</span> ${esc(s.google_email || "")}
         <a class="btn" href="/admin/api/oauth/google/start">${s.google_status === "ok" ? "Reconnect" : "Connect"} Gmail</a>
         <p class="small">Sent 24h: ${d.email.sent24h}/${d.email.cap} · cold ${d.email.cold24h}</p></div>
+      ${lanesCard(d.mail)}
       <div class="card"><b>LinkedIn posting</b>: ${liDays === null ? "not connected" : `<span class="${liDays > 7 ? "ok" : "warn"}">token expires in ${liDays} days</span>`} <a class="btn" href="/admin/api/oauth/linkedin/start">Connect</a></div>
       <div class="card"><b>Kill switches & settings</b>
         <div class="row">${["kill_email", "kill_cold"].map((k) => `<label class="row" style="width:auto"><input type="checkbox" style="width:auto" ${s[k] === "1" ? "checked" : ""} data-setting="${k}"> ${k}</label>`).join("")}</div>
@@ -162,6 +167,24 @@ const views = {
   },
 };
 
+function lanesCard(mail) {
+  if (!mail) return "";
+  const pct = (n, d) => (d ? `${((n / d) * 100).toFixed(1)}%` : "–");
+  const rows = mail.lanes.map((l) => {
+    const h = l.health || { sent7d: 0, bounced7d: 0, negative7d: 0, positive7d: 0 };
+    const st = l.status === "ok" ? (l.cooldownUntil && new Date(l.cooldownUntil) > new Date() ? `<span class="warn">cooling down</span>` : `<span class="ok">ok</span>`) : `<span class="stop">${esc(l.status)}</span>`;
+    const place = l.placement && l.placement.toGmail ? `→Gmail: <span class="${l.placement.toGmail === "inbox" ? "ok" : "stop"}">${esc(l.placement.toGmail)}</span>` : "";
+    const btns = l.kind === "smtp" ? `${l.status === "ok" ? `<button data-action="lane" data-id="${esc(l.id)}" data-arg="pause">Pause</button>` : `<button class="primary" data-action="lane" data-id="${esc(l.id)}" data-arg="resume">Resume</button>`}<button data-action="lane" data-id="${esc(l.id)}" data-arg="test">Test</button>` : "";
+    return `<tr><td><b>${esc(l.id)}</b><div class="small muted">${esc(l.address || "")}${l.noLinks ? " · link-free" : ""}</div>${l.reason ? `<div class="small stop">${esc(l.reason)}</div>` : ""}</td>
+      <td>${st}</td><td>${l.cold24h}/${l.coldCap}<div class="small muted">${l.pendingCold} queued</div></td><td>${l.sent24h}${l.hourly ? `<div class="small muted">${l.sent1h}/${l.hourly} this hour</div>` : ""}</td>
+      <td class="small">${h.sent7d} sent · bounce ${pct(h.bounced7d, h.sent7d)} · opt-out ${pct(h.negative7d, h.sent7d)} · positive ${pct(h.positive7d, h.sent7d)} ${place}</td><td>${btns}</td></tr>`;
+  }).join("");
+  return `<div class="card"><b>Sending lanes</b> <span class="small muted">(cold today / cap · all sent 24h · 7-day reputation; lanes auto-pause on bounces, opt-outs, spam placement or a provider lock)</span>
+    ${mail.coldBlocked ? `<p class="stop small">Cold email is on hold: ${esc(mail.coldBlocked)}</p>` : ""}
+    <table><tr><th>Lane</th><th>Status</th><th>Cold</th><th>Sent</th><th>Reputation</th><th></th></tr>${rows}</table>
+    ${mail.configured ? "" : `<p class="small muted">No extra mailboxes yet. Add one with MAILBOXES in wrangler.toml + two secrets (docs/RUNBOOKS.md → Mailboxes).</p>`}</div>`;
+}
+
 function gatesTable(gates) {
   return `<table>${gates.map((g) => `<tr><td>${esc(g.label)}</td><td>${g.value ?? "–"}${typeof g.value === "number" && !["errors", "li_token"].includes(g.id) ? "%" : ""}</td><td class="muted">${esc(g.threshold)}</td><td class="${g.status}">${esc(g.status)}</td><td class="small">${esc(g.action)}</td></tr>`).join("")}</table>`;
 }
@@ -173,6 +196,17 @@ const actions = {
   buildQueue: async () => { const r = await api("queue/build", {}); toast(`Queued: ${r.linkedin ?? 0} LinkedIn, ${r.cold ?? 0} email, ${r.auditJobs ?? 0} audits`); route(); },
   reply: async (id) => { await api(`inbox/${id}`, { reply: $(`#r${id}`).value }); toast("Queued"); route(); },
   mark: async (id, status) => { await api(`inbox/${id}`, { status }); route(); },
+  lane: async (id, action) => {
+    if (action === "test") {
+      const to = prompt(`Test ${id}: logs in over SMTP and IMAP. To also send one real test email, enter an address (or leave empty):`, "");
+      if (to === null) return;
+      const r = await api(`mailboxes/${id}`, { action, sendTo: to || undefined });
+      alert(`SMTP: ${r.smtp}\nIMAP: ${r.imap}${r.inbox != null ? ` (${r.inbox} in INBOX)` : ""}${r.sent ? `\nSent: ${r.sent}` : ""}`);
+      return;
+    }
+    if (action === "resume" && !confirm(`Resume ${id}? Check why it was paused first.`)) return;
+    await api(`mailboxes/${id}`, { action }); toast(action === "pause" ? "Paused" : "Resumed"); route();
+  },
   comm: async (id, status) => { await api(`community/${id}`, { status }); route(); },
   newPost: async () => { await api("content", { channel: $("#nc").value, body: $("#nb").value }); route(); },
   sched: async (id) => { const v = $(`#s${id}`).value; if (!v) return toast("Pick a time"); await api(`content/${id}`, { body: $(`#c${id}`).value, scheduledFor: new Date(v).toISOString().replace("T", " ").slice(0, 19) }); toast("Scheduled"); route(); },

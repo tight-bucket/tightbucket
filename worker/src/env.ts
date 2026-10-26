@@ -40,6 +40,10 @@ export interface Env {
   /** Quota governor (lib/quota.ts): Cloudflare analytics cross-check. All optional: without them the governor
    *  relies on its own meter alone. */
   CF_ACCOUNT_ID?: string;
+  /** SMTP/IMAP sending lanes (JSON list, see mail/mailboxes.ts). Per-mailbox secrets: MAILBOX_<ID>_USER / _PASS. */
+  MAILBOXES?: string;
+  /** Owner phone push via ntfy.sh: NTFY_TOPIC is a secret (anyone who knows it can read the notifications). */
+  NTFY_SERVER?: string;
   WORKER_NAME?: string;
   D1_DATABASE_ID?: string;
 
@@ -57,6 +61,7 @@ export interface Env {
   HUNTER_API_KEY?: string;
   LINKEDIN_CLIENT_ID?: string;
   LINKEDIN_CLIENT_SECRET?: string;
+  NTFY_TOPIC?: string;
   CF_ANALYTICS_TOKEN?: string; // read-only "Account Analytics: Read" API token
   INTERNAL_API_KEY?: string;   // shared with the Shopify app Worker (ENGINE_INTERNAL_KEY)
   /** Workers Rate Limiting binding ([[ratelimits]] EDGE_RL). In-memory at the edge, costs no D1 writes.

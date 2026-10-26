@@ -7,9 +7,10 @@ import { HttpError } from "../lib/http";
 import { randomId } from "../lib/crypto";
 import { domainOf, emailOnDomain, normalizeUrl, safeJson } from "../lib/util";
 import { generate } from "../llm";
-import { discoverSubpages } from "./discover";
+import { discoverSubpages, sameSite } from "./discover";
 import { emailAuth } from "./dns";
 import { fetchPage } from "./fetchPage";
+import { emailsInPage, NO_SOLICIT, pickContacts, type FoundEmail } from "./contacts";
 import { runPsi } from "./psi";
 import { evaluate, topLeaks } from "./registry";
 import type { AuditContext, AuditResult, Finding, PageFacts, SubpageKind } from "./types";
@@ -36,7 +37,7 @@ export interface StoredAudit extends AuditResult {
 }
 
 /** Collect facts (network) → evaluate (pure) → persist. */
-export async function collect(env: Env, url: URL, module: Module, skipPsi = false): Promise<AuditContext> {
+export async function collect(env: Env, url: URL, module: Module, skipPsi = false, findContacts = false): Promise<AuditContext> {
   const domain = domainOf(url);
   if (await isBotOptedOut(env, domain)) throw new HttpError(403, "This site's owner has opted out of automated audits.");
   let page: PageFacts;
@@ -54,15 +55,35 @@ export async function collect(env: Env, url: URL, module: Module, skipPsi = fals
   }
 
   const wanted = discoverSubpages(page, domain, module);
-  const [psi, dns, ...subs] = await Promise.all([
+  // Prospects: also read the contact/about page for published addresses (one extra fetch, not scored).
+  const contactUrl = findContacts && !wanted.contact ? contactPageUrl(page, domain) : null;
+  const [psi, dns, extraPage, ...subs] = await Promise.all([
     skipPsi ? Promise.resolve(null) : runPsi(env, page.finalUrl),
     emailAuth(domain),
+    contactUrl ? fetchPage(env, contactUrl, 8000).catch(() => null) : Promise.resolve(null),
     ...Object.values(wanted).map((u) => fetchPage(env, u!, 8000).catch(() => null)),
   ]);
   const sub: Partial<Record<SubpageKind, PageFacts>> = {};
   Object.keys(wanted).forEach((k, i) => { const p = subs[i] as PageFacts | null; if (p?.ok) sub[k as SubpageKind] = p; });
+  const extra = extraPage && (extraPage as PageFacts).ok ? [extraPage as PageFacts] : [];
 
-  return { module, url: page.finalUrl, domain, page, sub, psi, dns };
+  return { module, url: page.finalUrl, domain, page, sub, extra, psi, dns };
+}
+
+function contactPageUrl(page: PageFacts, domain: string): string | null {
+  const hit = page.links.find((l) => {
+    if (!l.href || !sameSite(l.href, domain) || l.href.split("#")[0] === page.finalUrl) return false;
+    try { return /\/(contact|contact-us|about|about-us|team|impressum|get-in-touch)\b/i.test(new URL(l.href).pathname) || /\b(contact( us)?|about( us)?|get in touch|our team)\b/i.test(l.text); }
+    catch { return false; }
+  });
+  return hit ? hit.href.split("#")[0] : null;
+}
+
+/** Published addresses found across the audited pages, best first (see audit/contacts.ts). */
+export function contactsFrom(ctx: AuditContext): FoundEmail[] {
+  const pages = [ctx.page, ctx.sub.contact, ...(ctx.extra ?? [])].filter((p): p is PageFacts => !!p)
+    .map((p) => ({ url: p.finalUrl, emails: emailsInPage(p), noSolicit: NO_SOLICIT.test(p.text) }));
+  return pickContacts(pages, ctx.domain);
 }
 
 export function templateSummary(r: Pick<AuditResult, "score" | "findings" | "domain">): string {
@@ -108,13 +129,13 @@ export async function runAudit(env: Env, o: RunOptions): Promise<StoredAudit> {
   }
   if (reuseOnly) throw new HttpError(503, "Free audits are at today's capacity. Please try again after 00:00 UTC (or sign in on Whop: members aren't limited).");
 
-  const ctx = await collect(env, url, o.module, o.skipPsi);
+  const ctx = await collect(env, url, o.module, o.skipPsi, o.source === "auto" || o.source === "manual");
   const result = evaluate(ctx);
   const summary = o.withLlm ? await llmSummary(env, result, o.llmPriority) : templateSummary(result);
-  return persistAudit(env, result, { ...o, summary, mailtos: ctx.page.mailtos });
+  return persistAudit(env, result, { ...o, summary, contacts: contactsFrom(ctx) });
 }
 
-export async function persistAudit(env: Env, r: AuditResult, o: RunOptions & { summary: string; mailtos?: string[] }): Promise<StoredAudit> {
+export async function persistAudit(env: Env, r: AuditResult, o: RunOptions & { summary: string; contacts?: FoundEmail[] }): Promise<StoredAudit> {
   const company = await first<{ id: number }>(env,
     `INSERT INTO companies (domain, name, audience, source) VALUES (?, ?, ?, ?)
      ON CONFLICT(domain) DO UPDATE SET updated_at = datetime('now'), audience = COALESCE(companies.audience, excluded.audience)
@@ -138,11 +159,14 @@ export async function persistAudit(env: Env, r: AuditResult, o: RunOptions & { s
       ["INSERT OR IGNORE INTO signals (company_id, type, strength, detail, evidence_url) VALUES (?, ?, ?, ?, ?)", company.id, type, strength, detail, `${env.SITE_URL}/r/${slug}`];
     if (psi?.performance != null && psi.performance < 40) stmts.push(sig("slow_mobile", 0.6, `psi:${psi.performance}`));
     if (dns && !dns.dmarcPolicy) stmts.push(sig("no_dmarc", 0.5, "no_dmarc"));
-    for (const raw of (o.mailtos ?? []).slice(0, 2)) {
-      const email = String(raw).trim().toLowerCase();
-      if (!emailOnDomain(email, r.domain)) continue; // a@box.com must not count as a contact for x.com
+    const dnsMx = (r.facts.dns as { mx?: string[] } | null)?.mx;
+    for (const c of (o.contacts ?? []).slice(0, 2)) {
+      const email = c.email.trim().toLowerCase();
+      // An on-domain address on a domain without MX records would bounce: skip it (bounces hurt every lane).
+      if (emailOnDomain(email, r.domain) && Array.isArray(dnsMx) && dnsMx.length === 0) continue;
       // lower(email) is backed by the expression index idx_contacts_email_lc (migration 0005), so no table scan.
-      stmts.push(["INSERT INTO contacts (company_id, email, email_source) SELECT ?, ?, 'site' WHERE NOT EXISTS (SELECT 1 FROM contacts WHERE lower(email) = ?)", company.id, email, email]);
+      stmts.push(["INSERT INTO contacts (company_id, email, email_source, source_url, quality) SELECT ?, ?, 'site', ?, ? WHERE NOT EXISTS (SELECT 1 FROM contacts WHERE lower(email) = ?)",
+        company.id, email, c.url.slice(0, 300), c.quality, email]);
     }
   }
   await batch(env, stmts);

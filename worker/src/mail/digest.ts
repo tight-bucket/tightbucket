@@ -1,5 +1,5 @@
 import type { Env } from "../env";
-import { all, first } from "../lib/db";
+import { all, first, getSetting } from "../lib/db";
 import { enqueue } from "./outbox";
 import { BRAND } from "../brand";
 
@@ -38,5 +38,8 @@ YOUR QUEUE (~25 min)
 System: ${errors} errors · ${outbox} emails pending${errorLines ? `\n${errorLines}` : ""}
 
 Open cockpit: ${env.SITE_URL}/admin/`;
-  await enqueue(env, { to: env.OWNER_EMAIL, subject: `[${BRAND.name}] ${drafts + touches} actions · ${members} new · ${paid} paid`, text, cls: "digest" });
+  // Goes to the connected Gmail, else OWNER_EMAIL; nowhere if neither is a real address yet (template value).
+  const to = ((await getSetting(env, "google_email")) || env.OWNER_EMAIL || "").trim();
+  if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(to)) return 0;
+  await enqueue(env, { to, subject: `[${BRAND.name}] ${drafts + touches} actions · ${members} new · ${paid} paid`, text, cls: "digest" });
 }

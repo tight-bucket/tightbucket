@@ -18,6 +18,7 @@ export interface MimeInput {
   from: string; fromName?: string; to: string; subject: string; text: string; html?: string;
   inReplyTo?: string | null; references?: string | null; messageId?: string;
   listUnsubscribe?: string; // https URL; adds RFC 8058 one-click header
+  listUnsubscribeMailto?: string; // address for "mailto:...?subject=unsubscribe" (works in every client)
   replyTo?: string;
 }
 
@@ -33,9 +34,13 @@ export function buildMime(m: MimeInput, boundarySeed = crypto.randomUUID()): str
   if (m.replyTo) h.push(`Reply-To: ${formatAddress(m.replyTo)}`);
   if (m.inReplyTo) h.push(`In-Reply-To: ${clean(m.inReplyTo)}`);
   if (m.references || m.inReplyTo) h.push(`References: ${clean(m.references || m.inReplyTo!)}`);
-  if (m.listUnsubscribe) {
-    h.push(`List-Unsubscribe: <${clean(m.listUnsubscribe)}>`);
-    h.push("List-Unsubscribe-Post: List-Unsubscribe=One-Click");
+  if (m.listUnsubscribe || m.listUnsubscribeMailto) {
+    const targets = [
+      m.listUnsubscribeMailto ? `<mailto:${clean(m.listUnsubscribeMailto)}?subject=unsubscribe>` : "",
+      m.listUnsubscribe ? `<${clean(m.listUnsubscribe)}>` : "",
+    ].filter(Boolean);
+    h.push(`List-Unsubscribe: ${targets.join(", ")}`);
+    if (m.listUnsubscribe) h.push("List-Unsubscribe-Post: List-Unsubscribe=One-Click");
   }
   if (!m.html) {
     h.push('Content-Type: text/plain; charset="UTF-8"', "Content-Transfer-Encoding: base64");

@@ -96,7 +96,7 @@ export const ONBOARDING: Record<Module, { day: number; tpl: Tpl }[]> = {
 
 /** Reply templates used by inbox triage when no LLM is available. */
 export const REPLY_FALLBACK: Record<string, string> = {
-  link_request: "Hi,\n\nHere's the report: {reportUrl}\n\nHappy to answer any questions about it.\n\n{sig}",
+  link_request: "Hi,\n\nHere it is: {reportUrl}\n\nNo login needed. The first finding is the quickest win, and each one comes with the evidence and the fix. If you'd rather hand it off, reply and I'll quote a fixed price.\n\n{sig}",
   pricing: "Hi,\n\nPricing is here: {site}/pricing\n\nShort version: Free (1 site, monthly), Pro $39/mo (5 sites, weekly), Agency $149/mo (25 white-label sites). Fix Sprints are a fixed price agreed up front. Tell me about your site and I'll suggest the one that fits.\n\n{sig}",
   interested: "Hi,\n\nGreat. Which works better for you: I email over the top 3 fixes in order, or we do a 15-minute call?\n\n{sig}",
   question: "Hi,\n\nThanks for the question. I'll get back to you shortly with a proper answer.\n\n{sig}",

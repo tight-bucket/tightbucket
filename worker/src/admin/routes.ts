@@ -16,6 +16,11 @@ import { evaluateGates, variantStats } from "../experiments";
 import { runAudit } from "../audit/runner";
 import { upsertCompany } from "../sources/companies";
 import { enqueue } from "../mail/outbox";
+import { coldCapFor, getState, laneHealth, newMessageId, pauseMailbox, resumeMailbox, smtpMailboxes } from "../mail/mailboxes";
+import { SmtpSession } from "../mail/smtp";
+import { ImapSession } from "../mail/imap";
+import { buildMime } from "../mail/mime";
+import { coldBlocker } from "../outreach";
 
 /** Cockpit API (/admin/api/*). Static cockpit UI is served from /admin/ (apps/cockpit → dist/admin). */
 const r = new Router<Env>();
@@ -57,7 +62,7 @@ r.get("/admin/api/today", async (_q, env) => {
     (SELECT COALESCE(SUM(amount_cents),0) FROM payments WHERE status = 'succeeded' AND created_at > datetime('now','-30 days')) AS revenue30d_cents,
     (SELECT COUNT(*) FROM shares WHERE created_at > datetime('now','-7 days')) AS shares7d,
     (SELECT COUNT(*) FROM compares WHERE created_at > datetime('now','-7 days')) AS compares7d`);
-  return json({ kpi, touches, inbox, community, content, gates });
+  return json({ kpi, touches, inbox, community, content, gates, coldBlocked: await coldBlocker(env) });
 });
 
 r.post("/admin/api/touches/:id", async (q, env, _c, p) => {
@@ -98,7 +103,9 @@ r.post("/admin/api/inbox/:id", async (q, env, _c, p) => {
   if (reply) { // send from the cockpit instead of Gmail drafts
     if (t.status === "sent") throw new HttpError(409, "Already replied to this thread");
     const subj = String(t.subject || "");
-    await enqueue(env, { to: t.from_email, subject: /^re:/i.test(subj) ? subj : `Re: ${subj}`, text: reply, cls: "reply", threadId: t.gmail_thread_id, inReplyTo: t.rfc_message_id, references: t.rfc_message_id, contactId: t.contact_id });
+    // Leaves from the mailbox the reply arrived in, threaded on their message.
+    const refs = [t.references_hdr, t.rfc_message_id].filter(Boolean).join(" ") || null;
+    await enqueue(env, { to: t.from_email, subject: /^re:/i.test(subj) ? subj : `Re: ${subj}`, text: reply, cls: "reply", threadId: t.gmail_thread_id, inReplyTo: t.rfc_message_id, references: refs, contactId: t.contact_id, mailbox: t.mailbox || "gmail" });
   }
   await run(env, "UPDATE email_threads SET status = ? WHERE id = ?", status, t.id);
   return json({ ok: true });
@@ -165,8 +172,69 @@ r.get("/admin/api/health", async (_q, env) => {
     jobs: await all(env, "SELECT type, status, COUNT(*) AS n FROM jobs GROUP BY type, status"),
     errors: await all(env, "SELECT * FROM errors ORDER BY id DESC LIMIT 25"),
     webhooks: await all(env, "SELECT webhook_id, type, received_at, processed_at, error FROM events ORDER BY id DESC LIMIT 10"),
+    mail: await mailboxReport(env),
     devMode: env.DEV_MODE === "true",
   });
+});
+
+/** Sending lanes: Gmail + each SMTP/IMAP mailbox with today's numbers, 7-day reputation and state. */
+async function mailboxReport(env: Env) {
+  const rows = await all<{ lane: string; cls: string; n: number; h: number }>(env,
+    `SELECT COALESCE(mailbox,'gmail') AS lane, class AS cls, COUNT(*) AS n, SUM(CASE WHEN sent_at > datetime('now','-1 hour') THEN 1 ELSE 0 END) AS h
+     FROM outbox WHERE status = 'sent' AND sent_at > datetime('now','-1 day') GROUP BY lane, cls`);
+  const pending = await all<{ lane: string; n: number }>(env, "SELECT COALESCE(mailbox,'gmail') AS lane, COUNT(*) AS n FROM outbox WHERE status = 'pending' AND class = 'cold' GROUP BY lane");
+  const health = await laneHealth(env);
+  const day = (lane: string, cold?: boolean) => rows.filter((r) => r.lane === lane && (!cold || r.cls === "cold" || r.cls === "nurture")).reduce((a, r) => a + Number(r.n), 0);
+  const hour = (lane: string) => rows.filter((r) => r.lane === lane).reduce((a, r) => a + Number(r.h || 0), 0);
+  const gmailOk = (await getSetting(env, "google_status")) === "ok";
+  const lanes: any[] = [{
+    id: "gmail", kind: "gmail", address: (await getSetting(env, "google_email")) || null, status: gmailOk ? "ok" : "not connected",
+    coldCap: Number(env.EMAIL_CAP_COLD || 40), cold24h: day("gmail", true), sent24h: day("gmail"), sent1h: hour("gmail"),
+    pendingCold: Number(pending.find((p) => p.lane === "gmail")?.n ?? 0), health: health.find((h) => h.lane === "gmail") ?? null,
+  }];
+  for (const m of smtpMailboxes(env)) {
+    const st = await getState(env, m.id);
+    lanes.push({
+      id: m.id, kind: "smtp", address: m.user, fromName: m.fromName, host: m.host, status: st.status, reason: st.reason ?? null,
+      cooldownUntil: st.cooldownUntil ?? null, lastPollOk: st.lastPollOk ?? null, placement: st.placement ?? null,
+      coldCap: coldCapFor(m, st), warmup: { daily: m.daily, rampTo: m.rampTo, afterDays: m.rampAfterDays, firstSentAt: st.firstSentAt ?? null },
+      hourly: m.hourly, noLinks: m.noLinks, classes: m.classes,
+      cold24h: day(m.id, true), sent24h: day(m.id), sent1h: hour(m.id),
+      pendingCold: Number(pending.find((p) => p.lane === m.id)?.n ?? 0), health: health.find((h) => h.lane === m.id) ?? null,
+    });
+  }
+  return { lanes, coldBlocked: await coldBlocker(env), configured: (env.MAILBOXES || "[]") !== "[]" };
+}
+
+r.get("/admin/api/mailboxes", async (_q, env) => json(await mailboxReport(env)));
+
+/** pause | resume | test (SMTP login + IMAP login, nothing sent) | test with sendTo (one real message, now). */
+r.post("/admin/api/mailboxes/:mbx", async (q, env, _c, p) => {
+  const m = smtpMailboxes(env).find((x) => x.id === p.mbx);
+  if (!m) throw new HttpError(404, "No such mailbox (check MAILBOXES and its MAILBOX_<ID>_USER/_PASS secrets)");
+  const b = await readJson<{ action: string; sendTo?: string; reason?: string }>(q);
+  if (b.action === "pause") { await pauseMailbox(env, m.id, text(b.reason, 200, "reason") || "Paused by the owner"); return json({ ok: true }); }
+  if (b.action === "resume") { await resumeMailbox(env, m.id); return json({ ok: true }); }
+  if (b.action !== "test") throw new HttpError(400, "action must be pause, resume or test");
+  const out: Record<string, unknown> = {};
+  const sendTo = text(b.sendTo, 200, "sendTo");
+  if (sendTo && !/^[^@\s<>"]+@[^@\s<>"]+\.[a-z]{2,}$/i.test(sendTo)) throw new HttpError(400, "sendTo is not an email address");
+  try {
+    const s = await SmtpSession.open({ host: m.host, port: m.smtpPort, user: m.user, pass: m.pass, helo: new URL(env.SITE_URL).hostname });
+    try {
+      out.smtp = "ok";
+      if (sendTo) {
+        const messageId = newMessageId(m);
+        out.sent = await s.send(m.user, sendTo, buildMime({ from: m.user, fromName: m.fromName, to: sendTo, subject: `Mailbox test (${m.id})`, text: `Test message from the ${m.id} lane at ${new Date().toISOString()}.\nNo action needed.`, messageId }));
+        out.messageId = messageId;
+      }
+    } finally { await s.quit(); }
+  } catch (e) { out.smtp = `error: ${e instanceof Error ? e.message : e}`; }
+  try {
+    const i = await ImapSession.open({ host: m.host, port: m.imapPort, user: m.user, pass: m.pass });
+    try { const box = await i.examine("INBOX"); out.imap = "ok"; out.inbox = box.exists; } finally { await i.logout(); }
+  } catch (e) { out.imap = `error: ${e instanceof Error ? e.message : e}`; }
+  return json(out);
 });
 
 r.post("/admin/api/settings", async (q, env) => {

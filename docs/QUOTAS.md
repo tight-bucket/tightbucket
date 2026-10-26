@@ -53,6 +53,12 @@ Confirmed in production (2026-10-26):
 Before this pass an audit cost ~120 row writes: 38 findings rows × (row + 2 indexes). Findings now live gzipped on
 the audit row (`audits.findings_z`), with a compact `audits.checks` map for SQL stats.
 
+### Mailbox lanes (SMTP/IMAP)
+TCP sockets are subrequests, not D1 work. Per mailbox: one IMAP session per 5 minutes (288/day, ~1 settings read
+each, a settings write only when new mail arrives or once an hour for liveness) and one SMTP session per outbox
+tick that has mail for it. Sending a message costs the same row writes as a Gmail send (outbox row + touch). No new
+indexes were added (migration 0006 only adds columns), so outbox writes cost what they did before.
+
 ## What changed to get here
 - Findings moved onto the audit row (migration 0005). Unused/ineffective indexes were replaced by expression indexes
   on `lower(email)`, so email lookups no longer scan whole tables.

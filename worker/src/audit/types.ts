@@ -56,6 +56,8 @@ export interface AuditContext {
   domain: string;
   page: PageFacts;
   sub: Partial<Record<SubpageKind, PageFacts>>;
+  /** Prospect audits only: contact/about page fetched for published addresses (never scored). */
+  extra?: PageFacts[];
   psi: PsiFacts | null;
   dns: DnsFacts | null;
 }
