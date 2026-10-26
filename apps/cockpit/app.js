@@ -9,7 +9,7 @@ const api = async (path, body) => {
   const r = await fetch(`/admin/api/${path}`, body ? { ...init, method: "POST", headers: { "content-type": "application/json", "x-requested-with": "tightbucket-cockpit" }, body: JSON.stringify(body) } : init);
   if (r.type === "opaqueredirect" || r.status === 0) throw new Error("Your sign-in expired. Reload the page to sign in again.");
   const d = await r.json().catch(() => null);
-  if (r.status === 401 && path !== "login") { showLogin(d && d.error, !(d && d.totp === false)); throw Object.assign(new Error("Sign in required"), { silent: true }); }
+  if (r.status === 401 && path !== "login") { showLogin(d && d.error, !!(d && d.totp)); throw Object.assign(new Error("Sign in required"), { silent: true }); }
   if (!r.ok) throw new Error((d && d.error) || `${r.status} ${r.statusText || "error"}`);
   if (d === null) throw new Error("Unexpected response from the server. Reload and try again.");
   return d;
@@ -24,7 +24,7 @@ window.cockpit = { api, copy, toast };
 
 // ---------- owner sign-in ----------
 let signedIn = false;
-function showLogin(reason, totp = true) {
+function showLogin(reason, totp = false) {
   signedIn = false;
   document.body.classList.add("locked");
   $("#who").hidden = true;
@@ -191,7 +191,7 @@ function gatesTable(gates) {
 
 // Actions: CSP forbids inline handlers, so buttons carry data-action/data-id/data-arg and one listener dispatches.
 const actions = {
-  async logout() { await api("logout", {}); showLogin(); toast("Signed out"); },
+  async logout() { await api("logout", {}); await api("me").catch(() => {}); toast("Signed out"); }, // the 401 from /me draws the right sign-in form
   touch: async (id, status) => { await api(`touches/${id}`, { status, contactName: $(`#fn${id}`)?.value || undefined, linkedinUrl: $(`#li${id}`)?.value || undefined }); toast(status); route(); },
   buildQueue: async () => { const r = await api("queue/build", {}); toast(`Queued: ${r.linkedin ?? 0} LinkedIn, ${r.cold ?? 0} email, ${r.auditJobs ?? 0} audits`); route(); },
   reply: async (id) => { await api(`inbox/${id}`, { reply: $(`#r${id}`).value }); toast("Queued"); route(); },

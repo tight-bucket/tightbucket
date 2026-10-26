@@ -1,5 +1,6 @@
 import type { Env } from "../env";
-import { getSetting, setSetting } from "../lib/db";
+import { getSetting, run, setSetting } from "../lib/db";
+import { bumpUsage, getUsage } from "../lib/usage";
 import { b64ToBytes, bytesToB64, sha256Hex, signToken, timingSafeEqual, verifyToken } from "../lib/crypto";
 import { HttpError, clientIp, json, readJson } from "../lib/http";
 
@@ -17,8 +18,7 @@ import { HttpError, clientIp, json, readJson } from "../lib/http";
 
 export const SESSION_COOKIE = "tb_owner";
 const SESSION_TTL = 12 * 60 * 60; // 12 h, re-issued on activity via /me
-const MAX_FAILS = 8;               // consecutive failures before a lockout
-const BASE_LOCK = 15 * 60;         // first lockout 15 min, doubling, capped at 24 h
+const MAX_FAILS = 8;               // failures from one IP (per UTC day) before that IP is locked out until midnight UTC
 
 export function ownerLoginConfigured(env: Env): boolean {
   return !!(env.OWNER_PASSWORD_HASH && env.APP_SECRET);
@@ -103,11 +103,9 @@ export function readCookie(req: Request, name: string): string | null {
 }
 
 // ---------- lockout ----------
-type Lock = { fails: number; until: number; strikes: number };
-async function getLock(env: Env): Promise<Lock> {
-  try { return { fails: 0, until: 0, strikes: 0, ...JSON.parse((await getSetting(env, "owner_login_lock")) || "{}") }; }
-  catch { return { fails: 0, until: 0, strikes: 0 }; }
-}
+// Per IP, not global: a global counter let anyone on the internet lock the owner out with 8 bad guesses.
+// Stored in `usage` under an ip: key, so the daily retention job prunes it (pruneData: key LIKE 'ip:%').
+const failKey = (req: Request) => `ip:${clientIp(req)}:owner-fail`;
 
 // ---------- endpoints (mounted before requireAdmin) ----------
 export async function ownerAuthRoute(req: Request, env: Env, path: string): Promise<Response | null> {
@@ -124,9 +122,8 @@ async function login(req: Request, env: Env): Promise<Response> {
   if (env.LOGIN_RL && !(await env.LOGIN_RL.limit({ key: `login:${clientIp(req)}` })).success) {
     throw new HttpError(429, "Too many attempts. Wait a minute and try again.");
   }
-  const now = Math.floor(Date.now() / 1000);
-  const lock = await getLock(env);
-  if (lock.until > now) throw new HttpError(429, `Login locked after repeated failures. Try again in ${Math.ceil((lock.until - now) / 60)} min (or sign in through Cloudflare Access).`);
+  const fails = await getUsage(env, failKey(req), "day");
+  if (fails >= MAX_FAILS) throw new HttpError(429, "Login locked for this network after repeated failures. Try again after midnight UTC, from another network, or through Cloudflare Access.");
 
   const b = await readJson<{ password?: unknown; code?: unknown }>(req);
   const password = typeof b.password === "string" ? b.password.slice(0, 256) : "";
@@ -137,15 +134,11 @@ async function login(req: Request, env: Env): Promise<Response> {
   const lastStep = totp ? Number((await getSetting(env, "owner_totp_last")) || 0) : -1;
 
   if (!pwOk || step === null || step <= lastStep) {
-    const fails = lock.fails + 1;
-    const next: Lock = fails >= MAX_FAILS
-      ? { fails: 0, strikes: lock.strikes + 1, until: now + Math.min(BASE_LOCK * 2 ** lock.strikes, 86_400) }
-      : { ...lock, fails };
-    await setSetting(env, "owner_login_lock", JSON.stringify(next));
+    await bumpUsage(env, failKey(req), "day");
     // One generic message: never reveal which factor was wrong.
     throw new HttpError(401, step !== null && step <= lastStep ? "That code was already used. Wait for the next one." : totp ? "Wrong password or code." : "Wrong password.");
   }
   if (totp) await setSetting(env, "owner_totp_last", String(step)); // replay guard: each code works once
-  if (lock.fails || lock.strikes || lock.until) await setSetting(env, "owner_login_lock", "{}");
+  if (fails) await run(env, "DELETE FROM usage WHERE key = ?", failKey(req));
   return json({ ok: true }, 200, { "set-cookie": sessionCookie(await issueSession(env)), "cache-control": "no-store" });
 }

@@ -1,6 +1,6 @@
 import type { Env } from "../env";
 import { BRAND } from "../brand";
-import { HttpError, clientIp } from "./http";
+import { HttpError, clientIp, readBodyText } from "./http";
 import { timingSafeEqual } from "./crypto";
 
 /** Max request body we will read anywhere (webhooks, forms, JSON). Payloads above this are rejected with 413. */
@@ -43,7 +43,8 @@ export function secure(res: Response, path: string): Response {
     if (!(path === "/whop" || path.startsWith("/whop/"))) h.set("x-frame-options", "DENY");
   }
   if (ct.includes("image/svg")) h.set("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox");
-  if (path.startsWith("/admin/") || path.startsWith("/whop") || path.startsWith("/u/") || path.startsWith("/oauth/")) h.set("cache-control", "no-store");
+  // Per-user pages and anything carrying tokens/cookies must never be stored by a browser or shared cache.
+  if (path.startsWith("/admin/") || path.startsWith("/whop") || path.startsWith("/u/") || path.startsWith("/oauth/") || path === "/app" || path.startsWith("/app/")) h.set("cache-control", "no-store");
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
 }
 
@@ -52,11 +53,10 @@ export function assertBodySize(req: Request, max = MAX_BODY_BYTES) {
   const len = Number(req.headers.get("content-length") || "0");
   if (len > max) throw new HttpError(413, "Payload too large");
 }
+/** Streams the body and stops at `max` bytes (req.text() would buffer a chunked upload of any size first). */
 export async function readTextLimited(req: Request, max = MAX_BODY_BYTES): Promise<string> {
   assertBodySize(req, max);
-  const t = await req.text();
-  if (t.length > max) throw new HttpError(413, "Payload too large");
-  return t;
+  return readBodyText(req, max);
 }
 
 /** CSRF defence for cookie-authenticated (Cloudflare Access) admin endpoints:

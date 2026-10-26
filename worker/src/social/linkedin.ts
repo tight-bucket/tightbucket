@@ -18,16 +18,22 @@ export async function linkedinCallback(req: Request, env: Env): Promise<Response
   const u = new URL(req.url);
   const st = await verifyToken<{ k: string }>(env.APP_SECRET, u.searchParams.get("state") || "");
   if (!st || st.k !== "linkedin") throw new HttpError(400, "Bad OAuth state");
+  // The owner pressed "Cancel" on LinkedIn (or the app lacks a product): say so instead of a failed token exchange.
+  if (u.searchParams.get("error")) throw new HttpError(400, `LinkedIn sign-in was not completed: ${(u.searchParams.get("error_description") || u.searchParams.get("error") || "").slice(0, 200)}`);
+  // Timeouts + tolerant parsing: an outage page (HTML) must give a readable error, not "Unexpected token <".
   const res = await fetch("https://www.linkedin.com/oauth/v2/accessToken", {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ grant_type: "authorization_code", code: u.searchParams.get("code") || "", redirect_uri: redirectUri(env), client_id: env.LINKEDIN_CLIENT_ID!, client_secret: env.LINKEDIN_CLIENT_SECRET! }),
+    signal: AbortSignal.timeout(10_000),
   });
-  const tok: any = await res.json();
-  if (!res.ok || !tok.access_token) throw new HttpError(400, `LinkedIn token exchange failed: ${tok.error_description || tok.error}`);
-  const me: any = await (await fetch("https://api.linkedin.com/v2/userinfo", { headers: { authorization: `Bearer ${tok.access_token}` } })).json();
+  const tok: any = await res.json().catch(() => ({}));
+  if (!res.ok || !tok.access_token) throw new HttpError(400, `LinkedIn token exchange failed: ${tok.error_description || tok.error || `HTTP ${res.status}`}`);
+  const meRes = await fetch("https://api.linkedin.com/v2/userinfo", { headers: { authorization: `Bearer ${tok.access_token}` }, signal: AbortSignal.timeout(10_000) });
+  const me: any = await meRes.json().catch(() => ({}));
+  if (!meRes.ok || !me.sub) throw new HttpError(400, `LinkedIn profile lookup failed (HTTP ${meRes.status}). Check the app has "Sign In with LinkedIn using OpenID Connect".`);
   await setSetting(env, "linkedin_token", await encryptString(env.APP_SECRET, tok.access_token));
-  await setSetting(env, "linkedin_sub", me.sub || "");
+  await setSetting(env, "linkedin_sub", me.sub);
   await setSetting(env, "linkedin_expires", new Date(Date.now() + (tok.expires_in ?? 5184000) * 1000).toISOString());
   return redirect("/admin/#health");
 }

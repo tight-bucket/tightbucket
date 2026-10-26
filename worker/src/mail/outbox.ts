@@ -7,6 +7,7 @@ import { SmtpError, SmtpSession } from "./smtp";
 import { coldCapFor, coldGapSec, getState, mailboxById, newMessageId, pauseMailbox, saveState, smtpMailboxes, usable, type MailboxConfig, type MailboxState } from "./mailboxes";
 import { buildMime } from "./mime";
 import { GmailError, sendMime } from "./gmail";
+import { signer } from "../lib/identity";
 
 export interface EnqueueInput {
   to: string; subject: string; text: string; html?: string; cls: MailClass;
@@ -64,7 +65,9 @@ export async function processOutbox(env: Env, max = 25): Promise<{ sent: number;
   const boxes = smtpMailboxes(env);
   if (!gmailOk && !boxes.length) return stats;
 
-  const rows = await all<any>(env, "SELECT * FROM outbox WHERE status = 'pending' AND send_after <= datetime('now') ORDER BY priority, id LIMIT ?", max);
+  // Read a wider window than we send: rows held back this tick (a capped lane, cold on hold, pacing) must not fill the
+  // whole LIMIT and starve sendable mail queued behind them. Sending still stops at `max`.
+  const rows = await all<any>(env, "SELECT * FROM outbox WHERE status = 'pending' AND send_after <= datetime('now') ORDER BY priority, id LIMIT ?", max * 4);
   if (!rows.length) return stats;
 
   const lanes = new Map<string, Lane>();
@@ -95,6 +98,7 @@ export async function processOutbox(env: Env, max = 25): Promise<{ sent: number;
 
   try {
     for (const m of rows) {
+      if (stats.sent >= max) break;
       if (killCold && m.class === "cold") { stats.deferred++; continue; }
       const lane = pick(m);
       if (!lane) {
@@ -129,7 +133,7 @@ export async function processOutbox(env: Env, max = 25): Promise<{ sent: number;
         try {
           const fromEmail = (await getSetting(env, "google_email")) || env.OWNER_EMAIL;
           const mime = buildMime({
-            from: fromEmail, fromName: env.OWNER_NAME, to: m.to_email, subject: m.subject,
+            from: fromEmail, fromName: signer(env), to: m.to_email, subject: m.subject,
             text: m.body_text + foot.text, html: m.body_html ? m.body_html + foot.html : undefined,
             inReplyTo: m.in_reply_to, references: m.references_hdr, listUnsubscribe,
           });
@@ -190,7 +194,10 @@ export async function processOutbox(env: Env, max = 25): Promise<{ sent: number;
         const f = e instanceof SmtpError ? e.failure : /^Invalid email:/.test(msg) ? "message" : "connection";
         if (f === "recipient" || f === "message") {
           stats.failed++;
-          await run(env, "UPDATE outbox SET status = 'failed', mailbox = ?, error = ? WHERE id = ?", lane.id, msg, m.id);
+          // A rejected recipient is a bounce for this lane's reputation (laneHealth counts error LIKE 'bounced%'):
+          // stamp sent_at so it lands in the lane's 7-day window like a DSN bounce would.
+          if (f === "recipient") await run(env, "UPDATE outbox SET status = 'failed', mailbox = ?, sent_at = datetime('now'), error = ? WHERE id = ?", lane.id, `bounced (smtp): ${msg}`.slice(0, 300), m.id);
+          else await run(env, "UPDATE outbox SET status = 'failed', mailbox = ?, error = ? WHERE id = ?", lane.id, msg, m.id);
           await touchStatus(env, m.touch_id, "failed");
           if (f === "recipient") {
             await run(env, "UPDATE contacts SET verified = -1 WHERE lower(email) = ?", m.to_email);

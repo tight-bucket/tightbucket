@@ -74,7 +74,7 @@ Set each one with `npx wrangler secret put NAME` (from `worker/`):
 - Check `$SITE_URL/api/health`, which should return `{"ok":true}`.
 - **Pre-launch on workers.dev:** the site is live at `https://tightbucket.attestos.workers.dev` today.
   - Pricing buttons go to `/pricing?checkout=soon` until the Whop links are filled in.
-  - The cockpit (`/admin/`) answers 503 until the owner login is set (step 3), then asks for your password and authenticator code. Walkthrough: [OWNER-MANUAL.md](OWNER-MANUAL.md).
+  - The cockpit (`/admin/`) answers 503 until the owner login is set (step 3), then asks for your owner password (plus an authenticator code only if you enabled one). Walkthrough: [OWNER-MANUAL.md](OWNER-MANUAL.md).
   - To move to the domain: uncomment `routes` in `worker/wrangler.toml`, set `SITE_URL` there and in the repo variable, then push.
 - **Rollback:** `cd worker && npx wrangler rollback` restores the previous version in seconds. D1 migrations are additive, so older code keeps working.
 
@@ -117,6 +117,11 @@ Limits: personal Gmail allows about 500 recipients/day, shared with your manual 
    - Base URL `https://tightbucket.com/whop`, Experience path `/experiences/[experienceId]`, Dashboard path `/dashboard/[companyId]`.
    - Put the app id in `WHOP_APP_ID`. Install the app in your company and attach it to every product.
    - Members get their monitors, API key (`tb_…`), CSV export and white-label settings here.
+   - **Sign in with Whop on the customer portal (`/app`):** in the same app's OAuth section add the redirect URI
+     `<SITE_URL>/app/auth/whop/callback` (exact match) and the scopes `openid profile email`. The "Sign in with Whop"
+     button appears as soon as `WHOP_APP_ID` is a real `app_…` id. PKCE alone is enough; if Whop gives you a client
+     secret you may also store it: `npx wrangler secret put WHOP_CLIENT_SECRET`. Email-link and password sign-in work
+     without any of this.
 6. **Affiliates:** turn on Whop's affiliate program (30% recurring matches the `/partners` page).
 7. After the first real payment, check that `payments.amount_cents` looks right. Whop sends decimal dollars and the code converts them to cents, preferring `usd_total`.
 

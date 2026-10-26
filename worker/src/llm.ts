@@ -78,8 +78,10 @@ export async function classify<L extends string>(env: Env, text: string, labels:
     temperature: 0,
     priority,
   });
-  const norm = (out ?? "").toLowerCase().replace(/[^a-z_]/g, "");
-  return (labels.find((l) => norm === l || norm.startsWith(l)) ?? fallback) as L;
+  // Compare letters only: models answer "not now", "Not_now." or "not-now" for the label not_now.
+  const squash = (v: string) => v.toLowerCase().replace(/[^a-z]/g, "");
+  const norm = squash(out ?? "");
+  return (labels.find((l) => norm === squash(l)) ?? labels.find((l) => norm.startsWith(squash(l))) ?? fallback) as L;
 }
 
 /** Extract JSON from an LLM reply (handles ```json fences). */

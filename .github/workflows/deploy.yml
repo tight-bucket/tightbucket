@@ -25,6 +25,7 @@ permissions: { contents: read, actions: read }
 env:
   SITE_URL: ${{ vars.SITE_URL || 'https://tightbucket.attestos.workers.dev' }}
   CF_BEACON_TOKEN: ${{ vars.CF_BEACON_TOKEN }}
+  CONTACT_FALLBACK: ${{ vars.CONTACT_FALLBACK }}
   PREFLIGHT_PREVIEW: ${{ vars.PREFLIGHT_PREVIEW || '0' }}
   CAP: ${{ vars.ACTIONS_MINUTES_CAP || '400' }}
 
@@ -39,7 +40,7 @@ jobs:
         run: |
           since=$(date -u +%Y-%m-01)
           used=$(gh api --paginate "repos/${{ github.repository }}/actions/runs?created=>=${since}&per_page=100" \
-            --jq '.workflow_runs[] | select(.id != ${{ github.run_id }}) | ((((.updated_at|fromdateiso8601) - (.run_started_at|fromdateiso8601)) / 60) | ceil)' \
+            --jq '.workflow_runs[] | select(.id != ${{ github.run_id }} and .run_started_at != null and .updated_at != null) | ((((.updated_at|fromdateiso8601) - (.run_started_at|fromdateiso8601)) / 60) | ceil)' \
             | awk '{s+=$1} END {print s+0}')
           echo "used=$used" >> "$GITHUB_OUTPUT"
           echo "### Actions minutes this month: ~${used} / ${CAP} (20% of the 2,000 free)" >> "$GITHUB_STEP_SUMMARY"

@@ -72,10 +72,11 @@ if (!ci) {
     const have = new Set(JSON.parse(out).map((s) => s.name));
     if (!have.has("APP_SECRET")) fail("secret APP_SECRET not set (npx wrangler secret put APP_SECRET)");
     for (const s of ["WHOP_WEBHOOK_SECRET", "WHOP_API_KEY", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"]) if (!have.has(s)) (preview ? warn : fail)(`secret ${s} not set (npx wrangler secret put ${s})`);
-    const ownerLogin = have.has("OWNER_PASSWORD_HASH") && have.has("OWNER_TOTP_SECRET");
-    const access = !!(v("ACCESS_TEAM_DOMAIN") && v("ACCESS_AUD") && !/REPLACE/.test(v("ACCESS_AUD")));
-    if (!ownerLogin && !access) fail("no cockpit login configured: run `node scripts/owner-login.mjs --set` (or configure Cloudflare Access). /admin answers 503 until then");
-    else if (have.has("OWNER_PASSWORD_HASH") !== have.has("OWNER_TOTP_SECRET")) fail("owner login half-configured: OWNER_PASSWORD_HASH and OWNER_TOTP_SECRET must both be set (re-run owner-login.mjs --set)");
+    // Owner login = OWNER_PASSWORD_HASH; OWNER_TOTP_SECRET is an optional second factor (password-only is supported).
+    const ownerLogin = have.has("OWNER_PASSWORD_HASH");
+    const access = !!(v("ACCESS_TEAM_DOMAIN") && v("ACCESS_AUD") && !/REPLACE/.test(v("ACCESS_TEAM_DOMAIN") + v("ACCESS_AUD")));
+    if (!ownerLogin && !access) fail("no cockpit login configured: run `node scripts/owner-login.mjs --no-totp --set` (or configure Cloudflare Access). /admin answers 503 until then");
+    else if (!ownerLogin && have.has("OWNER_TOTP_SECRET")) warn("OWNER_TOTP_SECRET is set without OWNER_PASSWORD_HASH: it has no effect");
     if (!have.has("CF_ANALYTICS_TOKEN")) warn("optional secret CF_ANALYTICS_TOKEN not set: the quota governor will rely on its own meter only");
     for (const s of ["PSI_API_KEY", "GEMINI_API_KEY", "HUNTER_API_KEY", "LINKEDIN_CLIENT_ID", "LINKEDIN_CLIENT_SECRET"]) if (!have.has(s)) warn(`optional secret ${s} not set`);
   } catch { warn("could not list Cloudflare secrets (run `npx wrangler login`), skipped"); }

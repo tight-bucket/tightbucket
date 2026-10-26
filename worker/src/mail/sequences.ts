@@ -4,11 +4,8 @@ import { enqueue } from "./outbox";
 import { ONBOARDING, TRANSACTIONAL } from "./templates";
 import { BRAND } from "../brand";
 
-/** OWNER_NAME still at its template value → nobody to sign as. Cold email is held until it's set (see outreach). */
-export const ownerNameMissing = (env: Env) => !env.OWNER_NAME || /REPLACE|YOUR_/i.test(env.OWNER_NAME);
-const signer = (env: Env) => (ownerNameMissing(env) ? `The ${BRAND.name} team` : env.OWNER_NAME);
-/** The domain people can actually visit: SITE_URL's host (tightbucket.com once it's live). */
-export const siteHost = (env: Env) => { try { return new URL(env.SITE_URL).hostname; } catch { return BRAND.domain; } };
+import { ownerNameMissing, signer, siteHost } from "../lib/identity";
+export { ownerNameMissing, signer, siteHost };
 
 /** "Sam\nTightBucket · tightbucket.com" (plain text; Gmail renders it as a normal signature).
  *  `plain`: no domain at all, for link-free mailbox lanes (clients auto-link bare domains). */

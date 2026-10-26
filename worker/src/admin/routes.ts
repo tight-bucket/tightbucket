@@ -58,7 +58,7 @@ r.get("/admin/api/today", async (_q, env) => {
     (SELECT COUNT(*) FROM audits WHERE created_at > datetime('now','-1 day')) AS audits24h,
     (SELECT COUNT(*) FROM audits WHERE source = 'instant' AND created_at > datetime('now','-7 days')) AS instant7d,
     (SELECT COUNT(*) FROM members WHERE created_at > datetime('now','-7 days')) AS members7d,
-    (SELECT COUNT(*) FROM members WHERE plan IN ('pro','agency') AND status = 'active') AS paying,
+    (SELECT COUNT(*) FROM members WHERE plan IN ('pro','agency') AND status = 'active' AND comped = 0) AS paying,
     (SELECT COALESCE(SUM(amount_cents),0) FROM payments WHERE status = 'succeeded' AND created_at > datetime('now','-30 days')) AS revenue30d_cents,
     (SELECT COUNT(*) FROM shares WHERE created_at > datetime('now','-7 days')) AS shares7d,
     (SELECT COUNT(*) FROM compares WHERE created_at > datetime('now','-7 days')) AS compares7d`);
@@ -101,11 +101,24 @@ r.post("/admin/api/inbox/:id", async (q, env, _c, p) => {
   const reply = text(b.reply, 10000, "reply");
   const status = reply ? "sent" : ["skipped", "sent", "new"].includes(String(b.status)) ? String(b.status) : "skipped";
   if (reply) { // send from the cockpit instead of Gmail drafts
-    if (t.status === "sent") throw new HttpError(409, "Already replied to this thread");
+    // Atomic claim: a double-click or two open tabs can't queue the same reply twice.
+    const claimed = await first(env, "UPDATE email_threads SET status = 'sent' WHERE id = ? AND status != 'sent' RETURNING id", t.id);
+    if (!claimed) throw new HttpError(409, "Already replied to this thread");
     const subj = String(t.subject || "");
     // Leaves from the mailbox the reply arrived in, threaded on their message.
     const refs = [t.references_hdr, t.rfc_message_id].filter(Boolean).join(" ") || null;
-    await enqueue(env, { to: t.from_email, subject: /^re:/i.test(subj) ? subj : `Re: ${subj}`, text: reply, cls: "reply", threadId: t.gmail_thread_id, inReplyTo: t.rfc_message_id, references: refs, contactId: t.contact_id, mailbox: t.mailbox || "gmail" });
+    let qid: number | null;
+    try {
+      qid = await enqueue(env, { to: t.from_email, subject: /^re:/i.test(subj) ? subj : `Re: ${subj}`, text: reply, cls: "reply", threadId: t.gmail_thread_id, inReplyTo: t.rfc_message_id, references: refs, contactId: t.contact_id, mailbox: t.mailbox || "gmail" });
+    } catch (e) {
+      await run(env, "UPDATE email_threads SET status = ? WHERE id = ?", t.status, t.id); // release the claim
+      throw e;
+    }
+    if (!qid) {
+      await run(env, "UPDATE email_threads SET status = 'skipped' WHERE id = ?", t.id);
+      throw new HttpError(409, "Not sent: this address has opted out of email from us");
+    }
+    return json({ ok: true, queued: qid });
   }
   await run(env, "UPDATE email_threads SET status = ? WHERE id = ?", status, t.id);
   return json({ ok: true });

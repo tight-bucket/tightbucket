@@ -27,7 +27,7 @@ A PDF copy of this manual is in [`OWNER-MANUAL.pdf`](OWNER-MANUAL.pdf) (regenera
 
 **Security built in:**
 - each code works only once;
-- 8 wrong attempts lock sign-in for 15 minutes, and the lock doubles on each repeat, up to 24 h;
+- 8 wrong attempts from one network lock sign-in **from that network** until midnight UTC (other networks still work, so nobody can lock you out remotely);
 - changing the password or authenticator signs out every session.
 
 Lost your phone or forgot the password? See *Owner login* in [RUNBOOKS.md](RUNBOOKS.md#owner-login-lost-authenticator-or-password).
@@ -187,12 +187,24 @@ Most people self-serve through the link in every email; use this tab for request
 
 ## 13. What customers see (for support questions)
 
-Customers never see this cockpit. Point them to these:
+Customers never see this cockpit. They have their own **customer portal at `/app/`**
+(`https://tightbucket.attestos.workers.dev/app/`): the same dashboard as the Whop app (audits, monitored sites, reports,
+CSV, white-label, API key), on our own site. They sign in with the email on their account (a one-time link, or a
+password they set in the dashboard), or with Whop once the Whop OAuth app is set up (SETUP.md step 6). Welcome emails
+link there.
+
+- **Can't sign in?** Ask them to use "Email me a sign-in link" with the email on their Whop account (links take up to
+  5 minutes, they work once, for 30 minutes). Password sign-in pauses for the rest of the UTC day after 10 wrong tries.
+- **Give someone a free account** (a partner, a reviewer, yourself):
+  `node scripts/comp-member.mjs --email them@example.com --plan agency --name "Name" --remote`. It prints a password.
+  Comped accounts don't count as revenue anywhere and Whop never changes them. Re-run it to reset the password.
+
+Point them to these:
 
 | They ask about | Send them to |
 |---|---|
 | Getting started | [/guides/getting-started](https://tightbucket.attestos.workers.dev/guides/getting-started) |
-| Their dashboard, monitoring, exports, API key | [/guides/member-dashboard](https://tightbucket.attestos.workers.dev/guides/member-dashboard) (the TightBucket app inside Whop) |
+| Their dashboard, monitoring, exports, API key | [/guides/member-dashboard](https://tightbucket.attestos.workers.dev/guides/member-dashboard) (the portal at /app/ or the TightBucket app inside Whop) |
 | White-label | [/guides/white-label](https://tightbucket.attestos.workers.dev/guides/white-label) |
 | Chrome / WordPress / Shopify | [/downloads](https://tightbucket.attestos.workers.dev/downloads) and the matching guide |
 | Billing, receipts, cancel | Whop → Settings → Memberships (`https://whop.com/@me/settings/memberships`) |

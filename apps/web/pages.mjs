@@ -1,8 +1,22 @@
 // Page definitions for the static site. `node scripts/build-web.mjs` renders these to /dist.
 // Voice rules: docs/BRAND.md. Every claim maps to a real check the engine runs.
+import { readFileSync } from "node:fs";
 import { brand } from "../../brand/index.mjs";
 
-const CONTACT = process.env.CONTACT_EMAIL || brand.legal.contactEmail || `hello@${brand.domain}`;
+// The public contact address must receive mail. Until SITE_URL is on the brand domain, @brand.domain addresses
+// don't resolve, so CONTACT_FALLBACK (a real inbox, set as a GitHub Actions variable) is shown instead.
+const CONTACT = (() => {
+  const configured = process.env.CONTACT_EMAIL || brand.legal.contactEmail || `hello@${brand.domain}`;
+  let host = "";
+  let site = process.env.SITE_URL || "";
+  if (!site) try { site = readFileSync(new URL("../../worker/wrangler.toml", import.meta.url), "utf8").match(/^SITE_URL\s*=\s*"([^"]+)"/m)?.[1] || ""; } catch { /* no toml */ }
+  try { host = new URL(site).hostname; } catch { /* unset */ }
+  const live = host === brand.domain || host.endsWith(`.${brand.domain}`);
+  if (live || !configured.toLowerCase().endsWith(`@${brand.domain}`)) return configured;
+  if (process.env.CONTACT_FALLBACK) return process.env.CONTACT_FALLBACK;
+  if (host) console.warn(`! contact address ${configured} can't receive mail until ${brand.domain} is live: set CONTACT_FALLBACK`);
+  return configured;
+})();
 export const SITE = {
   brand: brand.name,
   domain: brand.domain,

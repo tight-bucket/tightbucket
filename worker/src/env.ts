@@ -20,6 +20,8 @@ export interface Env {
   WHOP_API_BASE: string;
   WHOP_JWKS_URL: string;
   WHOP_APP_ID: string;
+  /** Optional: OAuth client secret of the Whop app (Sign in with Whop on /app works with PKCE alone). */
+  WHOP_CLIENT_SECRET?: string;
   WHOP_PLAN_MAP: string;
   WHOP_FREE_URL: string;
   WHOP_CHECKOUT_PRO: string;

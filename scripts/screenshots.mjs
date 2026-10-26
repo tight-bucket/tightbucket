@@ -2,7 +2,7 @@
 // Real product screenshots for guides, covers and store listings. Everything shown is the actual UI, driven
 // against a LOCAL dev engine seeded with real audits (scripts/seed-demo.mjs):
 //   • website, report, tools          → local engine (npm run dev)
-//   • cockpit                         → real owner sign-in (password + TOTP from worker/.dev.vars)
+//   • cockpit                         → real owner sign-in (password; TOTP from worker/.dev.vars only if enabled)
 //   • Whop member app                 → /whop/experiences/… with DEV_MODE's dev_user (Whop auth bypassed locally)
 //   • Chrome extension                → the real popup/options files with a stubbed chrome.* API, calls proxied to the engine
 //   • Shopify app                     → the real app Worker (bundled), Shopify session bypassed, real audit data
@@ -84,11 +84,12 @@ if (want("tool-")) {
 
 if (want("cockpit")) {
   console.log("Cockpit");
-  if (!TOTP_SECRET || !process.env.SHOT_OWNER_PASSWORD) console.log("  (skipped: set SHOT_OWNER_PASSWORD and OWNER_TOTP_SECRET in worker/.dev.vars)");
+  if (!process.env.SHOT_OWNER_PASSWORD) console.log("  (skipped: set SHOT_OWNER_PASSWORD; OWNER_TOTP_SECRET in worker/.dev.vars only if the second factor is on)");
   else {
     await go("/admin/"); await page.waitForSelector("#login");
     await shot("cockpit-login");
-    await page.fill("[name=password]", process.env.SHOT_OWNER_PASSWORD); await page.fill("[name=code]", totp(TOTP_SECRET));
+    await page.fill("[name=password]", process.env.SHOT_OWNER_PASSWORD);
+    if (TOTP_SECRET && (await page.locator("[name=code]").count())) await page.fill("[name=code]", totp(TOTP_SECRET)); // password-only login has no code field
     await page.click("#login button"); await page.waitForSelector(".kpis", { timeout: 15000 });
     await shot("cockpit-today");
     for (const tab of ["outreach", "inbox", "community", "content", "gates", "seeds", "privacy", "health"]) {

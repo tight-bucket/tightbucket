@@ -24,16 +24,17 @@ export interface Gate { id: string; label: string; value: number | null; thresho
 /** Kill/scale gates from the plan (§9). Only safety gates act automatically; the rest inform the human. */
 export async function evaluateGates(env: Env): Promise<Gate[]> {
   const n = async (sql: string) => (await first<{ n: number }>(env, sql))?.n ?? 0;
-  const coldSent = await n("SELECT COUNT(*) AS n FROM outbox WHERE class = 'cold' AND status = 'sent' AND sent_at > datetime('now','-14 days')");
-  const coldBounced = await n("SELECT COUNT(*) AS n FROM outbox WHERE class = 'cold' AND error = 'bounced' AND sent_at > datetime('now','-14 days')");
+  const coldSent = await n("SELECT COUNT(*) AS n FROM outbox WHERE class = 'cold' AND status IN ('sent','failed') AND sent_at > datetime('now','-14 days')");
+  // A rejected recipient (SMTP 550 at send time) is a bounce too: those rows are 'failed' with sent_at stamped.
+  const coldBounced = await n("SELECT COUNT(*) AS n FROM outbox WHERE class = 'cold' AND status IN ('sent','failed') AND error LIKE 'bounced%' AND sent_at > datetime('now','-14 days')");
   const emailTouches = await n("SELECT COUNT(*) AS n FROM touches WHERE channel = 'email' AND step = 1 AND status != 'queued' AND created_at > datetime('now','-30 days')");
   const emailReplies = await n("SELECT COUNT(*) AS n FROM touches WHERE channel = 'email' AND step = 1 AND status IN ('replied','positive') AND created_at > datetime('now','-30 days')");
   const liSent = await n("SELECT COUNT(*) AS n FROM touches WHERE channel = 'linkedin' AND status IN ('sent','accepted','replied','positive') AND created_at > datetime('now','-30 days')");
   const liAcc = await n("SELECT COUNT(*) AS n FROM touches WHERE channel = 'linkedin' AND status IN ('accepted','replied','positive') AND created_at > datetime('now','-30 days')");
   const instant = await n("SELECT COUNT(*) AS n FROM audits WHERE source = 'instant' AND created_at > datetime('now','-30 days')");
   const captured = await n("SELECT COUNT(*) AS n FROM contacts WHERE email_source = 'optin' AND created_at > datetime('now','-30 days')");
-  const members = await n("SELECT COUNT(*) AS n FROM members WHERE created_at > datetime('now','-60 days')");
-  const paid = await n("SELECT COUNT(*) AS n FROM members WHERE plan IN ('pro','agency') AND created_at > datetime('now','-60 days')");
+  const members = await n("SELECT COUNT(*) AS n FROM members WHERE comped = 0 AND created_at > datetime('now','-60 days')");
+  const paid = await n("SELECT COUNT(*) AS n FROM members WHERE plan IN ('pro','agency') AND comped = 0 AND created_at > datetime('now','-60 days')");
   const errors = await n("SELECT COUNT(*) AS n FROM errors WHERE at > datetime('now','-1 day')");
   const gmail = await getSetting(env, "google_status");
   const postal = await getSetting(env, "postal_address");
@@ -53,7 +54,7 @@ export async function evaluateGates(env: Env): Promise<Gate[]> {
     gate("li_accept", "LinkedIn acceptance (30d)", liAcc, liSent, 50, (v) => v < 20, true, "≥20%", "Target smaller companies / warmer roles; engage with posts before connecting."),
     gate("capture", "Instant audit → email capture", captured, instant, 200, (v) => v < 5, true, "≥5%", "Move email capture higher on report; sharpen the re-scan promise."),
     gate("paid_conv", "Free → paid (60d cohort)", paid, members, 100, (v) => v < 2, true, "≥2%", "Revisit Pro value (monitor frequency, competitor tracking) or price."),
-    { id: "postal", label: "Postal address set (marketing email)", value: null, threshold: "set", status: postal ? "ok" : "stop", action: postal ? "—" : "Set it in Health; nurture/digest/cold mail is held until then" },
+    { id: "postal", label: "Postal address set (marketing email)", value: null, threshold: "set", status: postal ? "ok" : "stop", action: postal ? "—" : "Set it in Health; nurture and cold mail are held until then" },
     { id: "li_token", label: "LinkedIn token (days left)", value: liDays, threshold: ">7", status: liDays === null ? "insufficient" : liDays <= 0 ? "stop" : liDays <= 7 ? "warn" : "ok", action: liDays === null ? "Not connected (optional)" : liDays <= 7 ? "Reconnect LinkedIn in Health" : "—" },
     { id: "errors", label: "Errors (24h)", value: errors, threshold: "<50", status: errors >= 50 ? "warn" : "ok", action: errors >= 50 ? "Check Health → errors" : "—" },
   ];

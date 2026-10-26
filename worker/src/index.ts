@@ -15,6 +15,7 @@ import { apiV1 } from "./api/v1";
 import { adminApi } from "./admin/routes";
 import { whopWebhook } from "./webhooks/whop";
 import { whopApp } from "./whop/view";
+import { portalApp } from "./portal/routes";
 import { googleCallback } from "./mail/oauth";
 import { linkedinCallback } from "./social/linkedin";
 import { unsubscribeHandler } from "./mail/unsubscribe";
@@ -117,6 +118,7 @@ async function handle(req: Request, env: Env, ctx: ExecutionContext, path: strin
       if (path.startsWith("/api/v1/")) return await apiV1(req, env, path);
       if (path.startsWith("/admin/api/")) return await adminApi(req, env, ctx);
       if (path === "/whop" || path.startsWith("/whop/")) return await whopApp(req, env, path);
+      if (path === "/app" || path.startsWith("/app/")) return await portalApp(req, env, ctx, path);
       const m = router.match(req.method, path);
       if (m) {
         const res = await m.handler(req, env, ctx, m.params);

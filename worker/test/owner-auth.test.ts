@@ -18,8 +18,8 @@ beforeEach(async () => {
 });
 
 const BASE = "https://tightbucket.com/admin/api/";
-async function call(path: string, opts: { body?: unknown; cookie?: string; e?: any } = {}) {
-  const headers: Record<string, string> = { "x-requested-with": "tightbucket-cockpit", "content-type": "application/json" };
+async function call(path: string, opts: { body?: unknown; cookie?: string; e?: any; ip?: string } = {}) {
+  const headers: Record<string, string> = { "x-requested-with": "tightbucket-cockpit", "content-type": "application/json", "cf-connecting-ip": opts.ip || "198.51.100.7" };
   if (opts.cookie) headers.cookie = opts.cookie;
   const init: RequestInit = opts.body === undefined ? { headers } : { method: "POST", headers, body: JSON.stringify(opts.body) };
   try {
@@ -84,17 +84,21 @@ describe("owner login flow", () => {
     expect(replay.status).toBe(401);
     expect(replay.body.error).toMatch(/already used/);
   });
-  it("8 straight failures lock login (even with the right answer), success resets the counter", async () => {
+  it("8 failures from one IP lock that IP (even with the right answer); other IPs and success reset", async () => {
     for (let i = 0; i < 7; i++) expect((await call("login", { body: { password: "x".repeat(12), code: "000000" } })).status).toBe(401);
-    expect(JSON.parse(q("SELECT value FROM settings WHERE key = 'owner_login_lock'")[0].value).fails).toBe(7);
+    expect(q("SELECT count FROM usage WHERE key LIKE 'ip:%:owner-fail'")[0].count).toBe(7);
     await call("login", { body: { password: "x".repeat(12), code: "000000" } });
     const locked = await call("login", { body: { password: PASSWORD, code: await nowCode() } });
     expect(locked.status).toBe(429);
     expect(locked.body.error).toMatch(/locked/i);
-    // lock expires → right answer works and clears state
-    q("UPDATE settings SET value = ? WHERE key = 'owner_login_lock'", JSON.stringify({ fails: 0, strikes: 1, until: 1 }));
+    // the lock is per IP: the owner on another network still gets in, and an attacker can't lock them out
+    const other = await call("login", { body: { password: PASSWORD, code: await nowCode() }, ip: "203.0.113.9" });
+    expect(other.status).toBe(200);
+    // lock expires (counter pruned/next day) → right answer works and clears that IP's counter
+    q("UPDATE usage SET count = 3 WHERE key LIKE 'ip:%:owner-fail'");
+    q("DELETE FROM settings WHERE key = 'owner_totp_last'"); // same 30 s TOTP step as above: lift the replay guard
     expect((await call("login", { body: { password: PASSWORD, code: await nowCode() } })).status).toBe(200);
-    expect(q("SELECT value FROM settings WHERE key = 'owner_login_lock'")[0].value).toBe("{}");
+    expect(q("SELECT COUNT(*) AS n FROM usage WHERE key LIKE 'ip:%:owner-fail'")[0].n).toBe(0);
   });
   it("burst guard (LOGIN_RL) refuses before any password work", async () => {
     const e = { ...env, LOGIN_RL: { limit: async () => ({ success: false }) } };

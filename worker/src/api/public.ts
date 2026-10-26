@@ -1,4 +1,5 @@
 import type { Env, Module } from "../env";
+import { contactEmail } from "../lib/identity";
 import { MODULES } from "../env";
 import { first, run } from "../lib/db";
 import { HttpError, clientIp, json, readBodyText, readObject, redirect, str } from "../lib/http";
@@ -10,7 +11,7 @@ import { isInternalCaller } from "../lib/security";
 import { loadAudit, runAudit } from "../audit/runner";
 import { compareAudit } from "../growth/compare";
 import { enqueue, isOptedOut } from "../mail/outbox";
-import { sendTransactional } from "../mail/sequences";
+import { sendTransactional, signature } from "../mail/sequences";
 import { MODULE_LABEL } from "../render/report";
 import { topLeaks } from "../audit/registry";
 import { dmarcCheck } from "../tools/dmarc";
@@ -96,7 +97,7 @@ export async function apiSubscribe(req: Request, env: Env) {
   // Never lift an opt-out from a web form: anyone can type anyone's address, so that would let a stranger
   // re-subscribe someone who unsubscribed or asked for deletion. Re-subscribing goes through a human.
   if (await isOptedOut(env, email)) {
-    const contact = env.CONTACT_EMAIL || "hello@tightbucket.com";
+    const contact = contactEmail(env);
     throw new HttpError(409, `That address unsubscribed earlier, so we won't email it. To opt back in, email ${contact} from that address.`);
   }
   await ipLimit(env, req, "subscribe", 10);
@@ -114,7 +115,7 @@ export async function apiSubscribe(req: Request, env: Env) {
   if (!(await first(env, "SELECT 1 FROM outbox WHERE to_email = ? AND subject = ? AND status = 'pending'", email, rescanSubject))) await enqueue(env, {
     to: email, cls: "nurture", contactId, sendAfter: new Date(Date.now() + 30 * 86400_000),
     subject: rescanSubject,
-    text: `Hi,\n\nA month ago ${a.domain} scored ${a.score}/100. Re-run it in one click: ${env.SITE_URL}/?rescan=${encodeURIComponent(a.domain)}&m=${a.module}\n\nWant this automatic? Monitoring is free for one site on Whop: ${env.SITE_URL}/go/free\n\n${env.OWNER_NAME}`,
+    text: `Hi,\n\nA month ago ${a.domain} scored ${a.score}/100. Re-run it in one click: ${env.SITE_URL}/?rescan=${encodeURIComponent(a.domain)}&m=${a.module}\n\nWant this automatic? Monitoring is free for one site on Whop: ${env.SITE_URL}/go/free\n\n${signature(env)}`,
   });
   if (wantsHtml(req)) return redirect(`/r/${a.slug}?subscribed=1`, 303);
   return json({ ok: true });
@@ -164,8 +165,9 @@ export async function apiShare(req: Request, env: Env) {
 export async function goRedirect(req: Request, env: Env, key: string) {
   // A Whop link that's still a placeholder (pre-launch preview) goes to the pricing page, not a broken checkout.
   const whop = (u?: string) => (u && !u.includes("REPLACE") ? u : `${env.SITE_URL}/pricing?checkout=soon`);
+  // app = the customer portal (/app: sign in with Whop, an email link or a password).
   const targets: Record<string, string> = {
-    free: whop(env.WHOP_FREE_URL), whop: whop(env.WHOP_STORE_URL || env.WHOP_APP_URL), app: whop(env.WHOP_APP_URL || env.WHOP_FREE_URL), pro: whop(env.WHOP_CHECKOUT_PRO), agency: whop(env.WHOP_CHECKOUT_AGENCY), sprint: whop(env.WHOP_CHECKOUT_SPRINT),
+    free: whop(env.WHOP_FREE_URL), whop: whop(env.WHOP_STORE_URL || env.WHOP_APP_URL), app: `${env.SITE_URL}/app/`, pro: whop(env.WHOP_CHECKOUT_PRO), agency: whop(env.WHOP_CHECKOUT_AGENCY), sprint: whop(env.WHOP_CHECKOUT_SPRINT),
     store: `${env.SITE_URL}/store-audit`, saas: `${env.SITE_URL}/saas-audit`, pipeline: `${env.SITE_URL}/pipeline-audit`, agencyaudit: `${env.SITE_URL}/agency-audit`,
     dmarc: `${env.SITE_URL}/dmarc-checker`, partners: `${env.SITE_URL}/partners`, pricing: `${env.SITE_URL}/pricing`,
     // Until a store listing is live (var unset), install links go to the direct download on /downloads.

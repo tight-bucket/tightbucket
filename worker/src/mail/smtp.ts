@@ -91,8 +91,9 @@ export class SmtpSession {
       await this.c.write(cmd);
       const r = await readReply(this.c);
       if (!ok.includes(r.code)) {
-        // Leave the session usable for the next message after a per-recipient failure.
-        if (stage === "rcpt" || stage === "mail") { await this.c.write("RSET\r\n"); await readReply(this.c).catch(() => null); }
+        // Leave the session usable for the next message after a per-message failure (including a rejected DATA or a
+        // refused body: without RSET the next MAIL FROM can hit "503 bad sequence" and the whole lane looks broken).
+        if (stage === "rcpt" || stage === "mail" || stage === "data" || stage === "body") { await this.c.write("RSET\r\n"); await readReply(this.c).catch(() => null); }
         throw classify(stage, r);
       }
       return r;

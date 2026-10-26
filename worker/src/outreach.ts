@@ -6,7 +6,7 @@ import { enqueue } from "./mail/outbox";
 import { variantFor } from "./experiments";
 import { MODULE_LABEL } from "./render/report";
 import { enqueueJob } from "./jobs";
-import { ownerNameMissing, signature, siteHost } from "./mail/sequences";
+import { ownerNameMissing, signature, signer, siteHost } from "./mail/sequences";
 import { coldCapFor, getState, smtpMailboxes, usable } from "./mail/mailboxes";
 
 /** Proof-first outbound. Gmail lane: the touch carries the report link. Mailbox lanes (inbox.lv…): a link-free
@@ -97,7 +97,7 @@ async function vars(env: Env, companyId: number) {
   return {
     slug: a.slug, module: a.module as Module, domain: a.domain, company: a.name || a.domain, score: a.score,
     label: MODULE_LABEL[a.module as Module].toLowerCase(), leak: leak.title.toLowerCase(), leakShort: truncate(leak.title.toLowerCase(), 40),
-    metric: leak.metric, fix: truncate(leak.fix, 160), reportUrl: `${env.SITE_URL}/r/${a.slug}?utm_source=outreach`, owner: env.OWNER_NAME, sig: signature(env), site: siteHost(env),
+    metric: leak.metric, fix: truncate(leak.fix, 160), reportUrl: `${env.SITE_URL}/r/${a.slug}?utm_source=outreach`, owner: signer(env), sig: signature(env), site: siteHost(env),
     moreText: more > 0 ? `, plus ${more} smaller finding${more === 1 ? "" : "s"}` : "",
   };
 }
@@ -209,7 +209,7 @@ export async function queueFollowups(env: Env, now = new Date()): Promise<number
       threadId: prev?.thread_id, inReplyTo: prev?.rfc_message_id ?? null, references: refs, contactId: contact.id, touchId: touch?.id,
       mailbox: lane, sendAfter: nextSendTime(v.domain, now),
     });
-    if (!qid && touch) await run(env, "UPDATE touches SET status = 'skipped' WHERE id = ?", touch.id);
+    if (!qid) { if (touch) await run(env, "UPDATE touches SET status = 'skipped' WHERE id = ?", touch.id); continue; } // suppressed: not queued
     n++;
   }
   return n;

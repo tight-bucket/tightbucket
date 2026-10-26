@@ -32,12 +32,13 @@ export async function deleteDataFor(env: Env, rawEmail: string): Promise<{ rows:
   rows += changes(await run(env, `DELETE FROM email_threads WHERE contact_id IN (${mine})`, email));
   rows += changes(await run(env, "DELETE FROM contacts WHERE lower(email) = ?", email));
   rows += changes(await run(env, "DELETE FROM email_threads WHERE lower(from_email) = ?", email));
-  rows += changes(await run(env, "DELETE FROM outbox WHERE lower(to_email) = ?", email));
+  rows += changes(await run(env, "DELETE FROM outbox WHERE to_email = ?", email));
   const member = await first<{ id: number; status: string; plan: string }>(env, "SELECT id, status, plan FROM members WHERE lower(email) = ?", email);
   const activeMember = !!member && ["active", "trialing", "past_due"].includes(member.status) && member.plan !== "free";
   if (member && !activeMember) {
     await run(env, "UPDATE monitors SET active = 0 WHERE member_id = ?", member.id);
-    rows += changes(await run(env, "UPDATE members SET email = NULL, branding_json = NULL WHERE id = ?", member.id));
+    // Also signs the member out everywhere and drops their portal password (the account can no longer be reached by email).
+    rows += changes(await run(env, "UPDATE members SET email = NULL, branding_json = NULL, password_hash = NULL, session_ver = session_ver + 1 WHERE id = ?", member.id));
   }
   await run(env, "INSERT OR IGNORE INTO optouts (email, source) VALUES (?, 'deletion')", email);
   await run(env, "INSERT INTO deletion_requests (email_sha256, rows_deleted) VALUES (?, ?)", await sha256Hex(email), rows);
@@ -88,9 +89,10 @@ export async function retentionSweep(env: Env) {
   out.staleProspects = changes(await run(env, `DELETE FROM audits WHERE id IN (SELECT id FROM audits
     WHERE created_at < datetime('now','-90 days') AND source = 'auto' AND opened_at IS NULL ORDER BY id LIMIT 300)`));
   out.errors = changes(await run(env, "DELETE FROM errors WHERE at < datetime('now', ?)", `-${RETENTION.errorsDays} days`));
-  // A 3-day window on idx_outbox_sent(status, sent_at) instead of a full-table scan that grows forever.
+  // A 14-day window on idx_outbox_sent(status, sent_at) instead of a full-table scan that grows forever (wide enough
+  // that a cron outage of up to two weeks can't let rows slip past un-scrubbed).
   out.mailBodies = changes(await run(env, `UPDATE outbox SET body_text = '', body_html = NULL WHERE status = 'sent'
-    AND sent_at BETWEEN datetime('now', ?) AND datetime('now', ?) AND body_text != ''`, `-${RETENTION.sentMailBodyDays + 3} days`, `-${RETENTION.sentMailBodyDays} days`));
+    AND sent_at BETWEEN datetime('now', ?) AND datetime('now', ?) AND body_text != ''`, `-${RETENTION.sentMailBodyDays + 14} days`, `-${RETENTION.sentMailBodyDays} days`));
   out.quotaRows = changes(await run(env, "DELETE FROM quota_daily WHERE day < date('now','-400 days')"));
   out.webhookPayloads = changes(await run(env, "UPDATE events SET payload_json = NULL WHERE payload_json IS NOT NULL AND received_at < datetime('now', ?)", `-${RETENTION.webhookPayloadDays} days`));
   return out;

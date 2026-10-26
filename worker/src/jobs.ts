@@ -103,7 +103,7 @@ const HANDLERS: Record<string, (env: Env, p: any) => Promise<void>> = {
   /** Email discovery via Hunter free tier (≈25–50 searches/month) — only for top-priority prospects. */
   async enrich(env, p: { companyId: number; domain: string }) {
     if (!env.HUNTER_API_KEY) return;
-    if (await first(env, "SELECT 1 FROM contacts WHERE company_id = ? AND email IS NOT NULL AND email_source != 'site'", p.companyId)) return;
+    if (await first(env, "SELECT 1 FROM contacts WHERE company_id = ? AND email IS NOT NULL AND IFNULL(email_source, '') != 'site'", p.companyId)) return;
     if ((await getUsage(env, "hunter", "month")) >= 24) return;
     const c = await first<{ priority: number }>(env, "SELECT priority FROM companies WHERE id = ?", p.companyId);
     if ((c?.priority ?? 0) < 0.6) return;

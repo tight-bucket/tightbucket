@@ -1,4 +1,5 @@
 import type { Env } from "../env";
+import { contactEmail } from "../lib/identity";
 import { verifyToken } from "../lib/crypto";
 import { html, readBodyText } from "../lib/http";
 import { escapeHtml } from "../lib/util";
@@ -15,7 +16,7 @@ const page = (env: Env, title: string, inner: string, status = 200) =>
  *   POST action=delete erases the address's data (Privacy policy "delete my data"). */
 export async function unsubscribeHandler(req: Request, env: Env, token: string): Promise<Response> {
   const p = await verifyToken<{ e: string }>(env.APP_SECRET, token);
-  const contact = env.CONTACT_EMAIL || "hello@tightbucket.com";
+  const contact = contactEmail(env);
   if (!p?.e) return page(env, "Link expired", `<h1 style="font-size:28px">This link has expired</h1><p>Email <a href="mailto:${escapeHtml(contact)}">${escapeHtml(contact)}</a> from the address in question and we'll unsubscribe you or delete your data within 30 days.</p>`, 400);
   const email = escapeHtml(p.e);
 

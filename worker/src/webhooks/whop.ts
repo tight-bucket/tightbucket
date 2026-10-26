@@ -3,14 +3,15 @@ import { MODULES } from "../env";
 import { all, first, logError, run } from "../lib/db";
 import { json } from "../lib/http";
 import { verifyStandardWebhook } from "./verify";
+import { readTextLimited } from "../lib/security";
 import { planMap } from "../whop/entitlements";
 import { sendTransactional, startOnboarding } from "../mail/sequences";
-import { activateReferral, bonusMonitors } from "../growth/referrals";
+import { activateReferral, bonusMonitors, recordReferral } from "../growth/referrals";
 import { PLAN_LIMITS } from "../lib/usage";
 
 /** POST /webhooks/whop — verify, dedupe on webhook-id, process fast (DB only), mail goes via outbox. */
 export async function whopWebhook(req: Request, env: Env): Promise<Response> {
-  const raw = await req.text();
+  const raw = await readTextLimited(req); // streamed, capped at 256 KB
   const h = { id: req.headers.get("webhook-id"), timestamp: req.headers.get("webhook-timestamp"), signature: req.headers.get("webhook-signature") };
   if (!(await verifyStandardWebhook(env.WHOP_WEBHOOK_SECRET, h, raw))) return json({ error: "invalid signature" }, 401);
 
@@ -70,12 +71,18 @@ const getMember = (env: Env, userId: string) =>
 async function touchMember(env: Env, x: ReturnType<typeof extract>): Promise<MemberRow> {
   if (!x.userId) throw new Error("event without user id");
   const audience = MODULES.includes(x.metadata?.audience) ? x.metadata.audience : null;
+  const ref = typeof x.metadata?.ref === "string" ? x.metadata.ref.slice(0, 40) : null;
+  const existed = ref ? await getMember(env, x.userId) : null;
   await run(env,
     `INSERT INTO members (whop_user_id, email, name, plan, status, audience, referred_by) VALUES (?, ?, ?, 'free', 'active', ?, ?)
      ON CONFLICT(whop_user_id) DO UPDATE SET email = COALESCE(excluded.email, members.email), name = COALESCE(excluded.name, members.name),
        audience = COALESCE(members.audience, excluded.audience), updated_at = datetime('now')`,
-    x.userId, x.email, x.name, audience, typeof x.metadata?.ref === "string" ? x.metadata.ref.slice(0, 40) : null);
-  return (await getMember(env, x.userId))!;
+    x.userId, x.email, x.name, audience, ref);
+  const m = (await getMember(env, x.userId))!;
+  // A brand-new member who arrived through a referral link: record the referral row (referred_by alone never
+  // credited the referrer). It activates, and the referrer gets +1 monitor, on this member's first paid payment.
+  if (ref && !existed) await recordReferral(env, ref, m.id).catch((e) => logError(env, "whop_webhook:referral", e));
+  return m;
 }
 
 /** Record one membership's state. Returns false for events that carry no membership id (legacy fallback path). */

@@ -1,5 +1,5 @@
 import type { Env } from "../env";
-import { getSetting } from "../lib/db";
+import { getSetting, logError } from "../lib/db";
 import { enqueue } from "./outbox";
 import { getMessageMeta, listMessages } from "./gmail";
 import { ImapSession } from "./imap";
@@ -39,22 +39,28 @@ export async function placementCheck(env: Env): Promise<Record<string, unknown>>
     const s = await getState(env, m.id);
     const p = s.placement;
     if (!p?.token || p.toGmail || Date.now() - Date.parse(p.at) < 3 * 3600_000) continue;
-    // Gmail side
-    let toGmail = "missing";
-    const hit = (await listMessages(env, `"${p.token}" in:anywhere newer_than:4d`, 3)).messages?.[0];
-    if (hit) {
-      const labels = (await getMessageMeta(env, hit.id)).labelIds;
-      toGmail = labels.includes("SPAM") ? "spam" : labels.includes("CATEGORY_PROMOTIONS") ? "promotions" : labels.includes("INBOX") ? "inbox" : "other";
-    }
-    // Mailbox side
-    let fromGmail = "missing";
-    const imap = await ImapSession.open({ host: m.host, port: m.imapPort, user: m.user, pass: m.pass });
+    // One lane's IMAP/Gmail failure must not abort the check for the others; it's retried next run.
+    let toGmail = "missing", fromGmail = "missing";
     try {
-      for (const [folder, label] of [["INBOX", "inbox"], [m.spamFolder, "spam"]] as const) {
-        try { await imap.examine(folder); } catch { continue; }
-        if ((await imap.uidSearch(`BODY "${p.token}"`)).length) { fromGmail = label; break; }
+      // Gmail side
+      const hit = (await listMessages(env, `"${p.token}" in:anywhere newer_than:4d`, 3)).messages?.[0];
+      if (hit) {
+        const labels = (await getMessageMeta(env, hit.id)).labelIds;
+        toGmail = labels.includes("SPAM") ? "spam" : labels.includes("CATEGORY_PROMOTIONS") ? "promotions" : labels.includes("INBOX") ? "inbox" : "other";
       }
-    } finally { await imap.logout(); }
+      // Mailbox side
+      const imap = await ImapSession.open({ host: m.host, port: m.imapPort, user: m.user, pass: m.pass });
+      try {
+        for (const [folder, label] of [["INBOX", "inbox"], [m.spamFolder, "spam"]] as const) {
+          try { await imap.examine(folder); } catch { continue; }
+          if ((await imap.uidSearch(`BODY "${p.token}"`)).length) { fromGmail = label; break; }
+        }
+      } finally { await imap.logout(); }
+    } catch (e) {
+      await logError(env, `placement:${m.id}`, e);
+      out[m.id] = { error: String(e instanceof Error ? e.message : e).slice(0, 160) };
+      continue;
+    }
     s.placement = { ...p, toGmail, fromGmail };
     await saveState(env, m.id, s);
     out[m.id] = { toGmail, fromGmail };

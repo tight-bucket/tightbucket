@@ -8,6 +8,7 @@ import { enqueue, optOut } from "./outbox";
 import { baseVars } from "./sequences";
 import { REPLY_FALLBACK } from "./templates";
 import { BRAND } from "../brand";
+import { signer } from "../lib/identity";
 import { deleteDataFor } from "../lib/privacy";
 import { notifyOwner } from "../lib/notify";
 import { ImapError, ImapSession } from "./imap";
@@ -22,9 +23,14 @@ const ownWords = (s: string) => freshText(s).split(/\s(?:On\s.{4,90}wrote:|-----
 
 /** Rule-first intent detection (cheap, deterministic); LLM only when rules don't decide. */
 export function ruleIntent(subject: string, snippet: string): Intent | null {
-  const t = `${subject} ${snippet}`.toLowerCase();
+  // Rules read the reply's OWN words, never the quoted original: our footer ("delete my data", "unsubscribe") and our
+  // pitch ("cost", "the report") are quoted back in most replies. The subject counts only for the unsubscribe rule,
+  // because a mailto List-Unsubscribe arrives as subject "unsubscribe" with an empty body; a reply's subject just
+  // repeats ours ("Re: … cost …"), so it must not decide pricing/link_request.
   const own = ownWords(snippet).toLowerCase();
-  if (/\b(unsubscribe|remove me|stop emailing|take me off|opt.?out|delete my (data|details|info))\b/.test(t)) return "unsubscribe";
+  const t = own;
+  const subj = subject.toLowerCase().replace(/^((re|fwd?|aw|sv)\s*:\s*)+/i, "");
+  if (/\b(unsubscribe|remove me|stop emailing|take me off|opt.?out|delete my (data|details|info))\b/.test(`${subj} ${own}`)) return "unsubscribe";
   // Our link-free footer says: reply "no" to stop, "delete" to erase. Short replies only.
   if (own.length <= 60 && /^(no|nope|no thanks?|no thank you|not interested|delete|stop|pass)\b[\s.!]*$/.test(own)) return "unsubscribe";
   if (own.length <= 160 && /\b(stop|not interested|no thanks|don'?t (email|contact|write|message)|do not (email|contact|write|message))\b/.test(own)) return "unsubscribe";
@@ -200,7 +206,7 @@ async function act(env: Env, x: Acted) {
 
 async function draftForHuman(env: Env, x: Acted, vars: Record<string, unknown>, reSubject: string, refs?: string) {
   const suggestion = (await generate(env, {
-    system: `You draft short, friendly, plain-text email replies for ${env.OWNER_NAME} of ${BRAND.name} (website leak audits; Free/Pro/Agency plans on Whop; fixed-price Fix Sprints). Max 80 words. No invented facts or prices. Sign as ${env.OWNER_NAME}.`,
+    system: `You draft short, friendly, plain-text email replies for ${signer(env)} of ${BRAND.name} (website leak audits; Free/Pro/Agency plans on Whop; fixed-price Fix Sprints). Max 80 words. No invented facts or prices. Sign as ${signer(env)}.`,
     prompt: `Intent: ${x.intent}\nKnown report link: ${vars.reportUrl ?? "none"}\nTheir message (snippet): ${x.snippet}`,
     maxTokens: 220,
     priority: "interactive", // a real person is waiting on this reply
@@ -210,7 +216,7 @@ async function draftForHuman(env: Env, x: Acted, vars: Record<string, unknown>, 
   if (!x.mailbox) {
     try {
       const me = ((await getSetting(env, "google_email")) || env.OWNER_EMAIL).toLowerCase();
-      const mime = buildMime({ from: me, fromName: env.OWNER_NAME, to: x.from, subject: reSubject, text: suggestion, inReplyTo: x.rfcId, references: refs });
+      const mime = buildMime({ from: me, fromName: signer(env), to: x.from, subject: reSubject, text: suggestion, inReplyTo: x.rfcId, references: refs });
       draftId = (await createDraft(env, mime, x.threadId)).id;
     } catch (e) { await logError(env, "triage_draft", e); }
   }
@@ -230,7 +236,11 @@ export async function inboxQueue(env: Env) {
 /** A bounced address: mark the contact undeliverable, suppress it, and count the bounce against the lane that sent. */
 export async function recordBounce(env: Env, email: string) {
   const e = email.toLowerCase();
+  // Act only on an address we actually sent to: the DSN parser's fallback can pick up an unrelated address quoted in
+  // the bounce text, and opting that out (or marking a contact dead) would be wrong.
+  const sent = await first<{ id: number }>(env, "SELECT id FROM outbox WHERE to_email = ? AND status = 'sent' ORDER BY id DESC LIMIT 1", e);
+  if (!sent) return;
   await run(env, "UPDATE contacts SET verified = -1 WHERE lower(email) = ?", e);
   await run(env, "INSERT OR IGNORE INTO optouts (email, source) VALUES (?, 'bounce')", e);
-  await run(env, "UPDATE outbox SET error = 'bounced' WHERE id = (SELECT id FROM outbox WHERE to_email = ? AND status = 'sent' ORDER BY id DESC LIMIT 1)", e);
+  await run(env, "UPDATE outbox SET error = 'bounced' WHERE id = ?", sent.id);
 }

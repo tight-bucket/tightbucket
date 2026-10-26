@@ -120,8 +120,9 @@ back on: `node scripts/owner-login.mjs --set` and scan `.owner-login/qr.png`.
   `node scripts/owner-login.mjs --set` (add `--password "…"` to choose one, otherwise a strong one is generated).
   It uploads the new `OWNER_PASSWORD_HASH` and `OWNER_TOTP_SECRET` Worker secrets and writes the new QR to `.owner-login/qr.png`.
   Scan it, sign in, then **delete `.owner-login/`**. All existing sessions are signed out instantly.
-- **Locked out after wrong codes:** wait it out (15 min, doubling per repeat, max 24 h), or clear it:
-  `npx wrangler d1 execute tightbucket --remote --command "DELETE FROM settings WHERE key = 'owner_login_lock'"` (run in `worker/`).
+- **Locked out after wrong attempts:** the lock is per network (IP): 8 failures from one IP lock that IP until midnight UTC.
+  Sign in from another network (e.g. phone hotspot), wait, or clear it:
+  `npx wrangler d1 execute tightbucket --remote --command "DELETE FROM usage WHERE key LIKE 'ip:%:owner-fail'"` (run in `worker/`).
 - **Codes always rejected:** your phone's clock is off. Turn on automatic time. Codes are accepted ±30 s.
 - **Optional extra layer:** you can still put Cloudflare Access in front of `/admin/*`. The cockpit accepts either.
 

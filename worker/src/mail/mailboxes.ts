@@ -2,7 +2,8 @@ import type { Env } from "../env";
 import { all, getSetting, setSetting } from "../lib/db";
 import { safeJson } from "../lib/util";
 import { notifyOwner } from "../lib/notify";
-import type { MailClass } from "./budget";
+import { CLASS_PRIORITY, type MailClass } from "./budget";
+import { BRAND } from "../brand";
 
 /** Sending lanes. "gmail" is the built-in Gmail API lane; every entry in MAILBOXES is an SMTP/IMAP mailbox
  *  (inbox.lv free, inbox.lv PREMIUM, a custom-domain box…). Adding a mailbox = one JSON entry + two secrets.
@@ -64,10 +65,11 @@ export function smtpMailboxes(env: Env): MailboxConfig[] {
     const daily = num(m.daily, 25, 500);
     out.push({
       id, host: String(m.host), smtpPort: num(m.smtpPort, 465, 65535), imapPort: num(m.imapPort, 993, 65535),
-      user: user.toLowerCase(), pass, fromName: String(m.fromName || env.OWNER_NAME || "").slice(0, 60),
+      user: user.toLowerCase(), pass, fromName: String(m.fromName || (/REPLACE|YOUR_/i.test(env.OWNER_NAME || "") ? "" : env.OWNER_NAME) || BRAND.name).slice(0, 60),
       daily, rampTo: Math.max(daily, num(m.rampTo, daily, 500)), rampAfterDays: num(m.rampAfterDays, 14, 365),
       hourly,
-      classes: Array.isArray(m.classes) && m.classes.length ? m.classes : ["cold", "reply", "transactional", "digest"],
+      // Unknown class names (typos) would silently strand mail: keep only real classes, else the default set.
+      classes: (() => { const c = Array.isArray(m.classes) ? m.classes.filter((x: unknown): x is MailClass => typeof x === "string" && x in CLASS_PRIORITY) : []; return c.length ? c : ["cold", "reply", "transactional", "digest"] as MailClass[]; })(),
       spamFolder: String(m.spamFolder || "INBOX/spam"),
       noLinks: m.noLinks !== false,
     });
@@ -118,8 +120,8 @@ export interface LaneHealth { lane: string; sent7d: number; bounced7d: number; r
 /** 7-day reputation per lane (served by idx_outbox_sent / a bounded email_threads range). */
 export async function laneHealth(env: Env): Promise<LaneHealth[]> {
   const sent = await all<{ lane: string; sent: number; bounced: number }>(env,
-    `SELECT COALESCE(mailbox,'gmail') AS lane, COUNT(*) AS sent, SUM(CASE WHEN error = 'bounced' THEN 1 ELSE 0 END) AS bounced
-     FROM outbox WHERE status = 'sent' AND sent_at > datetime('now','-7 days') AND class IN ('cold','nurture') GROUP BY lane`);
+    `SELECT COALESCE(mailbox,'gmail') AS lane, COUNT(*) AS sent, SUM(CASE WHEN error LIKE 'bounced%' THEN 1 ELSE 0 END) AS bounced
+     FROM outbox WHERE status IN ('sent','failed') AND sent_at > datetime('now','-7 days') AND class IN ('cold','nurture') GROUP BY lane`);
   const th = await all<{ lane: string; replies: number; negative: number; positive: number }>(env,
     `SELECT COALESCE(mailbox,'gmail') AS lane, COUNT(*) AS replies,
        SUM(CASE WHEN intent IN ('unsubscribe','wrong_person') THEN 1 ELSE 0 END) AS negative,

@@ -2,7 +2,7 @@ import type { Module } from "../env";
 
 /** All email copy lives here (edit without touching logic). {vars} are filled with util.fill().
  *  Voice: plain, specific, one person writing to another. No em dashes, no hype. Always sign with {sig}.
- *  Common vars: {owner} {sig} {brand} {site} {proUrl} {agencyUrl} {freeUrl} {appUrl} {name}. */
+ *  Common vars: {owner} {sig} {brand} {site} {proUrl} {agencyUrl} {freeUrl} {appUrl} (customer portal /app/) {name}. */
 export interface Tpl { subject: string; text: string }
 
 export const TRANSACTIONAL: Record<string, Tpl> = {
@@ -42,11 +42,23 @@ Your monitors keep running in the meantime.
 
 {sig}`,
   },
+  login_link: {
+    subject: "Your {brand} sign-in link",
+    text: `Hi {name},
+
+Here is your link to sign in to your {brand} dashboard:
+{link}
+
+It works once and expires in 30 minutes. If you didn't ask for it, ignore this email: nothing changes.
+
+{sig}`,
+  },
   welcome_paid: {
     subject: "You're in: {brand} {plan}",
     text: `Hi {name},
 
-Thanks for upgrading. Open the {brand} app inside Whop to add your sites: {appUrl}
+Thanks for upgrading. Open your dashboard to add your sites: {appUrl}
+Sign in with Whop, or with this email address (we send you a one-time link). It's also inside Whop as the {brand} app.
 
 What you get on {plan}:
 {perks}

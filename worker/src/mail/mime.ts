@@ -5,12 +5,29 @@ const clean = (v: string) => v.replace(/[\r\n]+/g, " ").trim(); // header-inject
 
 export function encodeHeaderWord(v: string): string {
   const c = clean(v);
-  return /^[\x20-\x7e]*$/.test(c) ? c : `=?UTF-8?B?${bytesToB64(enc.encode(c))}?=`;
+  if (/^[\x20-\x7e]*$/.test(c)) return c;
+  // RFC 2047: an encoded-word is at most 75 chars, so long non-ASCII text becomes several words (≤45 bytes each,
+  // split on code points so no UTF-8 sequence is cut), folded onto continuation lines.
+  const words: string[] = [];
+  let chunk: number[] = [];
+  for (const ch of c) {
+    const b = enc.encode(ch);
+    if (chunk.length + b.length > 45) { words.push(`=?UTF-8?B?${bytesToB64(new Uint8Array(chunk))}?=`); chunk = []; }
+    chunk.push(...b);
+  }
+  if (chunk.length) words.push(`=?UTF-8?B?${bytesToB64(new Uint8Array(chunk))}?=`);
+  return words.join("\r\n ");
 }
 export function formatAddress(email: string, name?: string): string {
   const e = clean(email);
   if (!/^[^@\s<>"]+@[^@\s<>"]+$/.test(e)) throw new Error(`Invalid email: ${e}`);
-  return name ? `${encodeHeaderWord(name.replace(/"/g, ""))} <${e}>` : e;
+  if (!name) return e;
+  const n = clean(name).replace(/["\\]/g, "").trim();
+  if (!n) return e;
+  // ASCII names with RFC 5322 specials ("Smith, Jane", "TightBucket: Sam") must be a quoted-string, or the header
+  // parses as two addresses / a group. Non-ASCII names are encoded-words.
+  const display = /^[\x20-\x7e]*$/.test(n) ? (/[()<>[\]:;@,.]/.test(n) ? `"${n}"` : n) : encodeHeaderWord(n);
+  return `${display} <${e}>`;
 }
 const b64Body = (s: string) => bytesToB64(enc.encode(s)).replace(/.{1,76}/g, "$&\r\n").trimEnd();
 
