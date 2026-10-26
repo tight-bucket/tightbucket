@@ -10,9 +10,9 @@ npm install
 npm run dev        # builds the site, creates worker/.dev.vars, applies local D1 migrations, serves :8787
 ```
 - Site at http://localhost:8787 and cockpit at http://localhost:8787/admin/. Locally `DEV_MODE` is on, so the admin API has no auth.
-- Run the crons by hand: `curl "localhost:8787/__scheduled?cron=0+4+*+*+*"` runs the daily job and `curl "localhost:8787/__scheduled?cron=*/10+*+*+*+*"` runs the 10-minute job.
+- Run the crons by hand: `curl "localhost:8787/__scheduled?cron=0+4+*+*+*"` runs the daily job and `curl "localhost:8787/__scheduled?cron=*/5+*+*+*+*"` runs the 5-minute job (it alternates between the job queue and Gmail).
 - Workers AI is remote-only. Local dev drops the `[ai]` binding and falls back to Gemini, then to templates. To use AI locally, run `npx wrangler login`, then `npm run dev:ai`.
-- Before every push, run `npm run check` (typecheck, 81 tests, methodology drift) and `node scripts/smoke.mjs http://localhost:8787 --browser`.
+- Before every push, run `npm run check` (typecheck, 103 tests, methodology drift) and `node scripts/smoke.mjs http://localhost:8787 --browser`.
 
 ## 1. Domain, Cloudflare zone, email address (30 min)
 1. **Register `tightbucket.com`** at Cloudflare Registrar (Domain Registration → Register; at-cost pricing). It was unregistered on 2026-10-26, so do this first. Any registrar works if you then point its nameservers at Cloudflare.

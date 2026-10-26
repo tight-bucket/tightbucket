@@ -22,7 +22,9 @@ export async function weeklyContentDrafts(env: Env): Promise<number> {
     x: stats.slice(0, 2).map((s) => `${Math.round((100 * s.fails) / s.n)}% of ${s.n} sites we scanned this week fail "${s.title}". Free check: ${env.SITE_URL}`),
   };
   let n = 0;
-  for (const body of posts.linkedin ?? []) { await run(env, "INSERT INTO content_items (channel, body, source_ref) VALUES ('linkedin', ?, 'weekly_stats')", body); n++; }
-  for (const body of posts.x ?? []) { await run(env, "INSERT INTO content_items (channel, body, source_ref) VALUES ('x', ?, 'weekly_stats')", body); n++; }
+  // LLM output is untrusted JSON: keep only non-empty strings, capped to each channel's length.
+  const clean = (v: unknown, max: number) => (Array.isArray(v) ? v : []).filter((x): x is string => typeof x === "string" && x.trim().length > 0).slice(0, 4).map((x) => x.trim().slice(0, max));
+  for (const body of clean(posts.linkedin, 2900)) { await run(env, "INSERT INTO content_items (channel, body, source_ref) VALUES ('linkedin', ?, 'weekly_stats')", body); n++; }
+  for (const body of clean(posts.x, 280)) { await run(env, "INSERT INTO content_items (channel, body, source_ref) VALUES ('x', ?, 'weekly_stats')", body); n++; }
   return n;
 }

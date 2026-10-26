@@ -31,7 +31,7 @@ footer.mini{color:var(--muted);font-size:13px;text-align:center;padding:30px 16p
 @media print{.noprint,.nav{display:none!important}.card{break-inside:avoid;border:0;box-shadow:none}body{background:#fff}.leak-callout{border:1px solid #FED7AA}}
 `;
 
-export function layout(env: Env, o: { title: string; description?: string; body: string; canonical?: string; ogImage?: string; noindex?: boolean; branding?: Branding | null; extraHead?: string; scripts?: string[]; bare?: boolean; navCta?: boolean }) {
+export function layout(_env: Env, o: { title: string; description?: string; body: string; canonical?: string; ogImage?: string; noindex?: boolean; branding?: Branding | null; extraHead?: string; scripts?: string[]; bare?: boolean; navCta?: boolean }) {
   const b = o.branding;
   const brandColor = b?.color && /^#[0-9a-f]{3,8}$/i.test(b.color) ? b.color : null;
   const logoUrl = b?.logoUrl && /^https:\/\//i.test(b.logoUrl) ? b.logoUrl : null;

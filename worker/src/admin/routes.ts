@@ -19,6 +19,27 @@ import { enqueue } from "../mail/outbox";
 /** Cockpit API (/admin/api/*). Static cockpit UI is served from /admin/ (apps/cockpit → dist/admin). */
 const r = new Router<Env>();
 const SETTABLE = new Set(["kill_email", "kill_cold", "postal_address", "linkedin_daily_cap", "paused_sources"]);
+const CHANNELS = ["linkedin", "x", "newsletter"];
+const id = (p: Record<string, string>) => {
+  const n = Number(p.id);
+  if (!Number.isSafeInteger(n) || n <= 0) throw new HttpError(400, "Bad id");
+  return n;
+};
+const text = (v: unknown, max: number, field: string, required = false): string | null => {
+  if (v == null || v === "") { if (required) throw new HttpError(400, `${field} is required`); return null; }
+  if (typeof v !== "string") throw new HttpError(400, `${field} must be text`);
+  const t = v.trim();
+  if (required && !t) throw new HttpError(400, `${field} is required`);
+  if (t.length > max) throw new HttpError(400, `${field} is too long (max ${max})`);
+  return t || null;
+};
+/** Any parseable time → D1's "YYYY-MM-DD HH:MM:SS" UTC (so `scheduled_for <= datetime('now')` compares correctly). */
+const sqlTime = (v: unknown): string | null => {
+  if (v == null || v === "") return null;
+  const d = new Date(typeof v === "string" && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/.test(v) ? `${v.replace(" ", "T")}Z` : String(v));
+  if (Number.isNaN(d.getTime())) throw new HttpError(400, "scheduledFor is not a valid time");
+  return d.toISOString().replace("T", " ").slice(0, 19);
+};
 
 r.get("/admin/api/today", async (_q, env) => {
   const [touches, inbox, community, content, gates] = await Promise.all([
@@ -41,59 +62,88 @@ r.get("/admin/api/today", async (_q, env) => {
 r.post("/admin/api/touches/:id", async (q, env, _c, p) => {
   const b = await readJson<{ status: string; contactName?: string; linkedinUrl?: string }>(q);
   if (!["sent", "accepted", "replied", "positive", "skipped"].includes(b.status)) throw new HttpError(400, "bad status");
-  await run(env, "UPDATE touches SET status = ?, sent_at = CASE WHEN ? = 'sent' THEN datetime('now') ELSE sent_at END WHERE id = ?", b.status, b.status, Number(p.id));
-  if (b.linkedinUrl || b.contactName) {
-    const t = await first<{ company_id: number }>(env, "SELECT company_id FROM touches WHERE id = ?", Number(p.id));
-    if (t) {
-      const c = await first<{ id: number }>(env, "INSERT INTO contacts (company_id, name, linkedin_url, email_source) VALUES (?, ?, ?, 'manual') RETURNING id", t.company_id, b.contactName ?? null, b.linkedinUrl ?? null);
-      await run(env, "UPDATE touches SET contact_id = ? WHERE id = ?", c?.id ?? null, Number(p.id));
-    }
+  const tid = id(p);
+  const t = await first<{ company_id: number; contact_id: number | null }>(env, "SELECT company_id, contact_id FROM touches WHERE id = ?", tid);
+  if (!t) throw new HttpError(404, "Touch not found");
+  await run(env, "UPDATE touches SET status = ?, sent_at = CASE WHEN ? = 'sent' THEN datetime('now') ELSE sent_at END WHERE id = ?", b.status, b.status, tid);
+  const name = text(b.contactName, 200, "contactName"), li = text(b.linkedinUrl, 500, "linkedinUrl");
+  if (li && !/^https:\/\/([a-z]+\.)?linkedin\.com\//i.test(li)) throw new HttpError(400, "linkedinUrl must be a linkedin.com link");
+  if ((name || li) && !t.contact_id) { // attach once; later status changes on the same card must not duplicate the contact
+    const c = await first<{ id: number }>(env, "INSERT INTO contacts (company_id, name, linkedin_url, email_source) VALUES (?, ?, ?, 'manual') RETURNING id", t.company_id, name, li);
+    await run(env, "UPDATE touches SET contact_id = ? WHERE id = ?", c?.id ?? null, tid);
   }
   return json({ ok: true });
 });
 
 r.post("/admin/api/contacts", async (q, env) => {
   const b = await readJson<{ domain: string; name?: string; role?: string; email?: string; linkedinUrl?: string; kind?: string; audience?: Module }>(q);
-  const cid = await upsertCompany(env, domainOf(normalizeUrl(b.domain)), { audience: b.audience ?? null, source: "manual" });
+  const domain = domainOf(normalizeUrl(text(b.domain, 300, "domain", true)!)); // normalizeUrl throws a 400 on junk
+  const email = text(b.email, 254, "email")?.toLowerCase() ?? null;
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError(400, "email is not valid");
+  const audience = b.audience && MODULES.includes(b.audience) ? b.audience : null;
+  const cid = await upsertCompany(env, domain, { audience, source: "manual" });
   await run(env, "INSERT INTO contacts (company_id, kind, name, role, email, linkedin_url, email_source, verified) VALUES (?, ?, ?, ?, ?, ?, 'manual', ?)",
-    cid, b.kind === "partner" ? "partner" : "buyer", b.name ?? null, b.role ?? null, b.email?.toLowerCase() ?? null, b.linkedinUrl ?? null, b.email ? 1 : 0);
+    cid, b.kind === "partner" ? "partner" : "buyer", text(b.name, 200, "name"), text(b.role, 200, "role"), email, text(b.linkedinUrl, 500, "linkedinUrl"), email ? 1 : 0);
   return json({ ok: true, companyId: cid });
 });
 
 r.get("/admin/api/inbox", async (_q, env) => json(await inboxQueue(env)));
 r.post("/admin/api/inbox/:id", async (q, env, _c, p) => {
-  const b = await readJson<{ status: string; reply?: string }>(q);
-  const t = await first<any>(env, "SELECT * FROM email_threads WHERE id = ?", Number(p.id));
+  const b = await readJson<{ status?: string; reply?: string }>(q);
+  const t = await first<any>(env, "SELECT * FROM email_threads WHERE id = ?", id(p));
   if (!t) throw new HttpError(404, "not found");
-  if (b.reply) { // send from the cockpit instead of Gmail drafts
-    await enqueue(env, { to: t.from_email, subject: t.subject?.startsWith("Re:") ? t.subject : `Re: ${t.subject}`, text: b.reply, cls: "reply", threadId: t.gmail_thread_id, inReplyTo: t.rfc_message_id, references: t.rfc_message_id, contactId: t.contact_id });
+  const reply = text(b.reply, 10000, "reply");
+  const status = reply ? "sent" : ["skipped", "sent", "new"].includes(String(b.status)) ? String(b.status) : "skipped";
+  if (reply) { // send from the cockpit instead of Gmail drafts
+    if (t.status === "sent") throw new HttpError(409, "Already replied to this thread");
+    const subj = String(t.subject || "");
+    await enqueue(env, { to: t.from_email, subject: /^re:/i.test(subj) ? subj : `Re: ${subj}`, text: reply, cls: "reply", threadId: t.gmail_thread_id, inReplyTo: t.rfc_message_id, references: t.rfc_message_id, contactId: t.contact_id });
   }
-  await run(env, "UPDATE email_threads SET status = ? WHERE id = ?", b.reply ? "sent" : b.status || "skipped", t.id);
+  await run(env, "UPDATE email_threads SET status = ? WHERE id = ?", status, t.id);
   return json({ ok: true });
 });
 
 r.post("/admin/api/community/:id", async (q, env, _c, p) => {
   const b = await readJson<{ status: string }>(q);
-  await run(env, "UPDATE community_items SET status = ? WHERE id = ?", b.status === "answered" ? "answered" : "skipped", Number(p.id));
+  await run(env, "UPDATE community_items SET status = ? WHERE id = ?", b.status === "answered" ? "answered" : "skipped", id(p));
   return json({ ok: true });
 });
 
 r.get("/admin/api/content", async (_q, env) => json(await all(env, "SELECT * FROM content_items ORDER BY id DESC LIMIT 100")));
 r.post("/admin/api/content", async (q, env) => {
   const b = await readJson<{ channel: string; body: string; scheduledFor?: string }>(q);
-  await run(env, "INSERT INTO content_items (channel, body, status, scheduled_for) VALUES (?, ?, ?, ?)", b.channel, b.body, b.scheduledFor ? "scheduled" : "draft", b.scheduledFor ?? null);
+  if (!CHANNELS.includes(b.channel)) throw new HttpError(400, `channel must be one of ${CHANNELS.join(", ")}`);
+  const body = text(b.body, 3000, "body", true); // LinkedIn's post limit is 3,000 characters
+  const when = sqlTime(b.scheduledFor);
+  await run(env, "INSERT INTO content_items (channel, body, status, scheduled_for) VALUES (?, ?, ?, ?)", b.channel, body, when ? "scheduled" : "draft", when);
   return json({ ok: true });
 });
 r.post("/admin/api/content/:id", async (q, env, _c, p) => {
   const b = await readJson<{ status?: string; body?: string; scheduledFor?: string; postNow?: boolean }>(q);
+  const cid = id(p);
+  const c = await first<any>(env, "SELECT * FROM content_items WHERE id = ?", cid);
+  if (!c) throw new HttpError(404, "Content item not found");
+  const body = text(b.body, 3000, "body") ?? c.body;
   if (b.postNow) {
-    const c = await first<any>(env, "SELECT * FROM content_items WHERE id = ?", Number(p.id));
-    const ref = await postToLinkedIn(env, b.body ?? c.body);
-    await run(env, "UPDATE content_items SET status = 'posted', posted_ref = ?, body = ? WHERE id = ?", ref, b.body ?? c.body, Number(p.id));
-    return json({ ok: true, ref });
+    if (c.channel !== "linkedin") throw new HttpError(400, "Only LinkedIn posts can be published from here");
+    if (c.status === "posted") throw new HttpError(409, "Already posted");
+    // Claim first so a double tap (or the cron) can't publish the same post twice.
+    const claimed = await first(env, "UPDATE content_items SET status = 'posting' WHERE id = ? AND status != 'posted' AND status != 'posting' RETURNING id", cid);
+    if (!claimed) throw new HttpError(409, "This post is already being published");
+    try {
+      const ref = await postToLinkedIn(env, body);
+      await run(env, "UPDATE content_items SET status = 'posted', posted_ref = ?, body = ?, error = NULL WHERE id = ?", ref, body, cid);
+      return json({ ok: true, ref });
+    } catch (e) {
+      await run(env, "UPDATE content_items SET status = 'failed', error = ? WHERE id = ?", String(e instanceof Error ? e.message : e).slice(0, 300), cid);
+      throw e;
+    }
   }
-  await run(env, "UPDATE content_items SET status = COALESCE(?, status), body = COALESCE(?, body), scheduled_for = COALESCE(?, scheduled_for) WHERE id = ?",
-    b.status ?? (b.scheduledFor ? "scheduled" : null), b.body ?? null, b.scheduledFor ?? null, Number(p.id));
+  // "posted" = the cockpit's "Mark posted" for channels we can't publish to (X, newsletter) or a manual LinkedIn post.
+  if (b.status != null && !["draft", "scheduled", "failed", "posted"].includes(b.status)) throw new HttpError(400, "status must be draft, scheduled, failed or posted");
+  const when = sqlTime(b.scheduledFor);
+  await run(env, "UPDATE content_items SET status = COALESCE(?, status), body = ?, scheduled_for = COALESCE(?, scheduled_for) WHERE id = ?",
+    b.status ?? (when ? "scheduled" : null), body, when, cid);
   return json({ ok: true });
 });
 
@@ -104,7 +154,7 @@ r.get("/admin/api/health", async (_q, env) => {
     "SELECT key, value FROM settings WHERE key IN ('google_status','google_email','google_scopes','linkedin_expires','kill_email','kill_cold','postal_address','linkedin_daily_cap','last_cron_10','last_cron_daily')")).map((r) => [r.key, r.value]));
   return json({
     settings,
-    email: { sent24h: await sentLast24h(env), cold24h: await sentLast24h(env, ["cold"]), cap: Number(env.EMAIL_DAILY_CAP) },
+    email: { sent24h: await sentLast24h(env), cold24h: await sentLast24h(env, ["cold"]), cap: Number(env.EMAIL_DAILY_CAP) || 400 },
     outbox: await all(env, "SELECT status, class, COUNT(*) AS n FROM outbox GROUP BY status, class"),
     jobs: await all(env, "SELECT type, status, COUNT(*) AS n FROM jobs GROUP BY type, status"),
     errors: await all(env, "SELECT * FROM errors ORDER BY id DESC LIMIT 25"),
@@ -116,7 +166,15 @@ r.get("/admin/api/health", async (_q, env) => {
 r.post("/admin/api/settings", async (q, env) => {
   const b = await readJson<{ key: string; value: string }>(q);
   if (!SETTABLE.has(b.key)) throw new HttpError(400, "not settable");
-  await setSetting(env, b.key, String(b.value));
+  let value = String(b.value ?? "").trim();
+  if (b.key === "kill_email" || b.key === "kill_cold") value = value === "1" || value === "true" ? "1" : "0";
+  if (b.key === "linkedin_daily_cap") {
+    const n = Number(value);
+    if (!Number.isInteger(n) || n < 0 || n > 25) throw new HttpError(400, "linkedin_daily_cap must be a whole number from 0 to 25");
+    value = String(n);
+  }
+  if (value.length > 500) throw new HttpError(400, "value is too long");
+  await setSetting(env, b.key, value);
   return json({ ok: true });
 });
 
@@ -124,10 +182,12 @@ r.post("/admin/api/settings", async (q, env) => {
 r.post("/admin/api/seeds/ats", async (q, env) => {
   const b = await readJson<{ lines: string }>(q);
   let n = 0;
-  for (const line of (b.lines || "").split(/\r?\n/)) {
+  for (const line of String(b.lines || "").split(/\r?\n/).slice(0, 500)) {
     const [provider, slug, domain, ...name] = line.split(",").map((s) => s.trim());
-    if (!["greenhouse", "lever", "ashby"].includes(provider) || !slug || !domain) continue;
-    await run(env, "INSERT OR IGNORE INTO ats_boards (provider, slug, domain, company_name) VALUES (?, ?, ?, ?)", provider, slug, domain.toLowerCase(), name.join(",") || null);
+    if (!["greenhouse", "lever", "ashby"].includes(provider) || !/^[A-Za-z0-9_-]{1,100}$/.test(slug || "") || !domain) continue;
+    let d: string;
+    try { d = domainOf(normalizeUrl(domain)); } catch { continue; }
+    await run(env, "INSERT OR IGNORE INTO ats_boards (provider, slug, domain, company_name) VALUES (?, ?, ?, ?)", provider, slug, d, name.join(",") || null);
     n++;
   }
   return json({ ok: true, added: n });
@@ -137,7 +197,7 @@ r.post("/admin/api/seeds/ats", async (q, env) => {
 r.post("/admin/api/seeds/companies", async (q, env) => {
   const b = await readJson<{ lines: string }>(q);
   let n = 0;
-  for (const line of (b.lines || "").split(/\r?\n/)) {
+  for (const line of String(b.lines || "").split(/\r?\n/).slice(0, 500)) {
     const [domain, audience, ...name] = line.split(",").map((s) => s.trim());
     if (!domain || !MODULES.includes(audience as Module)) continue;
     try { await upsertCompany(env, domainOf(normalizeUrl(domain)), { audience: audience as Module, name: name.join(",") || null, source: "manual" }); n++; } catch { /* skip bad */ }
@@ -147,7 +207,7 @@ r.post("/admin/api/seeds/companies", async (q, env) => {
 
 r.post("/admin/api/audit", async (q, env) => {
   const b = await readJson<{ url: string; module: Module }>(q);
-  const a = await runAudit(env, { url: b.url, module: MODULES.includes(b.module) ? b.module : "saas", source: "manual", withLlm: true });
+  const a = await runAudit(env, { url: text(b.url, 2000, "url", true)!, module: MODULES.includes(b.module) ? b.module : "saas", source: "manual", withLlm: true });
   return json({ slug: a.slug, score: a.score, url: `${env.SITE_URL}/r/${a.slug}` });
 });
 
@@ -156,14 +216,21 @@ r.post("/admin/api/queue/build", async (_q, env) => json(await buildDailyQueue(e
 r.get("/admin/api/pages", async (_q, env) => json(await all(env, "SELECT id, type, slug, title, status FROM pages ORDER BY id DESC LIMIT 50")));
 r.post("/admin/api/pages/:id", async (q, env, _c, p) => {
   const b = await readJson<{ status: "published" | "draft" }>(q);
-  await run(env, "UPDATE pages SET status = ?, published_at = CASE WHEN ? = 'published' THEN datetime('now') ELSE published_at END WHERE id = ?", b.status, b.status, Number(p.id));
+  if (!["published", "draft", "approved"].includes(b.status)) throw new HttpError(400, "status must be published, approved or draft");
+  const pid = id(p);
+  if (!(await first(env, "SELECT 1 FROM pages WHERE id = ?", pid))) throw new HttpError(404, "Page not found");
+  await run(env, "UPDATE pages SET status = ?, published_at = CASE WHEN ? = 'published' THEN COALESCE(published_at, datetime('now')) ELSE published_at END WHERE id = ?", b.status, b.status, pid);
   return json({ ok: true });
 });
 
 r.get("/admin/api/partners", async (_q, env) => json(await all(env, "SELECT * FROM partners ORDER BY id DESC LIMIT 100")));
 r.post("/admin/api/partners", async (q, env) => {
   const b = await readJson<{ type: string; name: string; url: string; terms?: string; status?: string }>(q);
-  await run(env, "INSERT INTO partners (type, name, url, terms, status) VALUES (?, ?, ?, ?, ?)", b.type, b.name, b.url, b.terms ?? null, b.status ?? "prospect");
+  const type = ["agency", "newsletter", "tool", "community"].includes(b.type) ? b.type : null;
+  const status = ["prospect", "pitched", "active", "declined"].includes(String(b.status)) ? b.status : "prospect";
+  const url = text(b.url, 500, "url");
+  if (url && !/^https?:\/\//i.test(url)) throw new HttpError(400, "url must start with http(s)://");
+  await run(env, "INSERT INTO partners (type, name, url, terms, status) VALUES (?, ?, ?, ?, ?)", type, text(b.name, 200, "name", true), url, text(b.terms, 2000, "terms"), status);
   return json({ ok: true });
 });
 

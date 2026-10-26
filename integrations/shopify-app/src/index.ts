@@ -52,13 +52,24 @@ class AuthError extends Error {}
 /** Resolve the session: verify the ID token, make sure we hold a fresh offline token (exchange if not). */
 async function session(env: Env, idToken: string | null) {
   if (!idToken) throw new AuthError("missing session token");
-  const { shop } = await verifyIdToken(idToken, env.SHOPIFY_API_KEY, env.SHOPIFY_API_SECRET);
+  let shop: string;
+  try { ({ shop } = await verifyIdToken(idToken, env.SHOPIFY_API_KEY, env.SHOPIFY_API_SECRET)); }
+  catch (e) { throw new AuthError(e instanceof Error ? e.message : "invalid session token"); } // → 401 + App Bridge retry
   const row = await env.DB.prepare("SELECT access_token, token_expires_at, plan FROM shopify_shops WHERE shop = ? AND uninstalled_at IS NULL").bind(shop).first<{ access_token: string | null; token_expires_at: string | null; plan: string }>();
-  let token: string;
+  let token: string | null = null;
   if (row?.access_token && isFresh(row.token_expires_at)) {
-    token = await decryptString(env.TOKEN_ENC_KEY, row.access_token);
-  } else {
-    const t = await exchangeToken(shop, idToken, env.SHOPIFY_API_KEY, env.SHOPIFY_API_SECRET);
+    // Unreadable (TOKEN_ENC_KEY rotated)? Not fatal: fall through and exchange the ID token for a new one.
+    try { token = await decryptString(env.TOKEN_ENC_KEY, row.access_token); } catch { token = null; }
+  }
+  if (!token) {
+    let t;
+    try { t = await exchangeToken(shop, idToken, env.SHOPIFY_API_KEY, env.SHOPIFY_API_SECRET); }
+    catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      // An expired/used ID token is a session problem (App Bridge retries with a fresh one); anything else is ours.
+      if (/invalid_subject_token|invalid_grant|expired/i.test(msg)) throw new AuthError(msg);
+      throw e;
+    }
     token = t.accessToken;
     await env.DB.prepare(`INSERT INTO shopify_shops (shop, access_token, token_expires_at, scope, installed_at) VALUES (?, ?, ?, ?, datetime('now'))
       ON CONFLICT(shop) DO UPDATE SET access_token = excluded.access_token, token_expires_at = excluded.token_expires_at, scope = excluded.scope,
@@ -72,9 +83,13 @@ async function gql(env: Env, shop: string, token: string, query: string, variabl
   const r = await fetch(`https://${shop}/admin/api/${env.SHOPIFY_API_VERSION}/graphql.json`, {
     method: "POST", headers: { "content-type": "application/json", "x-shopify-access-token": token }, body: JSON.stringify({ query, variables }),
   });
-  if (r.status === 401) throw new AuthError("Shopify rejected the access token");
+  if (r.status === 401) {
+    // Token revoked/expired early: forget it so the retry (with a fresh ID token) performs a new exchange.
+    await env.DB.prepare("UPDATE shopify_shops SET access_token = NULL, token_expires_at = NULL WHERE shop = ?").bind(shop).run();
+    throw new AuthError("Shopify rejected the access token");
+  }
   if (!r.ok) throw new Error(`Shopify GraphQL ${r.status}`);
-  const d: any = await r.json();
+  const d: any = await r.json().catch(() => ({}));
   if (d.errors?.length) throw new Error(`Shopify GraphQL: ${d.errors[0].message}`);
   return d.data;
 }
@@ -94,7 +109,8 @@ export default {
         if (!isShopDomain(shop)) return htmlFor(null, landing(env));
         const idToken = url.searchParams.get("id_token");
         // No token yet (first paint without it): App Bridge will reload with one. Render the shell; JS does the rest.
-        if (idToken) await session(env, idToken); // performs token exchange on first open after install
+        // A stale id_token (page reload after its ~1 min life) must not block the page: the shell's fetches carry fresh ones.
+        if (idToken) await session(env, idToken).catch((e) => { if (!(e instanceof AuthError)) console.error(e); });
         return htmlFor(shop, appShell(env, shop));
       }
 
@@ -127,14 +143,15 @@ export default {
       if (url.pathname === "/privacy") return Response.redirect(`${env.ENGINE_URL}/privacy`, 302);
       return htmlFor(null, landing(env), 404);
     } catch (e) {
-      const auth = e instanceof AuthError || /token|signature|audience|expired|dest/i.test(e instanceof Error ? e.message : "");
+      const auth = e instanceof AuthError;
       if (url.pathname.startsWith("/api/")) {
         // 401 + this header tells App Bridge to fetch a fresh session token and retry.
+        if (!auth) console.error(e);
         return new Response(JSON.stringify({ error: auth ? "Session expired" : "Something went wrong" }), {
           status: auth ? 401 : 500, headers: { "content-type": "application/json", ...(auth ? { "x-shopify-retry-invalid-session-request": "1" } : {}) },
         });
       }
-      console.error(e);
+      if (!auth) console.error(e);
       return htmlFor(null, `<p>Something went wrong. Please reopen the app from your Shopify admin.</p>`, auth ? 401 : 500);
     }
   },
@@ -142,11 +159,17 @@ export default {
 
 /** Run (or reuse, within 24h) the Store Leak Audit on the engine. Internal key: engine skips anonymous IP limits. */
 async function engineAudit(env: Env, domain: string, shop: string) {
-  const r = await env.ENGINE.fetch(`${env.ENGINE_URL}/api/audit`, {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-tb-internal": env.ENGINE_INTERNAL_KEY, "x-tb-source": `shopify:${shop}` },
-    body: JSON.stringify({ url: domain, module: "ecom" }),
-  });
+  let r: Response;
+  try {
+    r = await env.ENGINE.fetch(`${env.ENGINE_URL}/api/audit`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-tb-internal": env.ENGINE_INTERNAL_KEY, "x-tb-source": `shopify:${shop}` },
+      body: JSON.stringify({ url: domain, module: "ecom" }),
+    });
+  } catch (e) {
+    console.error(e);
+    return { error: "Audit unavailable right now. Please try again in a few minutes." };
+  }
   const d: any = await r.json().catch(() => ({}));
   if (!r.ok) return { error: d.error || "Audit unavailable right now" };
   return { score: d.score, url: d.url, summary: d.summary, findings: (d.findings || []).filter((f: any) => !f.pass).slice(0, 5) };
@@ -164,9 +187,16 @@ async function webhooks(req: Request, env: Env): Promise<Response> {
       await env.DB.prepare("UPDATE shopify_shops SET uninstalled_at = datetime('now'), access_token = NULL, token_expires_at = NULL, plan = 'free', subscription_id = NULL WHERE shop = ?").bind(shop).run();
       break;
     case "app_subscriptions/update": {
-      const p = JSON.parse(raw)?.app_subscription ?? {};
-      const active = p.status === "ACTIVE" && p.name === PLAN_NAME;
-      await env.DB.prepare("UPDATE shopify_shops SET plan = ?, subscription_id = ? WHERE shop = ?").bind(active ? "pro" : "free", active ? p.admin_graphql_api_id ?? null : null, shop).run();
+      let p: any = {};
+      try { p = JSON.parse(raw)?.app_subscription ?? {}; } catch { return new Response("bad json", { status: 400 }); }
+      const subId = p.admin_graphql_api_id ?? null;
+      if (p.status === "ACTIVE" && p.name === PLAN_NAME) {
+        await env.DB.prepare("UPDATE shopify_shops SET plan = 'pro', subscription_id = ? WHERE shop = ?").bind(subId, shop).run();
+      } else {
+        // Only the subscription we're tracking can downgrade the shop: a late "CANCELLED" for an older subscription
+        // (e.g. replaced by a new one) must not cancel a live Pro plan.
+        await env.DB.prepare("UPDATE shopify_shops SET plan = 'free', subscription_id = NULL WHERE shop = ? AND (subscription_id IS NULL OR subscription_id = ?)").bind(shop, subId).run();
+      }
       break;
     }
     case "shop/redact": // 48h after uninstall: erase everything about the shop.
@@ -212,7 +242,7 @@ const APP_JS = `(() => {
   const band = (n) => n >= 90 ? ["Watertight", "#15803D"] : n >= 75 ? ["Tight", "#0F766E"] : n >= 50 ? ["Leaky", "#B45309"] : ["Pouring out", "#B91C1C"];
   async function load() {
     const r = await fetch("/api/overview");
-    const d = await r.json();
+    const d = await r.json().catch(() => ({}));
     if (!r.ok) { app.innerHTML = '<div class="card"><h1>Store Leak Audit</h1><p>' + esc(d.error || "Something went wrong.") + '</p></div>'; return; }
     const a = d.audit || {};
     const [label, color] = a.score != null ? band(a.score) : ["", "#5B6778"];
@@ -229,9 +259,11 @@ const APP_JS = `(() => {
     if (up) up.addEventListener("click", async () => {
       up.disabled = true; up.textContent = "Opening…";
       const host = new URLSearchParams(location.search).get("host") || "";
-      const r = await fetch("/api/subscribe?host=" + encodeURIComponent(host), { method: "POST" });
-      const d = await r.json();
-      if (d.confirmationUrl) open(d.confirmationUrl, "_top"); else { up.disabled = false; up.textContent = "Start Pro"; alert(d.error || "Billing error"); }
+      let d = {};
+      try { const r = await fetch("/api/subscribe?host=" + encodeURIComponent(host), { method: "POST" }); d = await r.json().catch(() => ({})); }
+      catch { d = { error: "Network error. Please try again." }; }
+      if (typeof d.confirmationUrl === "string" && d.confirmationUrl.startsWith("https://")) open(d.confirmationUrl, "_top");
+      else { up.disabled = false; up.textContent = "Start Pro"; alert(d.error || "Billing error"); }
     });
   }
   load().catch(() => { app.innerHTML = '<div class="card"><p>Couldn\\'t load. Please refresh.</p></div>'; });

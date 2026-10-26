@@ -1,6 +1,6 @@
 import type { Env } from "../env";
 import { verifyToken } from "../lib/crypto";
-import { html } from "../lib/http";
+import { html, readBodyText } from "../lib/http";
 import { escapeHtml } from "../lib/util";
 import { layout } from "../render/layout";
 import { deleteDataFor } from "../lib/privacy";
@@ -20,8 +20,13 @@ export async function unsubscribeHandler(req: Request, env: Env, token: string):
   const email = escapeHtml(p.e);
 
   if (req.method === "POST") {
-    const form = (req.headers.get("content-type") || "").includes("form") ? await req.formData() : null;
-    const action = form?.get("action");
+    // One-click unsubscribe bodies are tiny; a malformed body must still unsubscribe, never 500.
+    let action: string | null = null;
+    const ct = req.headers.get("content-type") || "";
+    try {
+      if (ct.includes("application/x-www-form-urlencoded")) action = new URLSearchParams(await readBodyText(req, 8 * 1024)).get("action");
+      else if (ct.includes("multipart/form-data")) { const v = (await new Response(await readBodyText(req, 8 * 1024), { headers: { "content-type": ct } }).formData()).get("action"); action = typeof v === "string" ? v : null; }
+    } catch { action = null; }
     if (action === "delete") {
       const r = await deleteDataFor(env, p.e);
       return page(env, "Data deleted", `<h1 style="font-size:28px">Deleted.</h1><p>We erased the data tied to <b>${email}</b> (${r.rows} record${r.rows === 1 ? "" : "s"}) and added it to our do-not-email list, which is the one thing we have to keep so we never contact you again.</p>${r.activeMember ? `<p>You still have an active paid plan. We kept the minimum needed to provide it. To close it completely, cancel on <a href="https://whop.com/@me/settings/memberships/">Whop</a>, then use this link again.</p>` : ""}<p class="small muted">Public reports for a website aren't personal data and stay up until they expire (24 months). Want one removed? Email <a href="mailto:${escapeHtml(contact)}">${escapeHtml(contact)}</a>.</p>`);

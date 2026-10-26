@@ -21,7 +21,7 @@ export async function recomputePriorities(env: Env, limit = 300): Promise<number
     SELECT c.id, c.icp_fit,
       (SELECT score FROM audits a WHERE a.company_id = c.id ORDER BY a.id DESC LIMIT 1) AS audit_score,
       EXISTS (SELECT 1 FROM contacts k WHERE k.company_id = c.id AND k.email IS NOT NULL AND k.verified >= 0
-              AND k.email NOT IN (SELECT email FROM optouts)) AS has_email,
+              AND NOT EXISTS (SELECT 1 FROM optouts o WHERE o.email = lower(k.email))) AS has_email,
       (SELECT json_group_array(json_object('type', s.type, 'strength', s.strength, 'age', julianday('now') - julianday(s.seen_at)))
          FROM signals s WHERE s.company_id = c.id) AS sigs
     FROM companies c WHERE c.status IN ('new','queued') ORDER BY c.updated_at DESC LIMIT ?`, limit);

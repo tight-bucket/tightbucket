@@ -16,17 +16,27 @@ export interface VerifyOptions {
 
 const jwksCache = new Map<string, { keys: Jwk[]; at: number }>();
 const JWKS_TTL_MS = 12 * 60 * 60 * 1000;
+const FORCED_REFRESH_MIN_MS = 60 * 1000; // an unknown kid can't make us refetch more than once a minute
 
 async function loadKeys(opts: VerifyOptions, force = false): Promise<Jwk[]> {
   if (opts.keys) return opts.keys;
   if (!opts.jwksUrl) throw new Error("No JWKS source");
   const hit = jwksCache.get(opts.jwksUrl);
-  if (hit && !force && Date.now() - hit.at < JWKS_TTL_MS) return hit.keys;
-  const res = await (opts.fetcher || fetch)(opts.jwksUrl);
-  if (!res.ok) throw new Error(`JWKS fetch failed: ${res.status}`);
-  const body = (await res.json()) as { keys: Jwk[] };
-  jwksCache.set(opts.jwksUrl, { keys: body.keys, at: Date.now() });
-  return body.keys;
+  const age = hit ? Date.now() - hit.at : Infinity;
+  if (hit && age < JWKS_TTL_MS && (!force || age < FORCED_REFRESH_MIN_MS)) return hit.keys;
+  let keys: Jwk[];
+  try {
+    const res = await (opts.fetcher || fetch)(opts.jwksUrl, { signal: AbortSignal.timeout(5000) });
+    if (!res.ok) throw new Error(`JWKS fetch failed: ${res.status}`);
+    const body = (await res.json().catch(() => null)) as { keys?: unknown } | null;
+    if (!body || !Array.isArray(body.keys)) throw new Error("JWKS response has no keys array");
+    keys = body.keys.filter((k): k is Jwk => !!k && typeof k === "object" && typeof (k as Jwk).kty === "string");
+  } catch (e) {
+    if (hit) return hit.keys; // keep serving the last good set if the JWKS endpoint blips
+    throw e;
+  }
+  jwksCache.set(opts.jwksUrl, { keys, at: Date.now() });
+  return keys;
 }
 
 async function importKey(jwk: Jwk, alg: VerifyOptions["alg"]): Promise<CryptoKey> {
@@ -36,10 +46,11 @@ async function importKey(jwk: Jwk, alg: VerifyOptions["alg"]): Promise<CryptoKey
 }
 
 export async function verifyJwt<T = Record<string, any>>(token: string, opts: VerifyOptions): Promise<T> {
-  const parts = token.split(".");
+  const parts = typeof token === "string" ? token.split(".") : [];
   if (parts.length !== 3) throw new Error("Malformed JWT");
-  const header = JSON.parse(b64urlToStr(parts[0]));
-  const payload = JSON.parse(b64urlToStr(parts[1]));
+  let header: any, payload: any;
+  try { header = JSON.parse(b64urlToStr(parts[0])); payload = JSON.parse(b64urlToStr(parts[1])); } catch { throw new Error("Malformed JWT"); }
+  if (!header || typeof header !== "object" || !payload || typeof payload !== "object") throw new Error("Malformed JWT");
   if (header.alg !== opts.alg) throw new Error(`Unexpected alg ${header.alg}`);
 
   let keys = await loadKeys(opts);
@@ -51,11 +62,14 @@ export async function verifyJwt<T = Record<string, any>>(token: string, opts: Ve
   if (!candidates.length) throw new Error("No matching key");
 
   const data = new TextEncoder().encode(`${parts[0]}.${parts[1]}`);
-  const sig = b64urlToBytes(parts[2]);
+  let sig: Uint8Array;
+  try { sig = b64urlToBytes(parts[2]); } catch { throw new Error("Malformed JWT"); }
   const algo = opts.alg === "ES256" ? { name: "ECDSA", hash: "SHA-256" } : { name: "RSASSA-PKCS1-v1_5" };
   let valid = false;
   for (const jwk of candidates) {
-    if (await crypto.subtle.verify(algo, await importKey(jwk, opts.alg), sig, data)) { valid = true; break; }
+    try {
+      if (await crypto.subtle.verify(algo, await importKey(jwk, opts.alg), sig, data)) { valid = true; break; }
+    } catch { /* unusable key (wrong type/curve): try the next one */ }
   }
   if (!valid) throw new Error("Bad signature");
 

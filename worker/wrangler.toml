@@ -22,9 +22,19 @@ not_found_handling = "404-page"
 html_handling = "auto-trailing-slash"
 run_worker_first = ["/api/*", "/r/*", "/whop/*", "/admin/api/*", "/webhooks/*", "/u/*", "/oauth/*", "/go/*", "/p/*"]
 
-# Two cron triggers (free plan allows 5 per account). One dispatcher handles all jobs.
+# Two cron triggers (free plan allows 5 per account). One dispatcher handles all jobs; the 5-minute trigger
+# alternates between the job queue and Gmail so each run stays far below the 50-subrequest limit (see src/cron.ts).
 [triggers]
-crons = ["*/10 * * * *", "0 4 * * *"]
+crons = ["*/5 * * * *", "0 4 * * *"]
+
+# Edge rate limit (Workers Rate Limiting binding): per-IP flood backstop checked BEFORE any D1 work, so abuse
+# can't burn the 100k/day D1 write quota. In-memory and free. namespace_id: any integer unique in your account.
+[[ratelimits]]
+name = "EDGE_RL"
+namespace_id = "1001"
+  [ratelimits.simple]
+  limit = 30
+  period = 60
 
 [[d1_databases]]
 binding = "DB"

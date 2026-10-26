@@ -6,7 +6,8 @@ const CTA_HEAVY = /\b(30|45|60)[- ]?min(ute)?s?\b|\bcall\b.*\b(tomorrow|this wee
 const CTA_LIGHT = /\b(worth (a|it)|interested\?|open to|want me to send|mind if i|make sense\?|useful\?|should i send)\b/i;
 
 export function gradeColdEmail(subject, body) {
-  const text = (body || "").trim();
+  subject = String(subject ?? "").trim();
+  const text = String(body ?? "").trim();
   const words = text.split(/\s+/).filter(Boolean);
   const sentences = text.split(/[.!?]+\s/).filter((s) => s.trim().length > 0);
   const lower = `${subject || ""} ${text}`.toLowerCase();
@@ -31,7 +32,8 @@ export function gradeColdEmail(subject, body) {
 }
 
 export function gradePricingPage(text) {
-  const t = (text || "").toLowerCase();
+  text = String(text ?? "");
+  const t = text.toLowerCase();
   const prices = new Set((text.match(/[$€£]\s?\d[\d,]*(\.\d+)?/g) || []).map((p) => p.replace(/\s/g, "")));
   const plans = (t.match(/\/\s?(mo|month|user|seat)\b|per (month|user|seat)/g) || []).length;
   const checks = [
@@ -68,17 +70,18 @@ export function gradeDemoForm({ fields = [], instantBooking = false, responsePro
 // ---------------- DOM wiring ----------------
 function renderResult(el, r) {
   el.innerHTML = `<div class="result"><div class="big ${r.score >= 75 ? "good" : r.score >= 50 ? "warn" : "bad"}">${r.score}/100</div>
-  <ul class="checks">${r.checks.map((c) => `<li class="${c.pass ? "ok" : "no"}">${c.pass ? "✓" : "✗"} <b>${c.label}</b>${c.detail ? ` <span class="muted">— ${escapeHtml(c.detail)}</span>` : ""}</li>`).join("")}</ul>
+  <ul class="checks">${r.checks.map((c) => `<li class="${c.pass ? "ok" : "no"}">${c.pass ? "✓" : "✗"} <b>${escapeHtml(c.label)}</b>${c.detail ? ` <span class="muted">— ${escapeHtml(c.detail)}</span>` : ""}</li>`).join("")}</ul>
   ${r.suggestRemove?.length ? `<p><b>Consider removing:</b> ${r.suggestRemove.map(escapeHtml).join(", ")}</p>` : ""}</div>`;
 }
-const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const escapeHtml = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 async function aiSuggest(kind, text, out) {
+  if (!out) return;
   out.textContent = "Thinking…";
   try {
     const r = await fetch("/api/tools/rewrite", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind, text }) });
-    const d = await r.json();
-    out.textContent = d.suggestion || d.error || "No suggestion";
+    const d = await r.json().catch(() => null);
+    out.textContent = (r.ok && d?.suggestion) || d?.error || (r.status === 429 ? "Daily limit reached. Try again tomorrow." : "AI suggestions unavailable right now.");
   } catch { out.textContent = "AI suggestions unavailable right now."; }
 }
 
@@ -87,13 +90,13 @@ if (typeof document !== "undefined") {
   if (cold) cold.addEventListener("submit", (e) => {
     e.preventDefault();
     renderResult(document.getElementById("result"), gradeColdEmail(cold.subject.value, cold.body.value));
-    document.getElementById("ai-box").hidden = false;
+    const box = document.getElementById("ai-box"); if (box) box.hidden = false;
   });
   const pricing = document.getElementById("pricing-form");
   if (pricing) pricing.addEventListener("submit", (e) => {
     e.preventDefault();
     renderResult(document.getElementById("result"), gradePricingPage(pricing.text.value));
-    document.getElementById("ai-box").hidden = false;
+    const box = document.getElementById("ai-box"); if (box) box.hidden = false;
   });
   const demo = document.getElementById("demo-form");
   if (demo) {
@@ -106,9 +109,11 @@ if (typeof document !== "undefined") {
     });
   }
   const ai = document.getElementById("ai-btn");
-  if (ai) ai.addEventListener("click", () => {
+  if (ai) ai.addEventListener("click", async () => {
+    if (ai.disabled) return;
     const kind = ai.dataset.kind;
-    const text = kind === "cold_email" ? `Subject: ${cold.subject.value}\n\n${cold.body.value}` : pricing.text.value;
-    aiSuggest(kind, text, document.getElementById("ai-out"));
+    const text = kind === "cold_email" ? (cold ? `Subject: ${cold.subject.value}\n\n${cold.body.value}` : "") : pricing?.text.value || "";
+    ai.disabled = true; // each click spends one of the visitor's daily AI suggestions
+    try { await aiSuggest(kind, text, document.getElementById("ai-out")); } finally { ai.disabled = false; }
   });
 }

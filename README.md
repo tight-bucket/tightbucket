@@ -42,7 +42,7 @@ Referrals: +1 monitor per activated referral (max 10).
 ```bash
 npm install
 npm run dev          # http://localhost:8787 · cockpit /admin/ · no Cloudflare login needed
-npm run check        # typecheck + 81 tests + methodology drift
+npm run check        # typecheck + 103 tests + methodology drift
 node scripts/smoke.mjs http://localhost:8787 --browser   # HTTP checks + headless crawl for JS/CSP errors
 npm run package      # store-ready zips + art + listing copy → release/
 npm run deploy       # build → preflight → migrations → deploy (or push to main)

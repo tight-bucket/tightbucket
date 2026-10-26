@@ -15,7 +15,9 @@ const APP_SIGNATURES: Record<string, string> = {
 export async function speedTest(env: Env, url: string) {
   const [page, psi] = await Promise.all([fetchPage(env, url), runPsi(env, url)]);
   const apps = Object.entries(APP_SIGNATURES).filter(([sig]) => page.rawLower.includes(sig)).map(([, name]) => name);
-  const thirdPartyScripts = page.scripts.filter((s) => { try { return !new URL(s, page.finalUrl).hostname.endsWith(new URL(page.finalUrl).hostname.replace(/^www\./, "")); } catch { return false; } });
+  const site = new URL(page.finalUrl).hostname.replace(/^www\./, "");
+  // Same site = the host itself or a subdomain of it (cdn.shop.com); "notshop.com" is third-party for "shop.com".
+  const thirdPartyScripts = page.scripts.filter((s) => { try { const h = new URL(s, page.finalUrl).hostname.replace(/^www\./, ""); return !(h === site || h.endsWith(`.${site}`)); } catch { return false; } });
   return {
     url: page.finalUrl, platform: detectPlatform(page.rawLower, page.headers), psi,
     apps, thirdPartyScriptCount: thirdPartyScripts.length,

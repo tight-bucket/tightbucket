@@ -12,11 +12,19 @@ export async function ensureRefCode(env: Env, memberId: number): Promise<string>
   return code;
 }
 
-export async function recordReferral(env: Env, code: string, referredMemberId: number) {
+export type ReferralResult = "ok" | "unknown" | "self" | "already" | "mutual";
+/** Link a member to the person who referred them. Each member can be referred once; codes are case-sensitive. */
+export async function recordReferral(env: Env, code: string, referredMemberId: number): Promise<ReferralResult> {
+  if (!/^[A-Za-z0-9_-]{4,40}$/.test(code)) return "unknown";
   const ref = await first<{ id: number }>(env, "SELECT id FROM members WHERE ref_code = ?", code);
-  if (!ref || ref.id === referredMemberId) return;
+  if (!ref) return "unknown";
+  if (ref.id === referredMemberId) return "self";
+  if (await first(env, "SELECT 1 FROM referrals WHERE referred_member_id = ?", referredMemberId)) return "already";
+  // A refers B and B refers A would hand both of them bonus monitors.
+  if (await first(env, "SELECT 1 FROM referrals WHERE referrer_member_id = ? AND referred_member_id = ?", referredMemberId, ref.id)) return "mutual";
   await run(env, "INSERT OR IGNORE INTO referrals (code, referrer_member_id, referred_member_id) VALUES (?, ?, ?)", code, ref.id, referredMemberId);
   await run(env, "UPDATE members SET referred_by = COALESCE(referred_by, ?) WHERE id = ?", code, referredMemberId);
+  return "ok";
 }
 
 export async function activateReferral(env: Env, referredMemberId: number) {

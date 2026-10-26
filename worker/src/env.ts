@@ -48,6 +48,9 @@ export interface Env {
   LINKEDIN_CLIENT_ID?: string;
   LINKEDIN_CLIENT_SECRET?: string;
   INTERNAL_API_KEY?: string;   // shared with the Shopify app Worker (ENGINE_INTERNAL_KEY)
+  /** Workers Rate Limiting binding ([[ratelimits]] EDGE_RL). In-memory at the edge, costs no D1 writes.
+   *  Optional: if it's missing (older wrangler, tests) the D1 per-IP limits still apply. */
+  EDGE_RL?: { limit(o: { key: string }): Promise<{ success: boolean }> };
 }
 
 export const isDev = (env: Env) => env.DEV_MODE === "true";

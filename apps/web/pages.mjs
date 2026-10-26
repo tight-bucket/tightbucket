@@ -83,7 +83,7 @@ const TOOLS = [
     body: `<form id="leads-form" class="card"><div class="calc"><div><label>Min employees</label><input name="min" value="10"></div><div><label>Max employees</label><input name="max" value="500"></div><div><label>ICP keywords (comma-separated)</label><input name="keywords" placeholder="saas, b2b, shopify"></div></div><p><input type="file" name="file" accept=".csv,text/csv"></p><textarea name="paste" placeholder="name,title,company,employees,industry,hiring&#10;Sam,VP Sales,Acme,120,SaaS,yes"></textarea><p><button class="btn">Prioritise</button></p></form><div id="result"></div>`, scripts: ["csv.js"] },
 ];
 
-const num = (name, label, value) => `<div><label for="${name}">${label}</label><input id="${name}" name="${name}" type="number" step="any" value="${value}"></div>`;
+const num = (name, label, value) => `<div><label for="${name}">${label}</label><input id="${name}" name="${name}" type="number" step="any" min="0"${/%/.test(label) ? ' max="100"' : ""} inputmode="decimal" value="${value}"></div>`;
 const CALCS = [
   { slug: "cart-abandonment-calculator", pill: "Calculator · E-commerce", title: "Cart Abandonment Revenue Calculator", h1: "How much revenue is sitting in abandoned carts?", lede: "Plug in your numbers to see monthly revenue lost, and what a small checkout improvement is worth.",
     body: `<form id="calc-cart" class="card calc">${num("sessions", "Monthly sessions", 20000)}${num("atcRate", "Add-to-cart rate %", 6)}${num("checkoutRate", "Cart → order %", 30)}${num("aov", "Average order value $", 60)}${num("improvement", "Recover % of abandoners", 10)}</form><div id="result" class="card" style="margin-top:16px"></div>` },

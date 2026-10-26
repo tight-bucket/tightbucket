@@ -1,14 +1,15 @@
 import type { Env, Module } from "../env";
 import { MODULES, isDev } from "../env";
-import { all, first, run } from "../lib/db";
-import { HttpError, html, redirect } from "../lib/http";
+import { all, first, logError, run } from "../lib/db";
+import { HttpError, html, readBodyText, redirect } from "../lib/http";
 import { bumpUsage } from "../lib/usage";
-import { domainOf, escapeHtml, normalizeUrl } from "../lib/util";
+import { domainOf, escapeHtml, normalizeUrl, safeJson } from "../lib/util";
 import { layout } from "../render/layout";
 import { MODULE_LABEL } from "../render/report";
 import { runAudit } from "../audit/runner";
 import { ensureRefCode, recordReferral } from "../growth/referrals";
 import { apiKeyFor } from "../api/v1";
+import { signToken, verifyToken } from "../lib/crypto";
 import { checkAccess, getUser } from "./client";
 import { ensureMember, entitlements, type Member } from "./entitlements";
 import { whopUserId } from "./token";
@@ -27,20 +28,32 @@ export async function whopApp(req: Request, env: Env, path: string): Promise<Res
   // Seller dashboard → point at our own cockpit (Access-protected)
   if (seg[0] === "dashboard") return html(layout(env, { title: "Dashboard", noindex: true, body: `<div class="card">Seller tools live in the cockpit: <a target="_blank" href="${env.SITE_URL}/admin/">${env.SITE_URL}/admin/</a></div>` }));
 
-  const expId = seg[0] === "experiences" ? seg[1] : (url.searchParams.get("exp") || (await readForm(req.clone())).get("exp") || "");
+  // State-changing posts must come from our own page (through the Whop proxy or directly), never from a
+  // third-party site riding on the user's Whop session (CSRF).
+  if (req.method === "POST") assertWhopOrigin(req, env);
+  const form = req.method === "POST" ? await readForm(req) : new URLSearchParams();
+  const expId = (seg[0] === "experiences" ? seg[1] : url.searchParams.get("exp") || form.get("exp") || "")?.slice(0, 100) || "";
   if (expId && env.WHOP_API_KEY && !isDev(env)) {
-    const level = await checkAccess(env, userId, expId);
-    if (level === "no_access") return html(layout(env, { title: "No access", noindex: true, body: `<div class="card">You don't have access yet. <a href="${env.WHOP_FREE_URL}" target="_blank">Join free on Whop</a>.</div>` }), 403);
+    // Whop's proxy already gates who can open the app; if the access API is down, don't lock paying users out.
+    const level = await checkAccess(env, userId, expId).catch(async (e) => { await logError(env, "whop_access", e); return "unknown"; });
+    if (level === "no_access") return html(layout(env, { title: "No access", noindex: true, body: `<div class="card">You don't have access yet. <a href="${escapeHtml(env.WHOP_FREE_URL)}" target="_blank" rel="noopener">Join free on Whop</a>.</div>` }), 403);
   }
   let member = await first<Member>(env, "SELECT * FROM members WHERE whop_user_id = ?", userId);
   if (!member) {
-    const profile = env.WHOP_API_KEY ? await getUser(env, userId) : null;
+    const profile = env.WHOP_API_KEY ? await getUser(env, userId).catch(() => null) : null;
     member = await ensureMember(env, userId, { email: profile?.email, name: profile?.name || profile?.username });
   }
-  const back = `../experiences/${encodeURIComponent(expId || "_")}${isDev(env) ? `?dev_user=${encodeURIComponent(userId)}` : ""}`;
+  // Redirect target RELATIVE to the current URL (it must work behind the Whop proxy too): climb out of
+  // /whop/api/<action...> by as many levels as the action path has, then into experiences/<id>.
+  const up = seg[0] === "api" ? "../".repeat(Math.max(1, seg.length - 1)) : "../";
+  const back = `${up}experiences/${encodeURIComponent(expId || "_")}${isDev(env) ? `?dev_user=${encodeURIComponent(userId)}` : ""}`;
 
   if (req.method === "POST" && seg[0] === "api") {
-    const f = await readForm(req);
+    const f = form;
+    const tok = await verifyToken<{ u: string; k: string }>(env.APP_SECRET, f.get("csrf"));
+    if (!tok || tok.k !== "whop-form" || tok.u !== userId) {
+      return redirect(`${back}${back.includes("?") ? "&" : "?"}err=${encodeURIComponent("That form expired. Please try again.")}`, 303);
+    }
     try {
       await handleAction(env, member, seg.slice(1), f);
       return redirect(`${back}${back.includes("?") ? "&" : "?"}ok=1`, 303);
@@ -56,9 +69,27 @@ export async function whopApp(req: Request, env: Env, path: string): Promise<Res
 async function readForm(req: Request): Promise<URLSearchParams> {
   if (req.method !== "POST") return new URLSearchParams();
   const ct = req.headers.get("content-type") || "";
-  if (ct.includes("application/x-www-form-urlencoded")) return new URLSearchParams(await req.text());
-  if (ct.includes("multipart/form-data")) { const fd = await req.formData(); const p = new URLSearchParams(); fd.forEach((v, k) => typeof v === "string" && p.set(k, v)); return p; }
+  if (ct.includes("application/x-www-form-urlencoded")) return new URLSearchParams(await readBodyText(req, 32 * 1024));
+  if (ct.includes("multipart/form-data")) {
+    const text = await readBodyText(req, 32 * 1024);
+    const p = new URLSearchParams();
+    try { (await new Response(text, { headers: { "content-type": ct } }).formData()).forEach((v, k) => { if (typeof v === "string") p.set(k, v); }); } catch { /* empty form */ }
+    return p;
+  }
   return new URLSearchParams();
+}
+
+/** Allow POSTs only from our own origin or Whop's (the proxy). Browsers always send Origin on cross-site POSTs. */
+function assertWhopOrigin(req: Request, env: Env) {
+  const origin = req.headers.get("origin");
+  if (!origin || origin === "null") return; // sandboxed frames send "null"; the CSRF token still protects these
+  let host = "";
+  try { host = new URL(origin).hostname.toLowerCase(); } catch { throw new HttpError(403, "Cross-site request refused"); }
+  const self = new URL(req.url).hostname.toLowerCase();
+  let site = "";
+  try { site = new URL(env.SITE_URL).hostname.toLowerCase(); } catch { /* unset */ }
+  const ok = host === self || host === site || host === "whop.com" || host.endsWith(".whop.com") || host.endsWith(".apps.whop.com");
+  if (!ok) throw new HttpError(403, "Cross-site request refused");
 }
 
 async function handleAction(env: Env, m: Member, action: string[], f: URLSearchParams) {
@@ -67,21 +98,24 @@ async function handleAction(env: Env, m: Member, action: string[], f: URLSearchP
   switch (action.join("/")) {
     case "audit": {
       if (ent.auditsLeft <= 0) throw new HttpError(402, `You've used all ${ent.auditsPerPeriod} audits this ${ent.period}. Upgrade for more.`);
-      await bumpUsage(env, `member:${m.id}:audit`, ent.period);
       await runAudit(env, { url: f.get("url") || "", module, source: "member", memberId: m.id, withLlm: true });
+      await bumpUsage(env, `member:${m.id}:audit`, ent.period); // only successful audits count
       return;
     }
     case "monitors": {
       if (ent.monitorsUsed >= ent.monitorsAllowed) throw new HttpError(402, `Your plan includes ${ent.monitorsAllowed} monitored site(s). Upgrade or remove one.`);
-      const u = normalizeUrl(f.get("url") || "");
+      const u = normalizeUrl(f.get("url") || ""); // HttpError(400) with a readable message
       const mon = await first<{ id: number }>(env, "INSERT INTO monitors (member_id, url, domain, module) VALUES (?, ?, ?, ?) RETURNING id", m.id, u.toString(), domainOf(u), module);
       // first scan soon via the job queue
       await run(env, "INSERT INTO jobs (type, payload_json) VALUES ('monitor', ?)", JSON.stringify({ monitorId: mon?.id }));
       return;
     }
-    case "monitors/delete":
-      await run(env, "UPDATE monitors SET active = 0 WHERE id = ? AND member_id = ?", Number(f.get("id")), m.id);
+    case "monitors/delete": {
+      const id = Number(f.get("id"));
+      if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, "Unknown monitor");
+      await run(env, "UPDATE monitors SET active = 0 WHERE id = ? AND member_id = ?", id, m.id);
       return;
+    }
     case "branding": {
       if (!ent.whiteLabel) throw new HttpError(402, "White-label is on the Agency plan.");
       const color = f.get("color") || "";
@@ -95,9 +129,14 @@ async function handleAction(env: Env, m: Member, action: string[], f: URLSearchP
       await run(env, "UPDATE members SET branding_json = ?, updated_at = datetime('now') WHERE id = ?", JSON.stringify(branding), m.id);
       return;
     }
-    case "referral":
-      await recordReferral(env, (f.get("code") || "").trim(), m.id);
+    case "referral": {
+      const r = await recordReferral(env, (f.get("code") || "").trim(), m.id);
+      if (r === "unknown") throw new HttpError(400, "We couldn't find that referral code. Check it and try again.");
+      if (r === "self") throw new HttpError(400, "That's your own code. Share it with others to earn bonus monitors.");
+      if (r === "already") throw new HttpError(409, "You've already used a referral code.");
+      if (r === "mutual") throw new HttpError(400, "Two people can't refer each other.");
       return;
+    }
     case "audience":
       await run(env, "UPDATE members SET audience = ? WHERE id = ?", module, m.id);
       return;
@@ -111,9 +150,11 @@ async function dashboard(env: Env, m: Member, expId: string, qs: URLSearchParams
   const monitors = await all<any>(env, "SELECT * FROM monitors WHERE member_id = ? AND active = 1 ORDER BY id", m.id);
   const audits = await all<any>(env, "SELECT slug, domain, module, score, created_at FROM audits WHERE member_id = ? ORDER BY id DESC LIMIT 25", m.id);
   const ref = await ensureRefCode(env, m.id);
-  const branding = m.branding_json ? JSON.parse(m.branding_json) : {};
+  const branding = safeJson<Record<string, string>>(m.branding_json, {}) || {};
   const moduleOpts = (sel?: string | null) => MODULES.map((x) => `<option value="${x}"${x === sel ? " selected" : ""}>${MODULE_LABEL[x]}</option>`).join("");
-  const hidden = `<input type="hidden" name="exp" value="${escapeHtml(expId)}">`;
+  // Per-user signed token in every form: a third-party page can't read it, so it can't forge our POSTs.
+  const csrf = await signToken(env.APP_SECRET, { u: m.whop_user_id, k: "whop-form" }, 60 * 60 * 12);
+  const hidden = `<input type="hidden" name="exp" value="${escapeHtml(expId)}"><input type="hidden" name="csrf" value="${escapeHtml(csrf)}">`;
   const msg = qs.get("err") ? `<div class="card" role="alert" style="border-color:#FECACA;background:#FEF2F2">${escapeHtml(qs.get("err"))}</div>` : qs.get("ok") ? `<div class="card" role="status" style="border-color:#B9E2DC;background:var(--tint)">Done.</div>` : "";
   const planName = { anon: "Free", free: "Free", pro: "Pro", agency: "Agency" }[ent.plan];
   const h2 = (t: string, sub = "") => `<h2 style="margin:0 0 4px;font-size:20px">${t}</h2>${sub ? `<p class="small muted" style="margin:0 0 12px">${sub}</p>` : ""}`;

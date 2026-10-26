@@ -1,3 +1,4 @@
+import { HttpError } from "../lib/http";
 import type { Env } from "../env";
 import { BRAND } from "../brand";
 import { normalizeUrl } from "../lib/util";
@@ -20,9 +21,10 @@ function blocked(env: Env, host: string): boolean {
 /** Validate a URL for outbound fetching. Every redirect hop is re-validated, so a public URL can't bounce us
  *  to localhost, an IP literal, a non-default port, or our own domain. */
 export function safeTarget(env: Env, raw: string, base?: string): URL {
-  const abs = base ? new URL(raw, base).toString() : raw;
-  const u = normalizeUrl(abs);
-  if (blocked(env, u.hostname)) throw new Error("That address can't be audited");
+  let abs = raw;
+  if (base) { try { abs = new URL(raw, base).toString(); } catch { throw new HttpError(400, "The site redirected to an invalid address"); } }
+  const u = normalizeUrl(abs); // HttpError(400)
+  if (blocked(env, u.hostname)) throw new HttpError(400, "That address can't be audited");
   return u;
 }
 

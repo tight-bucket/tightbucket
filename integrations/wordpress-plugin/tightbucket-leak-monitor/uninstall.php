@@ -10,4 +10,5 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 }
 delete_option( 'tblm_settings' );
 delete_option( 'tblm_last_result' );
+delete_option( 'tblm_last_error' );
 wp_clear_scheduled_hook( 'tblm_weekly' );

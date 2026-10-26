@@ -15,11 +15,15 @@ export function parseAttrs(tag: string): Record<string, string> {
 }
 
 export function decodeEntities(s: string): string {
+  // Code points outside Unicode (or surrogates) become U+FFFD instead of throwing a RangeError.
+  const cp = (n: number) => (Number.isInteger(n) && n > 0 && n <= 0x10ffff && !(n >= 0xd800 && n <= 0xdfff) ? String.fromCodePoint(n) : "\uFFFD");
+  // &amp; is decoded LAST so "&amp;lt;" stays the literal text "&lt;" (no double-decoding).
   return s
-    .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_, d) => String.fromCharCode(Number(d)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCharCode(parseInt(h, 16)));
+    .replace(/&#(\d{1,8});/g, (_, d) => cp(Number(d)))
+    .replace(/&#x([0-9a-f]{1,6});/gi, (_, h) => cp(parseInt(h, 16)))
+    .replace(/&amp;/g, "&");
 }
 
 export const stripTags = (s: string) => decodeEntities(s.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();

@@ -56,7 +56,7 @@ export async function buildDailyQueue(env: Env) {
   const coldOn = (await getSetting(env, "kill_cold")) !== "1" && (await getSetting(env, "kill_email")) !== "1";
   const coldCap = coldOn ? Number(env.EMAIL_CAP_COLD || 40) : 0;
 
-  // 1) Top prospects without a fresh audit → audit jobs (picked up by the */10 cron).
+  // 1) Top prospects without a fresh audit → audit jobs (picked up by the 5-minute cron).
   const needAudit = await all<any>(env, `SELECT c.id, c.domain, c.audience FROM companies c
     WHERE c.status = 'new' AND c.audience IS NOT NULL
       AND NOT EXISTS (SELECT 1 FROM audits a WHERE a.company_id = c.id AND a.created_at > datetime('now','-14 days'))
@@ -73,7 +73,7 @@ export async function buildDailyQueue(env: Env) {
     const v = await vars(env, c.id);
     if (!v) continue;
     const contact = await first<any>(env, `SELECT id, name, email FROM contacts WHERE company_id = ? AND kind = 'buyer' AND email IS NOT NULL AND verified >= 0
-      AND email NOT IN (SELECT email FROM optouts) ORDER BY CASE email_source WHEN 'manual' THEN 0 WHEN 'hunter' THEN 1 ELSE 2 END LIMIT 1`, c.id);
+      AND NOT EXISTS (SELECT 1 FROM optouts o WHERE o.email = lower(contacts.email)) ORDER BY CASE email_source WHEN 'manual' THEN 0 WHEN 'hunter' THEN 1 ELSE 2 END LIMIT 1`, c.id);
     const firstName = (contact?.name || "").split(" ")[0] || "there";
     if (contact && cold < coldCap) {
       const variant = variantFor("cold_email_v1", c.id) as "A" | "B";
@@ -84,7 +84,7 @@ export async function buildDailyQueue(env: Env) {
       const qid = await enqueue(env, { to: contact.email, subject: fill(t.subject, { ...v, firstName }), text: fill(t.text, { ...v, firstName }), cls: "cold", sendAfter, contactId: contact.id, touchId: touch?.id });
       if (!qid && touch) await run(env, "UPDATE touches SET status = 'skipped' WHERE id = ?", touch.id);
       await run(env, "UPDATE companies SET status = 'contacted', updated_at = datetime('now') WHERE id = ?", c.id);
-      cold++;
+      if (qid) cold++; // a suppressed address doesn't use up today's cold cap
     } else if (li < liCap) {
       const variant = variantFor("linkedin_msg_v1", c.id) as "A" | "B";
       await run(env, "INSERT INTO touches (company_id, channel, step, variant, audit_slug, body, status, queued_for) VALUES (?, 'linkedin', 1, ?, ?, ?, 'queued', ?)",
@@ -106,7 +106,7 @@ export async function queueFollowups(env: Env): Promise<number> {
     LIMIT 40`);
   let n = 0;
   for (const t of due) {
-    const contact = await first<any>(env, "SELECT id, name, email FROM contacts WHERE id = ? AND verified >= 0 AND email NOT IN (SELECT email FROM optouts)", t.contact_id);
+    const contact = await first<any>(env, "SELECT id, name, email FROM contacts WHERE id = ? AND verified >= 0 AND email IS NOT NULL AND NOT EXISTS (SELECT 1 FROM optouts o WHERE o.email = lower(contacts.email))", t.contact_id);
     const v = contact ? await vars(env, t.company_id) : null;
     if (!contact || !v) continue;
     const prev = await first<any>(env, "SELECT thread_id, subject FROM outbox WHERE contact_id = ? AND class = 'cold' AND status = 'sent' ORDER BY id DESC LIMIT 1", contact.id);

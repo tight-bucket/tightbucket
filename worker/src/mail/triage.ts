@@ -35,7 +35,7 @@ export async function pollInbox(env: Env, max = 15): Promise<number> {
       const m = await getMessageMeta(env, id);
       const from = parseFromEmail(m.headers.from || "");
       if (/^(mailer-daemon|postmaster)@/.test(from) || /delivery status notification|undeliverable|address not found/i.test(m.headers.subject || "")) {
-        await recordBounce(env, m.snippet);
+        await recordBounce(env, m.snippet, me);
         await run(env, "INSERT OR IGNORE INTO email_threads (gmail_message_id, gmail_thread_id, from_email, subject, snippet, intent, status) VALUES (?, ?, ?, ?, ?, 'bounce', 'auto')", id, m.threadId, from, m.headers.subject || "", m.snippet);
         continue;
       }
@@ -93,22 +93,26 @@ async function act(env: Env, x: { id: string; threadId: string; rfcId?: string; 
         await run(env, "UPDATE email_threads SET status = 'auto' WHERE gmail_message_id = ?", x.id);
         return;
       }
-    // fallthrough: no report found → human drafts
-    default: {
-      // Draft (never auto-send) a reply in Gmail for the human to review and send in one tap.
-      const suggestion = (await generate(env, {
-        system: `You draft short, friendly, plain-text email replies for ${env.OWNER_NAME} of ${BRAND.name} (website leak audits; Free/Pro/Agency plans on Whop; fixed-price Fix Sprints). Max 80 words. No invented facts or prices. Sign as ${env.OWNER_NAME}.`,
-        prompt: `Intent: ${x.intent}\nKnown report link: ${vars.reportUrl ?? "none"}\nTheir message (snippet): ${x.snippet}`,
-        maxTokens: 220,
-      })) ?? fill(REPLY_FALLBACK[x.intent] ?? REPLY_FALLBACK.question, vars);
-      let draftId: string | null = null;
-      try {
-        const mime = buildMime({ from: x.me, fromName: env.OWNER_NAME, to: x.from, subject: reSubject, text: suggestion, inReplyTo: x.rfcId, references: x.refs ? `${x.refs} ${x.rfcId}` : x.rfcId });
-        draftId = (await createDraft(env, mime, x.threadId)).id;
-      } catch (e) { await logError(env, "triage_draft", e); }
-      await run(env, "UPDATE email_threads SET suggested_reply = ?, draft_id = ?, status = ? WHERE gmail_message_id = ?", suggestion, draftId, draftId ? "drafted" : "new", x.id);
-    }
+      return draftForHuman(env, x, vars, reSubject); // no report found → human drafts
+    default:
+      return draftForHuman(env, x, vars, reSubject);
   }
+}
+
+async function draftForHuman(env: Env, x: Parameters<typeof act>[1], vars: Record<string, unknown>, reSubject: string) {
+  // Draft (never auto-send) a reply in Gmail for the human to review and send in one tap.
+  const suggestion = (await generate(env, {
+    system: `You draft short, friendly, plain-text email replies for ${env.OWNER_NAME} of ${BRAND.name} (website leak audits; Free/Pro/Agency plans on Whop; fixed-price Fix Sprints). Max 80 words. No invented facts or prices. Sign as ${env.OWNER_NAME}.`,
+    prompt: `Intent: ${x.intent}\nKnown report link: ${vars.reportUrl ?? "none"}\nTheir message (snippet): ${x.snippet}`,
+    maxTokens: 220,
+  })) ?? fill(REPLY_FALLBACK[x.intent] ?? REPLY_FALLBACK.question, vars);
+  let draftId: string | null = null;
+  try {
+    const mime = buildMime({ from: x.me, fromName: env.OWNER_NAME, to: x.from, subject: reSubject, text: suggestion, inReplyTo: x.rfcId, references: x.refs ? `${x.refs} ${x.rfcId}` : x.rfcId });
+    draftId = (await createDraft(env, mime, x.threadId)).id;
+  } catch (e) { await logError(env, "triage_draft", e); }
+  await run(env, "UPDATE email_threads SET suggested_reply = ?, draft_id = ?, status = ? WHERE gmail_message_id = ?", suggestion, draftId, draftId ? "drafted" : "new", x.id);
+
 }
 
 export async function inboxQueue(env: Env) {
@@ -116,10 +120,11 @@ export async function inboxQueue(env: Env) {
 }
 
 /** Bounce notices quote the failed address in the snippet; mark the contact undeliverable (feeds bounce-rate gate). */
-async function recordBounce(env: Env, snippet: string) {
-  const email = snippet.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0]?.toLowerCase();
+async function recordBounce(env: Env, snippet: string, me: string) {
+  // First address in the notice that ISN'T ours (bounces often quote our own address too).
+  const email = (snippet.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi) ?? []).map((e) => e.toLowerCase()).find((e) => e !== me && !/^(mailer-daemon|postmaster)@/.test(e));
   if (!email) return;
-  await run(env, "UPDATE contacts SET verified = -1 WHERE email = ?", email);
+  await run(env, "UPDATE contacts SET verified = -1 WHERE lower(email) = ?", email);
   await run(env, "INSERT OR IGNORE INTO optouts (email, source) VALUES (?, 'bounce')", email);
   await run(env, "UPDATE outbox SET error = 'bounced' WHERE id = (SELECT id FROM outbox WHERE to_email = ? AND status = 'sent' ORDER BY id DESC LIMIT 1)", email);
 }

@@ -18,7 +18,9 @@ import { googleCallback } from "./mail/oauth";
 import { linkedinCallback } from "./social/linkedin";
 import { unsubscribeHandler } from "./mail/unsubscribe";
 import { scheduled } from "./cron";
-import { assertBodySize, isProdHost, secure } from "./lib/security";
+import { assertBodySize, edgeLimited, isProdHost, secure } from "./lib/security";
+import { safeJson } from "./lib/util";
+import { effectivePlan } from "./whop/entitlements";
 import { BRAND } from "./brand";
 
 const router = new Router<Env>()
@@ -34,7 +36,8 @@ const router = new Router<Env>()
   .get("/r/:slug", reportPage)
   .get("/r/:slug/badge.svg", async (_q, env, _c, p) => {
     const a = await first<{ score: number }>(env, "SELECT score FROM audits WHERE slug = ?", p.slug);
-    return svg(badgeSvg(BRAND.name, a?.score ?? 0), 86400);
+    if (!a) throw new HttpError(404, "Not found"); // never cache a fake "0" badge for a typo'd slug
+    return svg(badgeSvg(BRAND.name, a.score), 86400);
   })
   .get("/r/:slug/card.svg", async (_q, env, _c, p) => {
     const a = await loadAudit(env, p.slug);
@@ -59,10 +62,11 @@ async function reportPage(req: Request, env: Env, ctx: ExecutionContext, p: Reco
   // White-label: audits requested by an active Agency member render with their branding.
   let branding: Branding | null = null;
   if (a.memberId) {
-    const m = await first<{ plan: string; status: string; branding_json: string | null }>(env, "SELECT plan, status, branding_json FROM members WHERE id = ?", a.memberId);
-    if (m?.plan === "agency" && m.status === "active" && m.branding_json) { const b = JSON.parse(m.branding_json); if (b.name) branding = b; }
+    const m = await first<{ plan: "free" | "pro" | "agency"; status: string; branding_json: string | null }>(env, "SELECT plan, status, branding_json FROM members WHERE id = ?", a.memberId);
+    if (m && effectivePlan(m) === "agency") { const b = safeJson<Branding | null>(m.branding_json, null); if (b && typeof b.name === "string" && b.name) branding = b; }
   }
-  if (!/bot|crawl|spider|preview|slack|whatsapp|linkedin/i.test(req.headers.get("user-agent") || "")) ctx.waitUntil(markOpened(env, a.slug));
+  // Open tracking writes to D1, so it is skipped for bots and for anyone hammering report pages.
+  if (!/bot|crawl|spider|preview|slack|whatsapp|linkedin/i.test(req.headers.get("user-agent") || "") && !(await edgeLimited(env, req, "open"))) ctx.waitUntil(markOpened(env, a.slug));
   return html(renderReport(env, a, { branding, print: u.searchParams.has("print"), compare, subscribed: u.searchParams.has("subscribed") }));
 }
 
@@ -83,17 +87,20 @@ export default {
     if (env.DEV_MODE === "true" && isProdHost(url)) env = { ...env, DEV_MODE: "false" };
     // Canonical host: www → apex (keeps one set of URLs for SEO and cookies).
     if (url.hostname === `www.${BRAND.domain}`) { url.hostname = BRAND.domain; return Response.redirect(url.toString(), 301); }
-    return secure(await handle(req, env, ctx, url, path), path);
+    return secure(await handle(req, env, ctx, path), path);
   },
   scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext) {
     ctx.waitUntil(scheduled(controller, env));
   },
 } satisfies ExportedHandler<Env>;
 
-async function handle(req: Request, env: Env, ctx: ExecutionContext, url: URL, path: string): Promise<Response> {
+async function handle(req: Request, env: Env, ctx: ExecutionContext, path: string): Promise<Response> {
     try {
       if (req.method !== "GET" && req.method !== "HEAD") assertBodySize(req);
       if (req.method === "OPTIONS" && path.startsWith("/api/")) return new Response(null, { status: 204, headers: CORS_HEADERS });
+      // Abuse backstop before any D1 read/write: API writes, tool calls (PSI/DNS fetches) and tracked redirects.
+      const limited = (req.method === "POST" && path.startsWith("/api/")) || path.startsWith("/api/tools/") || path.startsWith("/go/");
+      if (limited && (await edgeLimited(env, req, path.startsWith("/go/") ? "go" : "api"))) throw new HttpError(429, "Too many requests. Please wait a minute and try again.");
       if (path.startsWith("/api/v1/")) return await apiV1(req, env, path);
       if (path.startsWith("/admin/api/")) return await adminApi(req, env, ctx);
       if (path === "/whop" || path.startsWith("/whop/")) return await whopApp(req, env, path);

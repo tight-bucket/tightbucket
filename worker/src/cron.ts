@@ -1,6 +1,5 @@
 import type { Env } from "./env";
 import { logError, setSetting } from "./lib/db";
-import { thisMonth } from "./lib/util";
 import { runJobs } from "./jobs";
 import { processOutbox } from "./mail/outbox";
 import { pollInbox } from "./mail/triage";
@@ -17,7 +16,7 @@ import { buildDataReport } from "./growth/dataReport";
 import { draftBenchmarkPages } from "./growth/pages";
 import { weeklyContentDrafts } from "./growth/content";
 import { enqueueJob } from "./jobs";
-import { all, run } from "./lib/db";
+import { all } from "./lib/db";
 import { retentionSweep } from "./lib/privacy";
 
 const step = async (env: Env, name: string, fn: () => Promise<unknown>) => {
@@ -25,17 +24,18 @@ const step = async (env: Env, name: string, fn: () => Promise<unknown>) => {
   catch (e) { await logError(env, `cron:${name}`, e); return null; }
 };
 
-/** Free plan: 50 subrequests per invocation. The 10-minute cron alternates slots so no run exceeds the budget:
- *   even slot → job queue (≤3 audits ≈ 33 subrequests)
- *   odd slot  → Gmail outbox (≤25 sends) + inbox triage + scheduled LinkedIn posts  */
+/** Free plan: 50 external subrequests per invocation. The 5-minute cron alternates two slots so no run comes close:
+ *   even slot → job queue: ≤2 audits (≈15 fetches each incl. PSI, DNS, subpages, LLM fallback) + Hunter ≈ 32
+ *   odd slot  → Gmail: 1 token + ≤15 sends, inbox 1 list + ≤6 × (metadata + draft + LLM fallback), ≤2 LinkedIn posts ≈ 37
+ *  Each slot still runs every 10 minutes: 288 audit slots/day, 2,160 send slots/day (Gmail caps us at ~400 anyway). */
 export async function scheduled(controller: ScheduledController, env: Env): Promise<void> {
   if (controller.cron === "0 4 * * *") return daily(env);
-  const slot = Math.floor(controller.scheduledTime / 600_000) % 2;
+  const slot = Math.floor(controller.scheduledTime / 300_000) % 2;
   if (slot === 0) {
-    await step(env, "jobs", () => runJobs(env, 3));
+    await step(env, "jobs", () => runJobs(env, 2));
   } else {
-    await step(env, "outbox", () => processOutbox(env, 20));
-    await step(env, "inbox", () => pollInbox(env, 8));
+    await step(env, "outbox", () => processOutbox(env, 15));
+    await step(env, "inbox", () => pollInbox(env, 6));
     await step(env, "posts", () => processScheduledPosts(env));
   }
   await setSetting(env, "last_cron_10", new Date().toISOString());

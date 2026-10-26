@@ -1,6 +1,7 @@
 // CSV tools (churn-risk scorer, lead-list prioritiser). Files are parsed in the browser and never uploaded.
 
 export function parseCsv(text) {
+  text = String(text ?? "").replace(/^\uFEFF/, ""); // Excel's UTF-8 BOM would otherwise corrupt the first header
   const rows = [];
   let row = [], field = "", q = false;
   for (let i = 0; i < text.length; i++) {
@@ -21,14 +22,19 @@ export function parseCsv(text) {
   row.push(field);
   if (row.some((v) => v !== "")) rows.push(row);
   if (!rows.length) return [];
-  const head = rows[0].map((h) => h.trim().toLowerCase().replace(/\s+/g, "_"));
+  const head = rows[0].map((h, i) => h.trim().toLowerCase().replace(/\s+/g, "_") || `column_${i + 1}`);
   return rows.slice(1).map((r) => Object.fromEntries(head.map((h, i) => [h, (r[i] ?? "").trim()])));
 }
 
 export function toCsv(rows) {
   if (!rows.length) return "";
-  const cols = Object.keys(rows[0]);
-  const esc = (v) => { const s = String(v ?? ""); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))];
+  const esc = (v) => {
+    let s = String(v ?? "");
+    // Spreadsheet formula injection: a cell like =HYPERLINK(...) from an untrusted export would execute in Excel/Sheets.
+    if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = `'${s}`;
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
   return [cols.join(","), ...rows.map((r) => cols.map((c) => esc(r[c])).join(","))].join("\n");
 }
 
@@ -38,13 +44,13 @@ const num = (v, d = null) => { const n = parseFloat(String(v ?? "").replace(/[^0
 export function churnRisk(row) {
   const parts = [];
   const days = num(row.last_login_days ?? row.days_since_login);
-  if (days !== null) parts.push([Math.min(1, days / 30), 0.35, days > 14 ? `inactive ${days}d` : null]);
+  if (days !== null) parts.push([Math.min(1, Math.max(0, days) / 30), 0.35, days > 14 ? `inactive ${days}d` : null]);
   const used = num(row.seats_used), paid = num(row.seats_paid);
-  if (used !== null && paid) parts.push([1 - Math.min(1, used / paid), 0.2, used / paid < 0.5 ? `${used}/${paid} seats used` : null]);
+  if (used !== null && paid && paid > 0) parts.push([1 - Math.min(1, Math.max(0, used) / paid), 0.2, used / paid < 0.5 ? `${used}/${paid} seats used` : null]);
   const tickets = num(row.tickets_30d ?? row.support_tickets);
-  if (tickets !== null) parts.push([Math.min(1, tickets / 6), 0.15, tickets >= 4 ? `${tickets} tickets/30d` : null]);
+  if (tickets !== null) parts.push([Math.min(1, Math.max(0, tickets) / 6), 0.15, tickets >= 4 ? `${tickets} tickets/30d` : null]);
   const nps = num(row.nps ?? row.csat);
-  if (nps !== null) parts.push([nps <= 10 ? 1 - nps / 10 : 0.5, 0.2, nps <= 6 ? `NPS ${nps}` : null]);
+  if (nps !== null) parts.push([nps >= 0 && nps <= 10 ? 1 - nps / 10 : 0.5, 0.2, nps <= 6 ? `NPS ${nps}` : null]);
   const renewal = num(row.days_to_renewal);
   if (renewal !== null) parts.push([renewal <= 30 ? 1 : renewal <= 90 ? 0.5 : 0, 0.1, renewal <= 30 ? `renews in ${renewal}d` : null]);
   const w = parts.reduce((s, p) => s + p[1], 0);
@@ -66,16 +72,22 @@ export function leadScore(row, opts = {}) {
     const blob = Object.values(row).join(" ").toLowerCase();
     max += 25; score += 25 * Math.min(1, keywords.filter((k) => blob.includes(k.toLowerCase())).length / Math.max(1, Math.min(3, keywords.length)));
   }
-  const signal = (row.hiring ?? row.funded ?? row.signal ?? "").toString().toLowerCase();
-  max += 10; if (["yes", "true", "1", "y"].includes(signal) || signal.length > 3) score += 10;
+  const signal = (row.hiring ?? row.funded ?? row.signal ?? "").toString().trim().toLowerCase();
+  const NO = ["", "no", "n", "false", "0", "none", "null", "n/a", "na", "-", "unknown"];
+  max += 10; if (!NO.includes(signal)) score += 10; // "yes"/"true"/"1" or any free-text signal ("Series A", "hiring SDRs")
   return Math.round((100 * score) / max);
 }
 
 function download(name, text) {
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
-  a.download = name; a.click();
+  a.href = URL.createObjectURL(new Blob(["\uFEFF", text], { type: "text/csv;charset=utf-8" })); // BOM: Excel opens UTF-8 correctly
+  a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }
+const escHtml = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const MAX_BYTES = 10 * 1024 * 1024;
+/** Computed columns first, and they win over any same-named column in the upload. */
+const withFirst = (computed, row) => { const o = { ...computed }; for (const [k, v] of Object.entries(row)) if (!(k in computed)) o[k] = v; return o; };
 
 if (typeof document !== "undefined") {
   const wire = (formId, fn, outName) => {
@@ -83,21 +95,27 @@ if (typeof document !== "undefined") {
     if (!form) return;
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const file = form.file.files[0];
-      const text = file ? await file.text() : form.paste.value;
-      const rows = parseCsv(text);
-      const out = fn(rows, form).slice(0, 5000);
       const el = document.getElementById("result");
-      if (!out.length) { el.innerHTML = "<p>No rows found — check the header row.</p>"; return; }
-      const cols = Object.keys(out[0]).slice(0, 7);
-      el.innerHTML = `<p><b>${out.length}</b> rows scored. <button class="btn" id="dl">Download CSV</button></p>
-        <div class="table-wrap"><table><tr>${cols.map((c) => `<th>${c}</th>`).join("")}</tr>${out.slice(0, 50).map((r) => `<tr>${cols.map((c) => `<td>${String(r[c] ?? "").replace(/</g, "&lt;")}</td>`).join("")}</tr>`).join("")}</table></div>`;
-      document.getElementById("dl").onclick = () => download(outName, toCsv(out));
+      if (!el) return;
+      try {
+        const file = form.file?.files?.[0];
+        if (file && file.size > MAX_BYTES) { el.innerHTML = "<p>That file is over 10 MB. Export fewer columns or split it, then try again.</p>"; return; }
+        const text = file ? await file.text() : form.paste?.value || "";
+        const total = parseCsv(text);
+        const out = fn(total, form).slice(0, 5000);
+        if (!out.length) { el.innerHTML = "<p>No rows found. Check that the first line is a header row.</p>"; return; }
+        const cols = Object.keys(out[0]).slice(0, 7);
+        el.innerHTML = `<p><b>${out.length}</b> rows scored${total.length > out.length ? ` (first 5,000 of ${total.length})` : ""}. <button type="button" class="btn" id="dl">Download CSV</button></p>
+          <div class="table-wrap"><table><tr>${cols.map((c) => `<th>${escHtml(c)}</th>`).join("")}</tr>${out.slice(0, 50).map((r) => `<tr>${cols.map((c) => `<td>${escHtml(r[c])}</td>`).join("")}</tr>`).join("")}</table></div>`;
+        document.getElementById("dl").onclick = () => download(outName, toCsv(out));
+      } catch {
+        el.innerHTML = "<p>We couldn't read that file. Save it as CSV (UTF-8) and try again.</p>";
+      }
     });
   };
-  wire("churn-form", (rows) => rows.map((r) => { const c = churnRisk(r); return { churn_risk: c.risk ?? "", reasons: c.reasons.join("; "), ...r }; }).sort((a, b) => (b.churn_risk || 0) - (a.churn_risk || 0)), "churn-risk.csv");
+  wire("churn-form", (rows) => rows.map((r) => { const c = churnRisk(r); return withFirst({ churn_risk: c.risk ?? "", reasons: c.reasons.join("; ") }, r); }).sort((a, b) => (Number(b.churn_risk) || 0) - (Number(a.churn_risk) || 0)), "churn-risk.csv");
   wire("leads-form", (rows, f) => {
-    const opts = { minEmployees: num(f.min.value, 10), maxEmployees: num(f.max.value, 500), keywords: f.keywords.value.split(",").map((s) => s.trim()).filter(Boolean) };
-    return rows.map((r) => ({ priority: leadScore(r, opts), ...r })).sort((a, b) => b.priority - a.priority);
+    const opts = { minEmployees: num(f.min?.value, 10), maxEmployees: num(f.max?.value, 500), keywords: String(f.keywords?.value || "").split(",").map((s) => s.trim()).filter(Boolean) };
+    return rows.map((r) => withFirst({ priority: leadScore(r, opts) }, r)).sort((a, b) => b.priority - a.priority);
   }, "prioritised-leads.csv");
 }

@@ -44,12 +44,16 @@ export async function signToken(secret: string, payload: Record<string, unknown>
   const sig = b64url(await hmacSha256(secret, body));
   return `${body}.${sig}`;
 }
-export async function verifyToken<T = Record<string, unknown>>(secret: string, token: string): Promise<T | null> {
-  const [body, sig] = token.split(".");
-  if (!body || !sig) return null;
+/** Returns the payload, or null for anything malformed, forged or expired (never throws). */
+export async function verifyToken<T = Record<string, unknown>>(secret: string, token: string | null | undefined): Promise<T | null> {
+  if (typeof token !== "string" || !secret) return null;
+  const [body, sig, extra] = token.split(".");
+  if (!body || !sig || extra !== undefined) return null;
   const expected = b64url(await hmacSha256(secret, body));
   if (!timingSafeEqual(sig, expected)) return null;
-  const payload = JSON.parse(b64urlToStr(body));
+  let payload: any;
+  try { payload = JSON.parse(b64urlToStr(body)); } catch { return null; }
+  if (!payload || typeof payload !== "object") return null;
   if (payload.exp && payload.exp < Math.floor(Date.now() / 1000)) return null;
   return payload as T;
 }
@@ -64,10 +68,19 @@ export async function encryptString(secret: string, plain: string): Promise<stri
   const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await aesKey(secret), enc.encode(plain));
   return `${b64url(iv)}.${b64url(ct)}`;
 }
+export class DecryptError extends Error {}
+
+/** Throws DecryptError (not a generic DOMException) for a malformed blob or a changed secret, so callers can
+ *  tell "stored credential unusable, reconnect" apart from transient failures. */
 export async function decryptString(secret: string, blob: string): Promise<string> {
-  const [iv, ct] = blob.split(".");
-  const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64urlToBytes(iv) }, await aesKey(secret), b64urlToBytes(ct));
-  return dec.decode(pt);
+  try {
+    const [iv, ct] = String(blob).split(".");
+    if (!iv || !ct) throw new Error("malformed");
+    const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64urlToBytes(iv) }, await aesKey(secret), b64urlToBytes(ct));
+    return dec.decode(pt);
+  } catch {
+    throw new DecryptError("Stored credential could not be decrypted (APP_SECRET changed?)");
+  }
 }
 
 const ALPHABET = "abcdefghijkmnpqrstuvwxyz23456789";

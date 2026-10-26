@@ -31,17 +31,47 @@ export class HttpError extends Error {
   }
 }
 
+/** Read a request body as text with a hard BYTE cap (default 256 KB). Streams, so a chunked upload without a
+ *  content-length can't make us buffer more than `max` bytes. */
+export async function readBodyText(req: Request, max = 256 * 1024): Promise<string> {
+  if (Number(req.headers.get("content-length") || "0") > max) throw new HttpError(413, "Payload too large");
+  if (!req.body) return "";
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) { await reader.cancel().catch(() => {}); throw new HttpError(413, "Payload too large"); }
+    chunks.push(value);
+  }
+  const all = new Uint8Array(size);
+  let off = 0;
+  for (const c of chunks) { all.set(c, off); off += c.byteLength; }
+  return new TextDecoder().decode(all);
+}
+
 /** Parse a JSON body with a size cap (default 256 KB). */
 export async function readJson<T = any>(req: Request, max = 256 * 1024): Promise<T> {
-  if (Number(req.headers.get("content-length") || "0") > max) throw new HttpError(413, "Payload too large");
-  const text = await req.text();
-  if (text.length > max) throw new HttpError(413, "Payload too large");
+  const text = await readBodyText(req, max);
   try {
     return JSON.parse(text) as T;
   } catch {
     throw new HttpError(400, "Invalid JSON body");
   }
 }
+
+/** Like readJson, but guarantees a plain object (null, arrays, numbers and strings are rejected with a 400). */
+export async function readObject<T extends Record<string, unknown> = Record<string, any>>(req: Request, max = 256 * 1024): Promise<T> {
+  const v = await readJson<unknown>(req, max);
+  if (!v || typeof v !== "object" || Array.isArray(v)) throw new HttpError(400, "Expected a JSON object");
+  return v as T;
+}
+
+/** Coerce an untrusted value to a trimmed string (numbers allowed; objects/arrays/null become ""). */
+export const str = (v: unknown, max = 2000): string =>
+  typeof v === "string" ? v.trim().slice(0, max) : typeof v === "number" && Number.isFinite(v) ? String(v) : "";
 
 export function clientIp(req: Request): string {
   return req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "0.0.0.0";
@@ -71,7 +101,9 @@ export class Router<E> {
       for (let i = 0; i < r.parts.length; i++) {
         const p = r.parts[i];
         if (p === "*") { params["*"] = segs.slice(i).join("/"); break; }
-        if (p.startsWith(":")) params[p.slice(1)] = decodeURIComponent(segs[i]);
+        if (p.startsWith(":")) {
+          try { params[p.slice(1)] = decodeURIComponent(segs[i]); } catch { throw new HttpError(400, "Bad URL encoding"); }
+        }
         else if (p !== segs[i]) { ok = false; break; }
       }
       if (ok) return { handler: r.handler, params };

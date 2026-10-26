@@ -25,6 +25,7 @@ define( 'TBLM_API', 'https://tightbucket.com' );
 define( 'TBLM_OPT', 'tblm_settings' );
 define( 'TBLM_LAST', 'tblm_last_result' );
 define( 'TBLM_PAGE', 'tightbucket-leak-monitor' );
+define( 'TBLM_ERR', 'tblm_last_error' );
 
 /** Settings with defaults. */
 function tblm_settings() {
@@ -74,12 +75,23 @@ function tblm_run_audit() {
 		$res = wp_remote_post( TBLM_API . '/api/audit', $args );
 	}
 	if ( is_wp_error( $res ) ) {
+		update_option( TBLM_ERR, $res->get_error_message(), false );
 		return $res;
 	}
+	$code = (int) wp_remote_retrieve_response_code( $res );
 	$data = json_decode( wp_remote_retrieve_body( $res ), true );
-	if ( wp_remote_retrieve_response_code( $res ) >= 400 || ! is_array( $data ) || empty( $data['slug'] ) ) {
-		return new WP_Error( 'tblm_api', is_array( $data ) && isset( $data['error'] ) ? sanitize_text_field( $data['error'] ) : __( 'The audit could not be completed. Please try again later.', 'tightbucket-leak-monitor' ) );
+	if ( ! empty( $s['api_key'] ) && ( 401 === $code || 403 === $code ) ) {
+		// Say so plainly; otherwise a revoked/rotated key silently stops the weekly re-check.
+		$err = new WP_Error( 'tblm_key', __( 'Your TightBucket API key was rejected. Paste your current key in Settings below, or clear it to use the free audit.', 'tightbucket-leak-monitor' ) );
+		update_option( TBLM_ERR, $err->get_error_message(), false );
+		return $err;
 	}
+	if ( $code >= 400 || ! is_array( $data ) || empty( $data['slug'] ) ) {
+		$err = new WP_Error( 'tblm_api', is_array( $data ) && isset( $data['error'] ) && is_string( $data['error'] ) ? sanitize_text_field( $data['error'] ) : __( 'The audit could not be completed. Please try again later.', 'tightbucket-leak-monitor' ) );
+		update_option( TBLM_ERR, $err->get_error_message(), false );
+		return $err;
+	}
+	delete_option( TBLM_ERR );
 	$prev               = get_option( TBLM_LAST );
 	$data['checked_at'] = time();
 	$data['prev_score'] = is_array( $prev ) && isset( $prev['score'] ) ? (int) $prev['score'] : null;
@@ -125,7 +137,8 @@ add_action(
 		}
 		check_admin_referer( 'tblm_save' );
 		$module = isset( $_POST['module'] ) ? sanitize_key( wp_unslash( $_POST['module'] ) ) : 'saas';
-		$key    = isset( $_POST['api_key'] ) ? sanitize_text_field( wp_unslash( $_POST['api_key'] ) ) : '';
+		$key    = isset( $_POST['api_key'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['api_key'] ) ) ) : '';
+		$valid  = '' === $key || preg_match( '/^tb_\d+_[A-Za-z0-9_-]{24}$/', $key );
 		update_option(
 			TBLM_OPT,
 			array(
@@ -134,7 +147,9 @@ add_action(
 				'weekly'  => empty( $_POST['weekly'] ) ? 0 : 1,
 			)
 		);
-		wp_safe_redirect( admin_url( 'tools.php?page=' . TBLM_PAGE . '&tblm_saved=1' ) );
+		delete_option( TBLM_ERR ); // settings changed: let the next run report fresh
+		$q = $valid ? array( 'tblm_saved' => 1 ) : array( 'tblm_error' => rawurlencode( __( 'That API key does not look right (it starts with tb_). Other settings were saved.', 'tightbucket-leak-monitor' ) ) );
+		wp_safe_redirect( add_query_arg( $q, admin_url( 'tools.php?page=' . TBLM_PAGE ) ) );
 		exit;
 	}
 );
@@ -164,6 +179,9 @@ function tblm_page() {
 	// phpcs:disable WordPress.Security.NonceVerification.Recommended -- display-only flags set by our own redirects.
 	if ( isset( $_GET['tblm_error'] ) ) {
 		echo '<div class="notice notice-error"><p>' . esc_html( sanitize_text_field( wp_unslash( $_GET['tblm_error'] ) ) ) . '</p></div>';
+	} elseif ( get_option( TBLM_ERR ) ) {
+		/* translators: %s: error message from the last (possibly scheduled) check */
+		echo '<div class="notice notice-warning"><p>' . esc_html( sprintf( __( 'The last check failed: %s', 'tightbucket-leak-monitor' ), (string) get_option( TBLM_ERR ) ) ) . '</p></div>';
 	}
 	if ( isset( $_GET['tblm_saved'] ) ) {
 		echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Settings saved.', 'tightbucket-leak-monitor' ) . '</p></div>';
@@ -178,19 +196,25 @@ function tblm_page() {
 		$leaks = array_filter(
 			isset( $last['findings'] ) && is_array( $last['findings'] ) ? $last['findings'] : array(),
 			function ( $f ) {
-				return empty( $f['pass'] );
+				return is_array( $f ) && empty( $f['pass'] );
 			}
 		);
 		if ( $leaks ) {
 			echo '<h2>' . esc_html__( 'Leaks to plug, in order', 'tightbucket-leak-monitor' ) . '</h2><ol>';
 			foreach ( array_slice( $leaks, 0, 5 ) as $f ) {
-				echo '<li style="margin-bottom:10px"><strong>' . esc_html( $f['title'] ) . '</strong> <span style="color:#5B6778">' . esc_html( $f['metric'] ) . '</span><br>' . esc_html( $f['fix'] ) . '</li>';
+				echo '<li style="margin-bottom:10px"><strong>' . esc_html( $f['title'] ?? '' ) . '</strong> <span style="color:#5B6778">' . esc_html( $f['metric'] ?? '' ) . '</span><br>' . esc_html( $f['fix'] ?? '' ) . '</li>';
 			}
 			echo '</ol>';
 		}
-		echo '<p><a class="button" target="_blank" rel="noopener" href="' . esc_url( $last['url'] ) . '">' . esc_html__( 'Full report with evidence', 'tightbucket-leak-monitor' ) . '</a> ';
-		/* translators: %s: human-readable time difference, e.g. "2 days" */
-		echo '<span style="color:#5B6778;margin-left:8px">' . esc_html( sprintf( __( 'Checked %s ago', 'tightbucket-leak-monitor' ), human_time_diff( (int) $last['checked_at'] ) ) ) . '</span></p></div>';
+		echo '<p>';
+		if ( ! empty( $last['url'] ) ) {
+			echo '<a class="button" target="_blank" rel="noopener" href="' . esc_url( $last['url'] ) . '">' . esc_html__( 'Full report with evidence', 'tightbucket-leak-monitor' ) . '</a> ';
+		}
+		if ( ! empty( $last['checked_at'] ) ) {
+			/* translators: %s: human-readable time difference, e.g. "2 days" */
+			echo '<span style="color:#5B6778;margin-left:8px">' . esc_html( sprintf( __( 'Checked %s ago', 'tightbucket-leak-monitor' ), human_time_diff( (int) $last['checked_at'] ) ) ) . '</span>';
+		}
+		echo '</p></div>';
 	}
 	echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 	wp_nonce_field( 'tblm_run' );
@@ -226,7 +250,7 @@ add_action(
 					return;
 				}
 				tblm_score_card( $last, true );
-				echo '<p><a target="_blank" rel="noopener" href="' . esc_url( $last['url'] ) . '">' . esc_html__( 'View report', 'tightbucket-leak-monitor' ) . '</a> · <a href="' . esc_url( admin_url( 'tools.php?page=' . TBLM_PAGE ) ) . '">' . esc_html__( 'Details', 'tightbucket-leak-monitor' ) . '</a></p>';
+				echo '<p>' . ( ! empty( $last['url'] ) ? '<a target="_blank" rel="noopener" href="' . esc_url( $last['url'] ) . '">' . esc_html__( 'View report', 'tightbucket-leak-monitor' ) . '</a> · ' : '' ) . '<a href="' . esc_url( admin_url( 'tools.php?page=' . TBLM_PAGE ) ) . '">' . esc_html__( 'Details', 'tightbucket-leak-monitor' ) . '</a></p>';
 			}
 		);
 	}

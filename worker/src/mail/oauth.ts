@@ -34,7 +34,7 @@ export async function googleCallback(req: Request, env: Env): Promise<Response> 
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ code, client_id: env.GOOGLE_CLIENT_ID!, client_secret: env.GOOGLE_CLIENT_SECRET!, redirect_uri: redirectUri(env), grant_type: "authorization_code" }),
   });
-  const tok: any = await res.json();
+  const tok: any = await res.json().catch(() => ({}));
   if (!res.ok || !tok.refresh_token) throw new HttpError(400, `Token exchange failed: ${tok.error_description || tok.error || "no refresh_token (revoke app access and retry)"}`);
   let email = "";
   try { email = JSON.parse(b64urlToStr(String(tok.id_token).split(".")[1])).email || ""; } catch { /* optional */ }
@@ -51,15 +51,23 @@ export async function getGoogleAccessToken(env: Env): Promise<string> {
   if (cached) return cached;
   const blob = await getSetting(env, "google_refresh");
   if (!blob) throw new HttpError(503, "Gmail not connected (cockpit → Health → Connect Gmail)");
-  const refresh = await decryptString(env.APP_SECRET, blob);
+  let refresh: string;
+  try { refresh = await decryptString(env.APP_SECRET, blob); }
+  catch (e) {
+    // The stored token is unusable (APP_SECRET rotated): stop the outbox and ask for a reconnect, once.
+    await setSetting(env, "google_status", "reauth_needed");
+    await logError(env, "google_oauth", e);
+    throw new HttpError(503, "Stored Gmail token is unreadable. Reconnect Gmail in the cockpit.");
+  }
   const res = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ refresh_token: refresh, client_id: env.GOOGLE_CLIENT_ID!, client_secret: env.GOOGLE_CLIENT_SECRET!, grant_type: "refresh_token" }),
+    body: new URLSearchParams({ refresh_token: refresh, client_id: env.GOOGLE_CLIENT_ID || "", client_secret: env.GOOGLE_CLIENT_SECRET || "", grant_type: "refresh_token" }),
+    signal: AbortSignal.timeout(10000),
   });
-  const tok: any = await res.json();
-  if (!res.ok) {
-    if (tok.error === "invalid_grant") await setSetting(env, "google_status", "reauth_needed");
+  const tok: any = await res.json().catch(() => ({}));
+  if (!res.ok || !tok.access_token) {
+    if (tok.error === "invalid_grant" || tok.error === "unauthorized_client") await setSetting(env, "google_status", "reauth_needed");
     await logError(env, "google_oauth", `${tok.error}: ${tok.error_description}`);
     throw new HttpError(503, "Gmail token refresh failed. Reconnect Gmail in the cockpit.");
   }

@@ -1,6 +1,7 @@
 import type { Env } from "../env";
 import { BRAND } from "../brand";
-import { HttpError } from "./http";
+import { HttpError, clientIp } from "./http";
+import { timingSafeEqual } from "./crypto";
 
 /** Max request body we will read anywhere (webhooks, forms, JSON). Payloads above this are rejected with 413. */
 export const MAX_BODY_BYTES = 256 * 1024;
@@ -78,3 +79,18 @@ export function isProdHost(url: URL): boolean {
 }
 
 function safeOrigin(u: string): string | null { try { return new URL(u).origin; } catch { return null; } }
+
+/** Trusted first-party caller (Shopify app Worker via service binding) proven by the shared internal key. */
+export function isInternalCaller(req: Request, env: Env): boolean {
+  return !!env.INTERNAL_API_KEY && timingSafeEqual(req.headers.get("x-tb-internal") || "", env.INTERNAL_API_KEY);
+}
+
+/** Edge rate limit (per IP + bucket) checked BEFORE any D1 work, so floods can't burn the 100k/day write quota.
+ *  Returns true when the caller is over the limit. Fails open if the binding is absent or errors. */
+export async function edgeLimited(env: Env, req: Request, bucket: string): Promise<boolean> {
+  if (!env.EDGE_RL || isInternalCaller(req, env)) return false;
+  try {
+    const { success } = await env.EDGE_RL.limit({ key: `${bucket}:${clientIp(req)}` });
+    return !success;
+  } catch { return false; }
+}

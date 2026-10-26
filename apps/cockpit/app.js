@@ -2,13 +2,22 @@
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const api = async (path, body) => {
-  const r = await fetch(`/admin/api/${path}`, body ? { method: "POST", headers: { "content-type": "application/json", "x-requested-with": "tightbucket-cockpit" }, body: JSON.stringify(body) } : {});
-  const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(d.error || r.statusText);
+  // redirect:"manual": when the Cloudflare Access session expires, Access answers with a redirect to its login page.
+  // Following it cross-origin would fail with an opaque "Failed to fetch"; catch it and say what to do instead.
+  const init = { redirect: "manual", credentials: "same-origin" };
+  const r = await fetch(`/admin/api/${path}`, body ? { ...init, method: "POST", headers: { "content-type": "application/json", "x-requested-with": "tightbucket-cockpit" }, body: JSON.stringify(body) } : init);
+  if (r.type === "opaqueredirect" || r.status === 0) throw new Error("Your sign-in expired. Reload the page to sign in again.");
+  const d = await r.json().catch(() => null);
+  if (!r.ok) throw new Error((d && d.error) || `${r.status} ${r.statusText || "error"}`);
+  if (d === null) throw new Error("Unexpected response from the server. Reload and try again.");
   return d;
 };
-const toast = (m) => { const t = $("#toast"); t.textContent = m; t.hidden = false; setTimeout(() => (t.hidden = true), 2500); };
-const copy = async (text) => { await navigator.clipboard.writeText(text); toast("Copied"); };
+let toastTimer;
+const toast = (m) => { const t = $("#toast"); t.textContent = m; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 2500); };
+const copy = async (text) => {
+  try { await navigator.clipboard.writeText(text); toast("Copied"); }
+  catch { toast("Copy blocked by the browser. Select the text and copy it by hand."); }
+};
 window.cockpit = { api, copy, toast };
 
 const views = {
@@ -102,7 +111,7 @@ const views = {
         <div class="row">${["kill_email", "kill_cold"].map((k) => `<label class="row" style="width:auto"><input type="checkbox" style="width:auto" ${s[k] === "1" ? "checked" : ""} data-setting="${k}"> ${k}</label>`).join("")}</div>
         <label class="small">Postal address (required in marketing emails)<input value="${esc(s.postal_address || "")}" data-setting="postal_address"></label>
         <label class="small">LinkedIn tasks per day<input type="number" value="${esc(s.linkedin_daily_cap || 15)}" data-setting="linkedin_daily_cap"></label></div>
-      <div class="card"><b>Cron</b>: 10-min ${esc(s.last_cron_10 || "never")} · daily ${esc(s.last_cron_daily || "never")}</div>
+      <div class="card"><b>Cron</b>: frequent ${esc(s.last_cron_10 || "never")} · daily ${esc(s.last_cron_daily || "never")}</div>
       <div class="card"><b>Outbox</b><table>${d.outbox.map((o) => `<tr><td>${esc(o.class)}</td><td>${esc(o.status)}</td><td>${o.n}</td></tr>`).join("")}</table></div>
       <div class="card"><b>Jobs</b><table>${d.jobs.map((o) => `<tr><td>${esc(o.type)}</td><td>${esc(o.status)}</td><td>${o.n}</td></tr>`).join("")}</table></div>
       <div class="card"><b>Recent webhooks</b><table>${d.webhooks.map((w) => `<tr><td>${esc(w.type)}</td><td class="small">${esc(w.received_at)}</td><td class="${w.error ? "stop" : "ok"}">${esc(w.error || (w.processed_at ? "ok" : "pending"))}</td></tr>`).join("")}</table></div>
@@ -111,7 +120,7 @@ const views = {
 };
 
 function gatesTable(gates) {
-  return `<table>${gates.map((g) => `<tr><td>${esc(g.label)}</td><td>${g.value ?? "–"}${typeof g.value === "number" && g.id !== "errors" ? "%" : ""}</td><td class="muted">${esc(g.threshold)}</td><td class="${g.status}">${esc(g.status)}</td><td class="small">${esc(g.action)}</td></tr>`).join("")}</table>`;
+  return `<table>${gates.map((g) => `<tr><td>${esc(g.label)}</td><td>${g.value ?? "–"}${typeof g.value === "number" && !["errors", "li_token"].includes(g.id) ? "%" : ""}</td><td class="muted">${esc(g.threshold)}</td><td class="${g.status}">${esc(g.status)}</td><td class="small">${esc(g.action)}</td></tr>`).join("")}</table>`;
 }
 
 // Actions: CSP forbids inline handlers, so buttons carry data-action/data-id/data-arg and one listener dispatches.
@@ -126,11 +135,16 @@ const actions = {
   postNow: async (id) => { if (!confirm("Post this to LinkedIn now?")) return; await api(`content/${id}`, { body: $(`#c${id}`).value, postNow: true }); toast("Posted"); route(); },
   setContent: async (id, status) => { await api(`content/${id}`, { status }); route(); },
   seed: async (_id, kind) => { const r = await api(`seeds/${kind}`, { lines: $(`#${kind}`).value }); toast(`Added ${r.added}`); },
-  manualAudit: async () => { $("#aout").textContent = "Running…"; const r = await api("audit", { url: $("#au").value, module: $("#am").value }); $("#aout").innerHTML = `<a target="_blank" rel="noopener" href="${esc(r.url)}">${esc(r.url)}</a> · ${r.score}/100`; },
+  manualAudit: async () => {
+    $("#aout").textContent = "Running…";
+    let r;
+    try { r = await api("audit", { url: $("#au").value, module: $("#am").value }); }
+    catch (e) { $("#aout").textContent = ""; throw e; }
+    $("#aout").innerHTML = `<a target="_blank" rel="noopener" href="${esc(r.url)}">${esc(r.url)}</a> · ${r.score}/100`; },
   pagePub: async (id, status) => { await api(`pages/${id}`, { status }); route(); },
-  copyMsg: (id) => copy($(`#t${id}`).textContent.replace("{firstName}", $(`#fn${id}`).value || "there")),
-  copyPrev: (_id, _a, el) => copy(el.previousElementSibling.textContent),
-  copyContent: (id) => copy($(`#c${id}`).value),
+  copyMsg: (id) => copy(($(`#t${id}`)?.textContent || "").replaceAll("{firstName}", ($(`#fn${id}`)?.value || "").trim() || "there")),
+  copyPrev: (_id, _a, el) => copy(el.previousElementSibling?.textContent || ""),
+  copyContent: (id) => copy($(`#c${id}`)?.value || ""),
   botOptout: async () => { const r = await api("privacy/bot-optout", { domain: $("#bo").value }); toast(`Blocked ${r.domain}`); route(); },
   deleteData: async () => { const e = $("#de").value.trim(); if (!e || !confirm(`Delete all data for ${e}? This can't be undone.`)) return; const r = await api("privacy/delete", { email: e }); toast(`Deleted ${r.rows} records${r.activeMember ? " (active paid member kept)" : ""}`); route(); },
 };
@@ -145,20 +159,27 @@ document.addEventListener("change", async (ev) => {
   const el = ev.target.closest("[data-setting]");
   if (!el) return;
   const value = el.type === "checkbox" ? (el.checked ? "1" : "0") : el.value;
-  try { await api("settings", { key: el.dataset.setting, value }); toast("Saved"); } catch (e) { toast(e.message); }
+  try { await api("settings", { key: el.dataset.setting, value }); toast("Saved"); }
+  catch (e) { toast(e.message); if (el.type === "checkbox") el.checked = !el.checked; } // don't show a state that wasn't saved
 });
 
+let routeSeq = 0;
 async function route() {
-  const tab = (location.hash || "#today").slice(1);
+  const seq = ++routeSeq; // fast tab switching: only the latest navigation may paint
+  const hash = (location.hash || "#today").slice(1);
+  const tab = Object.hasOwn(views, hash) ? hash : "today";
   document.querySelectorAll("#tabs a").forEach((a) => a.classList.toggle("on", a.getAttribute("href") === `#${tab}`));
   try {
-    $("#view").innerHTML = await (views[tab] || views.today)();
+    const html = await views[tab]();
+    if (seq !== routeSeq) return;
+    $("#view").innerHTML = html;
     if (tab === "seeds") {
       const pages = await api("pages");
+      if (seq !== routeSeq) return;
       $("#pages").innerHTML = pages.map((p) => `<div class="row"><span class="tag">${esc(p.status)}</span><a target="_blank" href="/p/${esc(p.slug)}">${esc(p.title)}</a><button data-action="pagePub" data-id="${p.id}" data-arg="${p.status === "published" ? "draft" : "published"}">${p.status === "published" ? "Unpublish" : "Publish"}</button></div>`).join("") || "None yet (drafted monthly).";
     }
-  } catch (e) { $("#view").innerHTML = `<div class="card stop">${esc(e.message)}</div>`; }
+  } catch (e) { if (seq === routeSeq) $("#view").innerHTML = `<div class="card stop">${esc(e.message)}</div>`; }
 }
 addEventListener("hashchange", route);
 route();
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("/admin/sw.js", { scope: "/admin/" });
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/admin/sw.js", { scope: "/admin/" }).catch(() => { /* offline shell is optional */ });

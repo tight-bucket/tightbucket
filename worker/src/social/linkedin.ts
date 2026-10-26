@@ -36,24 +36,36 @@ export async function postToLinkedIn(env: Env, text: string): Promise<string> {
   const blob = await getSetting(env, "linkedin_token");
   const sub = await getSetting(env, "linkedin_sub");
   if (!blob || !sub) throw new Error("LinkedIn not connected");
-  const token = await decryptString(env.APP_SECRET, blob);
+  let token: string;
+  try { token = await decryptString(env.APP_SECRET, blob); }
+  catch { throw new Error("Stored LinkedIn token is unreadable (APP_SECRET changed). Reconnect LinkedIn in Health."); }
   const res = await fetch("https://api.linkedin.com/v2/ugcPosts", {
+    signal: AbortSignal.timeout(15000),
     method: "POST",
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json", "X-Restli-Protocol-Version": "2.0.0" },
     body: JSON.stringify({
       author: `urn:li:person:${sub}`,
       lifecycleState: "PUBLISHED",
-      specificContent: { "com.linkedin.ugc.ShareContent": { shareCommentary: { text: text.slice(0, 2900) }, shareMediaCategory: "NONE" } },
+      specificContent: { "com.linkedin.ugc.ShareContent": { shareCommentary: { text: text.slice(0, 3000) }, shareMediaCategory: "NONE" } },
       visibility: { "com.linkedin.ugc.MemberNetworkVisibility": "PUBLIC" },
     }),
   });
-  if (!res.ok) throw new Error(`LinkedIn post ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  if (res.status === 401) {
+    // Expired or revoked early: make the Health gate show it instead of waiting for the 60-day date.
+    await setSetting(env, "linkedin_expires", new Date().toISOString());
+    throw new Error("LinkedIn token expired or was revoked. Reconnect LinkedIn in Health.");
+  }
+  if (!res.ok) throw new Error(`LinkedIn post ${res.status}: ${(await res.text().catch(() => "")).slice(0, 200)}`);
   return res.headers.get("x-restli-id") || "posted";
 }
 
 /** Publish approved (status=scheduled) LinkedIn items whose time has come. Max 2/run. */
 export async function processScheduledPosts(env: Env): Promise<number> {
-  const due = await all<any>(env, "SELECT * FROM content_items WHERE channel = 'linkedin' AND status = 'scheduled' AND scheduled_for <= datetime('now') ORDER BY scheduled_for LIMIT 2");
+  // Claim atomically (scheduled → posting) so a cockpit "Post now" tap and this run can't both publish it.
+  // A run that died mid-post leaves 'posting'; after 30 minutes it's surfaced as failed for a human to check.
+  await run(env, "UPDATE content_items SET status = 'failed', error = 'Interrupted while posting: check LinkedIn before retrying' WHERE status = 'posting' AND scheduled_for < datetime('now','-30 minutes')");
+  const due = await all<any>(env, `UPDATE content_items SET status = 'posting' WHERE id IN (SELECT id FROM content_items WHERE channel = 'linkedin'
+    AND status = 'scheduled' AND scheduled_for <= datetime('now') ORDER BY scheduled_for LIMIT 2) RETURNING *`);
   let n = 0;
   for (const c of due) {
     try {

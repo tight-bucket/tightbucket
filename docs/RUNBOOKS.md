@@ -22,13 +22,14 @@ Everything runs on crons. You show up for about **25 min/day + 45 min/week**, al
 Cause: the refresh token was revoked or expired. That happens after a password change, when you remove app access, or if the OAuth app was left in *Testing* (7-day expiry).
 1. Google Cloud → OAuth consent screen: confirm **In production**.
 2. Cockpit → Health → **Reconnect Gmail** (same account as before).
-3. The outbox resumes on the next 10-min run. Nothing is lost, because pending mail waits in D1. Transactional mail goes first.
+3. The outbox resumes within 10 minutes (it runs on every other 5-minute cron). Nothing is lost, because pending mail waits in D1. Transactional mail goes first.
 
 ### Whop webhook disabled
 Symptom: Health → Webhooks shows no events for a day while Whop shows sales, or Whop emails you that the endpoint is disabled (this happens after about 72 h of failures).
 1. Fix the cause. Usually that's a deploy error (check `/api/health`) or a rotated secret (`WHOP_WEBHOOK_SECRET` must match the `ws_…` value).
 2. Re-enable it in the Whop dashboard, or `curl -X PATCH https://api.whop.com/api/v1/webhooks/{id} -H "Authorization: Bearer $WHOP_API_KEY" -H 'content-type: application/json' -d '{"enabled":true}'`.
-3. Send a test event, then reconcile. The member area checks *access* live through the Whop API, so nobody gets locked out. The *plan tier* (free/pro/agency), though, comes from webhook events. For anyone who bought during the outage, compare Whop → Memberships with `npx wrangler d1 execute tightbucket --remote --command "SELECT whop_user_id, plan, status FROM members ORDER BY updated_at DESC LIMIT 50"`, and fix mismatches with an `UPDATE members SET plan = 'pro' WHERE whop_user_id = '…'`.
+3. Send a test event, then reconcile. The member area checks *access* live through the Whop API, so nobody gets locked out. The *plan tier* (free/pro/agency), though, comes from webhook events. The usual fix is simply to let Whop redeliver: once the endpoint is re-enabled, Whop retries the missed events, and they're processed safely (each delivery is deduped on `webhook-id`).
+4. If something is still off, compare Whop → Memberships with `npx wrangler d1 execute tightbucket --remote --command "SELECT x.whop_user_id, x.plan, x.status, m.whop_membership_id, m.plan AS m_plan, m.status AS m_status FROM members x LEFT JOIN memberships m ON m.member_id = x.id ORDER BY x.updated_at DESC LIMIT 50"`. A member's plan is always the **highest live row in `memberships`**, so fix the membership row, not just the member: `INSERT INTO memberships (whop_membership_id, member_id, plan, status) VALUES ('mem_…', (SELECT id FROM members WHERE whop_user_id = 'user_…'), 'pro', 'active') ON CONFLICT(whop_membership_id) DO UPDATE SET plan = excluded.plan, status = excluded.status;` then `UPDATE members SET plan = 'pro', status = 'active' WHERE whop_user_id = 'user_…'`.
 
 ### Cold bounce gate tripped (kill_cold auto-set to 1)
 Bounces above 5% over 14 days hurt your Gmail reputation for *all* mail, so cold sending pauses automatically.
@@ -42,7 +43,7 @@ Tokens last about 60 days. Cockpit → Health → Connect LinkedIn (30 seconds).
 ### Worker CPU limit (errors mention "exceeded CPU" or the cron stops updating `last_cron_*`)
 The free plan gives 10 ms of CPU per invocation. HTML parsing of very heavy pages is the usual culprit.
 1. Health → Errors to find the job type.
-2. Short term: lower the audits per slot in `worker/src/cron.ts` (default 3).
+2. Short term: lower the audits per slot in `worker/src/cron.ts` (default 2, every 10 minutes).
 3. Proper fix: Workers Paid, $5/mo (30 s CPU, 1,000 subrequests). That's the only paid upgrade this design should ever need.
 
 ### Email reputation emergency (spam complaints, Gmail warning)
@@ -52,7 +53,7 @@ Tick **kill_email** in Health. That stops all sending immediately, including tra
 Open the report. Every finding stores the metric and evidence it was based on. If the check misfired, fix it in `worker/src/audit/checks/`, add a fixture test, and bump `CHECKS_VERSION`. Then re-run the audit from the cockpit and reply with the new link. These complaints are great sources for test cases.
 
 ### Rotating secrets
-`APP_SECRET` rotation invalidates **all API keys and unsubscribe links**. Avoid it unless the secret leaked; if you do rotate, email Pro/Agency members to get new keys from the Whop app. All other secrets can be rotated freely with `wrangler secret put`.
+`APP_SECRET` rotation invalidates **all API keys, unsubscribe links, and the stored Gmail and LinkedIn tokens**. Avoid it unless the secret leaked. If you do rotate: reconnect Gmail and LinkedIn in Health (the outbox pauses safely and Health shows *reauth_needed* until you do), then email Pro/Agency members to get new keys from the Whop app. All other secrets can be rotated freely with `wrangler secret put`.
 
 ## Privacy requests (promised on /privacy and /bot)
 

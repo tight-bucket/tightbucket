@@ -11,15 +11,19 @@ export async function enqueueJob(env: Env, type: string, payload: Record<string,
   await run(env, "INSERT INTO jobs (type, payload_json, run_after) VALUES (?, ?, ?)", type, JSON.stringify(payload), sqlIn(new Date(Date.now() + delaySec * 1000)));
 }
 
-/** Claim + run up to `max` jobs. Each audit ≈ 11 subrequests → keep max ≤ 3 on the Free plan (50/invocation). */
-export async function runJobs(env: Env, max = 3): Promise<{ done: number; failed: number }> {
+/** Claim + run up to `max` jobs. An audit can use ~15 subrequests → keep max ≤ 2 on the Free plan (50/invocation). */
+export async function runJobs(env: Env, max = 2): Promise<{ done: number; failed: number }> {
   await run(env, "UPDATE jobs SET status = 'pending' WHERE status = 'running' AND updated_at < datetime('now','-15 minutes')");
   const jobs = await all<any>(env, `UPDATE jobs SET status = 'running', attempts = attempts + 1, updated_at = datetime('now')
     WHERE id IN (SELECT id FROM jobs WHERE status = 'pending' AND run_after <= datetime('now') ORDER BY id LIMIT ?) RETURNING *`, max);
   let done = 0, failed = 0;
   for (const j of jobs) {
     try {
-      await HANDLERS[j.type]?.(env, JSON.parse(j.payload_json || "{}"));
+      const handler = HANDLERS[j.type];
+      if (!handler) throw new HttpError(422, `Unknown job type: ${j.type}`);
+      let payload: unknown;
+      try { payload = JSON.parse(j.payload_json || "{}"); } catch { throw new HttpError(422, "Job payload is not valid JSON"); }
+      await handler(env, payload);
       await run(env, "UPDATE jobs SET status = 'done', updated_at = datetime('now') WHERE id = ?", j.id);
       done++;
     } catch (e) {
@@ -32,7 +36,7 @@ export async function runJobs(env: Env, max = 3): Promise<{ done: number; failed
       if (!permanent) await logError(env, `job:${j.type}`, e);
     }
   }
-  await run(env, "DELETE FROM jobs WHERE status = 'done' AND updated_at < datetime('now','-7 days')");
+  await run(env, "DELETE FROM jobs WHERE (status = 'done' AND updated_at < datetime('now','-7 days')) OR (status = 'failed' AND updated_at < datetime('now','-30 days'))");
   return { done, failed };
 }
 
@@ -43,7 +47,10 @@ const HANDLERS: Record<string, (env: Env, p: any) => Promise<void>> = {
   },
 
   async monitor(env, p: { monitorId: number }) {
-    const m = await first<any>(env, "SELECT mo.*, me.email, me.name FROM monitors mo JOIN members me ON me.id = mo.member_id WHERE mo.id = ? AND mo.active = 1", p.monitorId);
+    // Only monitors of members in good standing (a cancelled/refunded member's monitors are paused by the webhook,
+    // but a job queued just before that must not run on their behalf).
+    const m = await first<any>(env, `SELECT mo.*, me.email, me.name FROM monitors mo JOIN members me ON me.id = mo.member_id
+      WHERE mo.id = ? AND mo.active = 1 AND COALESCE(me.status, 'active') NOT IN ('canceled','cancelled','expired','refunded')`, p.monitorId);
     if (!m) return;
     const prevFails = m.last_slug
       ? new Set((await all<{ check_id: string }>(env, "SELECT check_id FROM findings WHERE audit_id = (SELECT id FROM audits WHERE slug = ?) AND pass = 0", m.last_slug)).map((r) => r.check_id))
@@ -89,13 +96,14 @@ const HANDLERS: Record<string, (env: Env, p: any) => Promise<void>> = {
     const c = await first<{ priority: number }>(env, "SELECT priority FROM companies WHERE id = ?", p.companyId);
     if ((c?.priority ?? 0) < 0.6) return;
     await bumpUsage(env, "hunter", "month");
-    const res = await fetch(`https://api.hunter.io/v2/domain-search?domain=${encodeURIComponent(p.domain)}&type=personal&limit=5&api_key=${env.HUNTER_API_KEY}`);
+    const res = await fetch(`https://api.hunter.io/v2/domain-search?domain=${encodeURIComponent(p.domain)}&type=personal&limit=5&api_key=${encodeURIComponent(env.HUNTER_API_KEY)}`, { signal: AbortSignal.timeout(10000) });
+    if (res.status === 401 || res.status === 403) throw new HttpError(422, `hunter ${res.status}: check HUNTER_API_KEY`);
     if (!res.ok) throw new Error(`hunter ${res.status}`);
-    const d: any = await res.json();
+    const d: any = await res.json().catch(() => ({}));
     const best = (d.data?.emails ?? []).filter((e: any) => (e.confidence ?? 0) >= 80).sort((a: any, b: any) => (b.seniority === "executive" ? 1 : 0) - (a.seniority === "executive" ? 1 : 0))[0];
-    if (!best) return;
+    if (!best?.value) return;
     await run(env, "INSERT INTO contacts (company_id, name, role, linkedin_url, email, email_source, verified) VALUES (?, ?, ?, ?, ?, 'hunter', ?)",
-      p.companyId, [best.first_name, best.last_name].filter(Boolean).join(" ") || null, best.position ?? null, best.linkedin ?? null, best.value, best.verification?.status === "valid" ? 1 : 0);
+      p.companyId, [best.first_name, best.last_name].filter(Boolean).join(" ") || null, best.position ?? null, best.linkedin ?? null, String(best.value || "").toLowerCase() || null, best.verification?.status === "valid" ? 1 : 0);
     if (d.data?.pattern) await addSignal(env, p.companyId, "email_pattern", 0.1, d.data.pattern);
   },
 };

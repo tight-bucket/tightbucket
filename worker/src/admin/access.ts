@@ -9,6 +9,7 @@ export async function requireAdmin(req: Request, env: Env): Promise<{ email: str
   const token = req.headers.get("cf-access-jwt-assertion") || cookie(req, "CF_Authorization");
   if (!token) {
     if (isDev(env)) return { email: env.OWNER_EMAIL };
+    if (!env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD) throw new HttpError(503, "Cloudflare Access is not configured (ACCESS_TEAM_DOMAIN / ACCESS_AUD)");
     throw new HttpError(401, "Cloudflare Access required");
   }
   try {
@@ -26,5 +27,6 @@ export async function requireAdmin(req: Request, env: Env): Promise<{ email: str
 
 function cookie(req: Request, name: string): string | null {
   const m = (req.headers.get("cookie") || "").match(new RegExp(`(?:^|;\\s*)${name}=([^;]+)`));
-  return m ? decodeURIComponent(m[1]) : null;
+  if (!m) return null;
+  try { return decodeURIComponent(m[1]); } catch { return m[1]; } // malformed %-escape → let JWT verification reject it
 }
