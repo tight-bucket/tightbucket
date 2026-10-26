@@ -45,6 +45,11 @@ The cockpit's **Health** tab shows today's usage for each metric against the bud
 | Idle cron minute | 0 | ~2 |
 | Quota flush | 1 | 0 |
 
+Confirmed in production (2026-10-26):
+- A live audit wrote 11 rows.
+- Its AI summary cost 4.41 neurons. Cloudflare's analytics reported 4.4096, matching the meter.
+- The full gzipped findings for one report take 1.5 KB.
+
 Before this pass an audit cost ~120 row writes: 38 findings rows × (row + 2 indexes). Findings now live gzipped on
 the audit row (`audits.findings_z`), with a compact `audits.checks` map for SQL stats.
 

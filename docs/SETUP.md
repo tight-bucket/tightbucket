@@ -61,7 +61,7 @@ Set each one with `npx wrangler secret put NAME` (from `worker/`):
 | `INTERNAL_API_KEY` | `openssl rand -hex 32` | Only if you ship the Shopify app. It must equal that Worker's `ENGINE_INTERNAL_KEY`. |
 
 ## 4. Deploy (5 min)
-- **From your machine:** `npm run deploy`. It runs the build, preflight, remote migrations and `wrangler deploy`. Then run `npm run smoke`.
+- **From your machine:** `npm run deploy`. It runs the build, preflight, remote migrations and `wrangler deploy`. Then run `npm run smoke`. Before launch (placeholders still in place), use `npm run deploy:preview`.
 - **From GitHub:** push to `main` and `.github/workflows/deploy.yml` runs typecheck, tests, PHP lint, a full build, remote migrations, deploy and a production smoke test. It's one job of about 3 minutes, held under 400 Actions minutes a month. The headless-browser crawl runs weekly or on demand (Actions → Run workflow → e2e). Set these in the repo:
   - Secrets: `CLOUDFLARE_API_TOKEN` (template *Edit Cloudflare Workers*, plus D1:Edit) and `CLOUDFLARE_ACCOUNT_ID`.
   - Variables:

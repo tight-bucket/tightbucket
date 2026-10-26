@@ -18,8 +18,9 @@
     "db:migrate:remote": "npm --workspace worker run db:migrate:remote",
     "preflight": "node scripts/preflight.mjs",
     "deploy": "npm run build:web && node scripts/preflight.mjs && npm run db:migrate:remote && npm --workspace worker run deploy",
+    "deploy:preview": "npm run build:web && node scripts/preflight.mjs --preview && npm run db:migrate:remote && npm --workspace worker run deploy",
     "deploy:shopify": "cd worker && npx wrangler deploy -c ../integrations/shopify-app/wrangler.toml",
-    "smoke": "node scripts/smoke.mjs https://tightbucket.com",
+    "smoke": "node scripts/smoke.mjs ${SITE_URL:-https://tightbucket.attestos.workers.dev}",
     "package": "node scripts/package.mjs"
   },
   "devDependencies": {
