@@ -1,15 +1,17 @@
 import type { Env } from "../env";
 import { all, first, run } from "../lib/db";
+import { CHECK_TITLE } from "../audit/registry";
 
 /** Monthly "State of …" data report from aggregate (anonymised) audit stats → PR/newsletter/LinkedIn fuel. */
 export async function buildDataReport(env: Env, period: string) {
   const [from, to] = [`${period}-01`, `${period}-31 23:59:59`];
   const byModule = await all<{ module: string; n: number; avg: number }>(env,
     "SELECT module, COUNT(*) AS n, ROUND(AVG(score),1) AS avg FROM audits WHERE created_at BETWEEN ? AND ? GROUP BY module", from, to);
-  const failRates = await all<{ check_id: string; title: string; n: number; fails: number }>(env,
-    `SELECT f.check_id, MAX(f.title) AS title, COUNT(*) AS n, SUM(CASE WHEN f.pass = 0 THEN 1 ELSE 0 END) AS fails
-     FROM findings f JOIN audits a ON a.id = f.audit_id WHERE a.created_at BETWEEN ? AND ?
-     GROUP BY f.check_id HAVING n >= 20 ORDER BY (fails * 1.0 / n) DESC LIMIT 15`, from, to);
+  const failRates = (await all<{ check_id: string; n: number; fails: number }>(env,
+    `SELECT j.key AS check_id, COUNT(*) AS n, SUM(CASE WHEN j.value = 0 THEN 1 ELSE 0 END) AS fails
+     FROM audits a, json_each(a.checks) j WHERE a.created_at BETWEEN ? AND ? AND a.checks IS NOT NULL
+     GROUP BY j.key HAVING n >= 20 ORDER BY (fails * 1.0 / n) DESC LIMIT 15`, from, to))
+    .map((r) => ({ ...r, title: CHECK_TITLE.get(r.check_id) ?? r.check_id }));
   const dmarc = await first<{ n: number; none: number }>(env,
     `SELECT COUNT(*) AS n, SUM(CASE WHEN json_extract(facts_json,'$.dns.dmarcPolicy') IS NULL THEN 1 ELSE 0 END) AS none
      FROM audits WHERE created_at BETWEEN ? AND ?`, from, to);

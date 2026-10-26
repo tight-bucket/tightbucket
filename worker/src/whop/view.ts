@@ -1,3 +1,4 @@
+import { unpackFindings } from "../audit/store";
 import type { Env, Module } from "../env";
 import { MODULES, isDev } from "../env";
 import { all, first, logError, run } from "../lib/db";
@@ -206,9 +207,10 @@ ${ent.exports ? `<div class="card">${h2("API key", "For the WordPress plugin, th
 async function exportCsv(env: Env, m: Member) {
   const ent = await entitlements(env, m);
   if (!ent.exports) throw new HttpError(402, "CSV export is on Pro and Agency.");
-  const rows = await all<any>(env,
-    `SELECT a.domain, a.module, a.score, a.created_at, a.slug, f.title, f.pass, f.severity, f.metric
-     FROM audits a JOIN findings f ON f.audit_id = a.id WHERE a.member_id = ? ORDER BY a.id DESC LIMIT 5000`, m.id);
+  const audits = await all<any>(env,
+    "SELECT domain, module, score, created_at, slug, findings_z FROM audits WHERE member_id = ? ORDER BY id DESC LIMIT 150", m.id);
+  const rows: any[] = [];
+  for (const a of audits) for (const f of await unpackFindings(a.findings_z)) rows.push({ ...a, title: f.title, pass: f.pass, severity: f.severity, metric: f.metric });
   // Quote every cell; neutralise spreadsheet formulas (CSV injection) by prefixing a quote.
   const esc = (v: unknown) => { let t = String(v ?? ""); if (/^[=+\-@\t\r]/.test(t)) t = `'${t}`; return `"${t.replace(/"/g, '""')}"`; };
   const csv = ["domain,module,score,date,report_url,check,pass,severity,metric",

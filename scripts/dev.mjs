@@ -12,7 +12,7 @@ const withAi = process.argv.includes("--with-ai"); // requires `wrangler login`
 const dev = withAi ? toml : toml.replace(/^\[ai\]\s*\nbinding\s*=\s*"AI"\s*\n/m, "# [ai] removed for local dev (scripts/dev.mjs)\n");
 // Let `--test-scheduled` (/__scheduled?cron=...) reach the Worker instead of the static-assets layer.
 const devToml = dev
-  .replace('"/p/*"]', '"/p/*", "/__scheduled"]')
+  .replace('"/p/*"]', '"/p/*", "/__scheduled", "/__meter"]')
   // Local overrides: no custom domains, localhost URL, dev bypasses on.
   .replace(/^routes = \[[\s\S]*?\n\]\n/m, "")
   .replace(/^SITE_URL = .*$/m, `SITE_URL = "http://localhost:${process.env.PORT || 8787}"`)

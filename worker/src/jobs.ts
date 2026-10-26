@@ -1,21 +1,29 @@
 import type { Env, Module } from "./env";
 import { all, first, logError, run } from "./lib/db";
-import { sqlIn } from "./lib/util";
+import { safeJson, sqlIn } from "./lib/util";
 import { runAudit } from "./audit/runner";
 import { sendTransactional } from "./mail/sequences";
 import { bumpUsage, getUsage } from "./lib/usage";
 import { addSignal } from "./sources/companies";
 import { HttpError } from "./lib/http";
+import { canBackground, canInteractive } from "./lib/quota";
 
 export async function enqueueJob(env: Env, type: string, payload: Record<string, unknown>, delaySec = 0) {
   await run(env, "INSERT INTO jobs (type, payload_json, run_after) VALUES (?, ?, ?)", type, JSON.stringify(payload), sqlIn(new Date(Date.now() + delaySec * 1000)));
 }
 
-/** Claim + run up to `max` jobs. An audit can use ~15 subrequests → keep max ≤ 2 on the Free plan (50/invocation). */
-export async function runJobs(env: Env, max = 2): Promise<{ done: number; failed: number }> {
+/** Jobs that serve paying customers run whenever the full 20% budget allows; prospecting jobs are paced by the governor. */
+const CUSTOMER_JOBS = ["monitor", "shopify_monitor"];
+
+/** Claim + run up to `max` jobs. An audit uses ~15 external subrequests → keep max ≤ 2 (Free: 50 per invocation). */
+export async function runJobs(env: Env, max = 2): Promise<{ done: number; failed: number; paused?: string }> {
+  const bg = await canBackground(env, { d1w: 40, d1r: 400 });
+  const types = bg.ok ? null : (await canInteractive(env, { d1w: 40 })) ? CUSTOMER_JOBS : [];
+  if (types && !types.length) return { done: 0, failed: 0, paused: bg.reason };
+  const typeFilter = types ? `AND type IN (${types.map(() => "?").join(",")})` : "";
   await run(env, "UPDATE jobs SET status = 'pending' WHERE status = 'running' AND updated_at < datetime('now','-15 minutes')");
   const jobs = await all<any>(env, `UPDATE jobs SET status = 'running', attempts = attempts + 1, updated_at = datetime('now')
-    WHERE id IN (SELECT id FROM jobs WHERE status = 'pending' AND run_after <= datetime('now') ORDER BY id LIMIT ?) RETURNING *`, max);
+    WHERE id IN (SELECT id FROM jobs WHERE status = 'pending' AND run_after <= datetime('now') ${typeFilter} ORDER BY id LIMIT ?) RETURNING *`, ...(types ?? []), max);
   let done = 0, failed = 0;
   for (const j of jobs) {
     try {
@@ -24,7 +32,8 @@ export async function runJobs(env: Env, max = 2): Promise<{ done: number; failed
       let payload: unknown;
       try { payload = JSON.parse(j.payload_json || "{}"); } catch { throw new HttpError(422, "Job payload is not valid JSON"); }
       await handler(env, payload);
-      await run(env, "UPDATE jobs SET status = 'done', updated_at = datetime('now') WHERE id = ?", j.id);
+      // Delete on success (one billed write set) instead of marking 'done' and deleting days later (two).
+      await run(env, "DELETE FROM jobs WHERE id = ?", j.id);
       done++;
     } catch (e) {
       failed++;
@@ -36,14 +45,17 @@ export async function runJobs(env: Env, max = 2): Promise<{ done: number; failed
       if (!permanent) await logError(env, `job:${j.type}`, e);
     }
   }
-  await run(env, "DELETE FROM jobs WHERE (status = 'done' AND updated_at < datetime('now','-7 days')) OR (status = 'failed' AND updated_at < datetime('now','-30 days'))");
   return { done, failed };
 }
 
 const HANDLERS: Record<string, (env: Env, p: any) => Promise<void>> = {
   async audit(env, p: { companyId: number; domain: string; module: Module }) {
-    await runAudit(env, { url: p.domain, module: p.module, source: "auto", reuseHours: 24 * 14, withLlm: true });
-    await enqueueJob(env, "enrich", { companyId: p.companyId, domain: p.domain });
+    await runAudit(env, { url: p.domain, module: p.module, source: "auto", reuseHours: 24 * 14 }); // prospects get the template summary: no AI spend on cold leads
+    // Only queue enrichment that can actually run (each queued job costs ~6 billed row writes).
+    if (env.HUNTER_API_KEY && (await getUsage(env, "hunter", "month")) < 24) {
+      const c = await first<{ priority: number }>(env, "SELECT priority FROM companies WHERE id = ?", p.companyId);
+      if ((c?.priority ?? 0) >= 0.6) await enqueueJob(env, "enrich", { companyId: p.companyId, domain: p.domain });
+    }
   },
 
   async monitor(env, p: { monitorId: number }) {
@@ -53,9 +65,9 @@ const HANDLERS: Record<string, (env: Env, p: any) => Promise<void>> = {
       WHERE mo.id = ? AND mo.active = 1 AND COALESCE(me.status, 'active') NOT IN ('canceled','cancelled','expired','refunded')`, p.monitorId);
     if (!m) return;
     const prevFails = m.last_slug
-      ? new Set((await all<{ check_id: string }>(env, "SELECT check_id FROM findings WHERE audit_id = (SELECT id FROM audits WHERE slug = ?) AND pass = 0", m.last_slug)).map((r) => r.check_id))
+      ? new Set(Object.entries(safeJson<Record<string, number>>((await first<{ checks: string }>(env, "SELECT checks FROM audits WHERE slug = ?", m.last_slug))?.checks, {})).filter(([, pass]) => !pass).map(([id]) => id))
       : null;
-    const a = await runAudit(env, { url: m.url, module: m.module, source: "monitor", memberId: m.member_id, withLlm: true });
+    const a = await runAudit(env, { url: m.url, module: m.module, source: "monitor", memberId: m.member_id, withLlm: true, llmPriority: "background" });
     await run(env, "UPDATE monitors SET last_score = ?, last_slug = ?, last_run = datetime('now') WHERE id = ?", a.score, a.slug, m.id);
     if (prevFails === null || !m.email) return;
     const newFails = a.findings.filter((f) => !f.pass && !prevFails.has(f.checkId));
@@ -107,3 +119,8 @@ const HANDLERS: Record<string, (env: Env, p: any) => Promise<void>> = {
     if (d.data?.pattern) await addSignal(env, p.companyId, "email_pattern", 0.1, d.data.pattern);
   },
 };
+
+/** Daily: purge failed jobs older than 30 days (successful jobs are deleted as they finish). */
+export async function pruneJobs(env: Env) {
+  await run(env, "DELETE FROM jobs WHERE status IN ('failed','done') AND updated_at < datetime('now','-30 days')");
+}

@@ -42,12 +42,28 @@ export async function googleCallback(req: Request, env: Env): Promise<Response> 
   await setSetting(env, "google_email", email);
   await setSetting(env, "google_status", "ok");
   await setSetting(env, "google_scopes", tok.scope || "");
-  await env.KV.put("google_at", tok.access_token, { expirationTtl: Math.max(60, (tok.expires_in ?? 3600) - 120) });
+  await cacheAccessToken(env, tok.access_token, tok.expires_in);
   return redirect("/admin/#health");
 }
 
+/** Access tokens live ~1h. Cached in isolate memory, and in D1 (encrypted, one settings row) so new isolates reuse it:
+ *  ~24-48 refreshes/day ≈ 100 billed row writes. (No KV: its free plan allows only 1,000 writes/day.) */
+let memToken: { value: string; exp: number } | null = null;
+async function cacheAccessToken(env: Env, token: string, expiresIn?: number) {
+  const exp = Date.now() + Math.max(60, (Number(expiresIn) || 3600) - 120) * 1000;
+  memToken = { value: token, exp };
+  await setSetting(env, "google_at", `${exp}|${await encryptString(env.APP_SECRET, token)}`);
+}
+async function cachedAccessToken(env: Env): Promise<string | null> {
+  if (memToken && memToken.exp > Date.now()) return memToken.value;
+  const raw = await getSetting(env, "google_at");
+  const [exp, blob] = raw ? [Number(raw.slice(0, raw.indexOf("|"))), raw.slice(raw.indexOf("|") + 1)] : [0, ""];
+  if (!blob || !(exp > Date.now())) return null;
+  try { memToken = { value: await decryptString(env.APP_SECRET, blob), exp }; return memToken.value; } catch { return null; }
+}
+
 export async function getGoogleAccessToken(env: Env): Promise<string> {
-  const cached = await env.KV.get("google_at");
+  const cached = await cachedAccessToken(env);
   if (cached) return cached;
   const blob = await getSetting(env, "google_refresh");
   if (!blob) throw new HttpError(503, "Gmail not connected (cockpit → Health → Connect Gmail)");
@@ -71,6 +87,6 @@ export async function getGoogleAccessToken(env: Env): Promise<string> {
     await logError(env, "google_oauth", `${tok.error}: ${tok.error_description}`);
     throw new HttpError(503, "Gmail token refresh failed. Reconnect Gmail in the cockpit.");
   }
-  await env.KV.put("google_at", tok.access_token, { expirationTtl: Math.max(60, (tok.expires_in ?? 3600) - 120) });
+  await cacheAccessToken(env, tok.access_token, tok.expires_in);
   return tok.access_token;
 }

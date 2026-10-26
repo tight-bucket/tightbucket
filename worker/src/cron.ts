@@ -1,6 +1,7 @@
 import type { Env } from "./env";
-import { logError, setSetting } from "./lib/db";
-import { runJobs } from "./jobs";
+import { logError, meter, setSetting } from "./lib/db";
+import { canBackground, flushMeter, reconcileWithCloudflare } from "./lib/quota";
+import { pruneJobs, runJobs } from "./jobs";
 import { processOutbox } from "./mail/outbox";
 import { pollInbox } from "./mail/triage";
 import { ownerDigest } from "./mail/digest";
@@ -24,29 +25,48 @@ const step = async (env: Env, name: string, fn: () => Promise<unknown>) => {
   catch (e) { await logError(env, `cron:${name}`, e); return null; }
 };
 
-/** Free plan: 50 external subrequests per invocation. The 5-minute cron alternates two slots so no run comes close:
- *   even slot → job queue: ≤2 audits (≈15 fetches each incl. PSI, DNS, subpages, LLM fallback) + Hunter ≈ 32
- *   odd slot  → Gmail: 1 token + ≤15 sends, inbox 1 list + ≤6 × (metadata + draft + LLM fallback), ≤2 LinkedIn posts ≈ 37
- *  Each slot still runs every 10 minutes: 288 audit slots/day, 2,160 send slots/day (Gmail caps us at ~400 anyway). */
+/** One cron fires every minute; throughput is set by the quota governor (lib/quota.ts), not by the schedule.
+ *  Free plan: 50 external subrequests per invocation, so each minute runs ONE kind of work (5-minute rotation):
+ *    minutes 0,2,4 → job queue: ≤2 audits (≈15 fetches each incl. PSI, DNS, subpages) + Hunter       ≈ 32
+ *    minute 1      → Gmail: 1 token + ≤15 sends; ≤2 LinkedIn posts                                     ≈ 19
+ *    minute 3      → inbox 1 list + ≤6 × (metadata + draft + AI) ; every 30 min: Cloudflare analytics  ≈ 26
+ *  Capacity: 1,728 audits/day and 4,320 sends/day, far above what the 20% budget and Gmail allow, so the
+ *  pipeline always runs at the governor's limit ("full tilt") and never above it.
+ *  An idle minute costs ~6 billed row reads and 0 writes. */
 export async function scheduled(controller: ScheduledController, env: Env): Promise<void> {
-  if (controller.cron === "0 4 * * *") return daily(env);
-  const slot = Math.floor(controller.scheduledTime / 300_000) % 2;
-  if (slot === 0) {
-    await step(env, "jobs", () => runJobs(env, 2));
-  } else {
-    await step(env, "outbox", () => processOutbox(env, 15));
-    await step(env, "inbox", () => pollInbox(env, 6));
-    await step(env, "posts", () => processScheduledPosts(env));
+  if (controller.cron === "0 4 * * *") {
+    await daily(env);
+    return flushMeter(env, true);
   }
-  await setSetting(env, "last_cron_10", new Date().toISOString());
+  const minute = Math.floor(controller.scheduledTime / 60_000);
+  const slot = minute % 5;
+  if (slot === 0 || slot === 2 || slot === 4) {
+    await step(env, "jobs", () => runJobs(env, 2));
+  } else if (slot === 1) {
+    await step(env, "outbox", () => processOutbox(env, 15));
+    await step(env, "posts", () => processScheduledPosts(env));
+  } else {
+    await step(env, "inbox", () => pollInbox(env, 6));
+    if (minute % 30 === 3) {
+      await step(env, "quota", () => reconcileWithCloudflare(env));
+      await setSetting(env, "last_cron_10", new Date(Math.floor(controller.scheduledTime / 1800_000) * 1800_000).toISOString());
+    }
+  }
+  // Persist measured usage: right away when there's something worth recording, otherwise every 10 minutes.
+  await flushMeter(env, meter.writes >= 50 || meter.neurons >= 10 || minute % 10 === 0);
 }
 
 async function daily(env: Env) {
   const now = new Date();
-  await step(env, "ats", () => pollAts(env, 15));
-  await step(env, "hn", () => pollHn(env));
-  await step(env, "funding", () => pollFunding(env));
-  await step(env, "community", () => pollCommunity(env, 5));
+  await step(env, "quota", () => reconcileWithCloudflare(env));
+  // Prospect discovery is background work: skipped on a day the governor says the budget is already spoken for.
+  const bg = await canBackground(env, { d1w: 1500, d1r: 50_000 });
+  if (bg.ok) {
+    await step(env, "ats", () => pollAts(env, 15));
+    await step(env, "hn", () => pollHn(env));
+    await step(env, "funding", () => pollFunding(env));
+    await step(env, "community", () => pollCommunity(env, 5));
+  } else console.log("[cron] discovery paused:", bg.reason);
   await step(env, "priorities", () => recomputePriorities(env));
   await step(env, "gates", () => evaluateGates(env));
   await step(env, "queue", () => buildDailyQueue(env));
@@ -58,6 +78,7 @@ async function daily(env: Env) {
   }
   await step(env, "digest", () => ownerDigest(env));
   await step(env, "retention", () => retentionSweep(env));
+  await step(env, "jobs_prune", () => pruneJobs(env));
   await setSetting(env, "last_cron_daily", new Date().toISOString());
 }
 

@@ -1,3 +1,4 @@
+import { loadAudit } from "./audit/runner";
 import type { Env, Module } from "./env";
 import { all, first, getSetting, run } from "./lib/db";
 import { fill, today, truncate } from "./lib/util";
@@ -42,7 +43,7 @@ export const linkedinSearchUrl = (module: Module, company: string) =>
 async function vars(env: Env, companyId: number) {
   const a = await first<any>(env, "SELECT a.slug, a.score, a.module, a.domain, c.name FROM audits a JOIN companies c ON c.id = a.company_id WHERE a.company_id = ? AND a.created_at > datetime('now','-14 days') ORDER BY a.id DESC LIMIT 1", companyId);
   if (!a) return null;
-  const leak = await first<any>(env, "SELECT title, metric, fix FROM findings WHERE audit_id = (SELECT id FROM audits WHERE slug = ?) AND pass = 0 ORDER BY CASE severity WHEN 'high' THEN 0 WHEN 'med' THEN 1 ELSE 2 END, id LIMIT 1", a.slug);
+  const leak = (await loadAudit(env, a.slug))?.findings.find((f) => !f.pass); // report order: failing, worst first
   if (!leak) return null; // nothing to say → don't contact
   return {
     slug: a.slug, module: a.module as Module, domain: a.domain, company: a.name || a.domain, score: a.score,

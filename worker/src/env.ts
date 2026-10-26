@@ -3,7 +3,6 @@ export const MODULES: Module[] = ["ecom", "saas", "sales", "agency"];
 
 export interface Env {
   DB: D1Database;
-  KV: KVNamespace;
   ASSETS: Fetcher;
   AI?: Ai;
 
@@ -35,6 +34,11 @@ export interface Env {
   LINKEDIN_API_VERSION?: string;
   COMMUNITY_FEEDS?: string;
   FUNDING_FEEDS?: string;
+  /** Quota governor (lib/quota.ts): Cloudflare analytics cross-check. All optional: without them the governor
+   *  relies on its own meter alone. */
+  CF_ACCOUNT_ID?: string;
+  WORKER_NAME?: string;
+  D1_DATABASE_ID?: string;
 
   // secrets
   APP_SECRET: string;
@@ -47,6 +51,7 @@ export interface Env {
   HUNTER_API_KEY?: string;
   LINKEDIN_CLIENT_ID?: string;
   LINKEDIN_CLIENT_SECRET?: string;
+  CF_ANALYTICS_TOKEN?: string; // read-only "Account Analytics: Read" API token
   INTERNAL_API_KEY?: string;   // shared with the Shopify app Worker (ENGINE_INTERNAL_KEY)
   /** Workers Rate Limiting binding ([[ratelimits]] EDGE_RL). In-memory at the edge, costs no D1 writes.
    *  Optional: if it's missing (older wrangler, tests) the D1 per-IP limits still apply. */

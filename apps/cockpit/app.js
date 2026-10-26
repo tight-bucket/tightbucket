@@ -111,8 +111,10 @@ const views = {
         <div class="row">${["kill_email", "kill_cold"].map((k) => `<label class="row" style="width:auto"><input type="checkbox" style="width:auto" ${s[k] === "1" ? "checked" : ""} data-setting="${k}"> ${k}</label>`).join("")}</div>
         <label class="small">Postal address (required in marketing emails)<input value="${esc(s.postal_address || "")}" data-setting="postal_address"></label>
         <label class="small">LinkedIn tasks per day<input type="number" value="${esc(s.linkedin_daily_cap || 15)}" data-setting="linkedin_daily_cap"></label></div>
+      <div class="card"><b>Cloudflare quota today</b> <span class="small muted">(target ≤ 20% of each free quota; resets 00:00 UTC)</span>
+        <table>${(d.quota || []).map((q) => `<tr><td>${esc(q.label)}</td><td>${q.used.toLocaleString()} / ${q.budget.toLocaleString()}</td><td class="${q.pctOfQuota >= 20 ? "stop" : q.pctOfQuota >= 15 ? "warn" : "ok"}">${q.pctOfQuota}% of free</td><td class="small muted">${esc(q.measuredBy)}</td></tr>`).join("")}</table></div>
       <div class="card"><b>Cron</b>: frequent ${esc(s.last_cron_10 || "never")} · daily ${esc(s.last_cron_daily || "never")}</div>
-      <div class="card"><b>Outbox</b><table>${d.outbox.map((o) => `<tr><td>${esc(o.class)}</td><td>${esc(o.status)}</td><td>${o.n}</td></tr>`).join("")}</table></div>
+      <div class="card"><b>Outbox</b> <span class="small muted">(pending / failed)</span><table>${d.outbox.map((o) => `<tr><td>${esc(o.class)}</td><td>${esc(o.status)}</td><td>${o.n}</td></tr>`).join("")}</table></div>
       <div class="card"><b>Jobs</b><table>${d.jobs.map((o) => `<tr><td>${esc(o.type)}</td><td>${esc(o.status)}</td><td>${o.n}</td></tr>`).join("")}</table></div>
       <div class="card"><b>Recent webhooks</b><table>${d.webhooks.map((w) => `<tr><td>${esc(w.type)}</td><td class="small">${esc(w.received_at)}</td><td class="${w.error ? "stop" : "ok"}">${esc(w.error || (w.processed_at ? "ok" : "pending"))}</td></tr>`).join("")}</table></div>
       <div class="card"><b>Errors</b><table>${d.errors.map((e) => `<tr><td class="small">${esc(e.at)}</td><td>${esc(e.scope)}</td><td class="small">${esc(e.message)}</td></tr>`).join("")}</table></div>`;

@@ -1,0 +1,80 @@
+# Quotas: TightBucket stays at ≤ 20% of every free quota
+
+You should never have to think about quotas. The Worker meters itself, cross-checks against Cloudflare's own
+analytics, and slows down (or degrades gracefully) before it reaches **20%** of any free-plan daily quota.
+GitHub Actions is held to 20% of the free private-repo minutes the same way.
+
+## Budgets (per UTC day; Cloudflare resets at 00:00 UTC)
+
+| Resource | Free quota | TightBucket budget (20%) | Background share (paced) |
+|---|---|---|---|
+| D1 rows written | 100,000 | 20,000 | 14,000 |
+| D1 rows read | 5,000,000 | 1,000,000 | 700,000 |
+| Workers AI neurons | 10,000 | 2,000 | 1,000 |
+| Worker requests | 100,000 | 20,000 (monitored) | — |
+| KV | 100k reads / 1k writes | **0** (KV isn't used) | — |
+| Cron triggers (per account) | 5 | 2 | — |
+| D1 storage | 5 GB | 1 GB (steady state ≈ 0.1–0.3 GB) | — |
+| GitHub Actions (private repo) | 2,000 min/month | 400 min/month | e2e skipped at 80% |
+
+## How it's enforced (`worker/src/lib/quota.ts`)
+1. **Measure.** Every D1 call reports the rows Cloudflare bills (`meta.rows_read` / `rows_written`, index writes
+   included). Every Workers AI call reports its neurons. Counts are flushed to the one-row-per-day `quota_daily` table.
+   Each flush is a single row write.
+2. **Cross-check.** Every 30 minutes the cron reads Cloudflare's GraphQL analytics for this Worker, this database
+   and the account's AI usage, using the read-only `CF_ANALYTICS_TOKEN`. The governor always uses the **higher** of
+   the two numbers.
+3. **Pace.** Background work gets 70% of each budget, released evenly across the UTC day (plus a one-hour head
+   start). That covers prospect audits, enrichment, discovery, and AI for monitor summaries, community answers and
+   content. So the pipeline runs flat out all day without bunching up in the morning.
+4. **Degrade, don't fail.** The remaining 30% is headroom for visitors and customers.
+   - At 100% of the budget, anonymous audits are served from any report of the same site in the last 30 days, or
+     get a friendly "try again after 00:00 UTC".
+   - AI summaries fall back to Gemini (if keyed), then to templates.
+   - Paying members, monitors and the API are never refused. Their plan caps bound them.
+
+The cockpit's **Health** tab shows today's usage for each metric against the budget and the free quota.
+
+## Measured unit costs (local D1, index writes included)
+
+| Unit | Rows written | Rows read |
+|---|---|---|
+| Prospect audit via the job queue (claim + audit + delete) | ~10 | ~15 |
+| Anonymous instant audit | ~11 | ~10 |
+| Report view | 1 | 2 |
+| Idle cron minute | 0 | ~2 |
+| Quota flush | 1 | 0 |
+
+Before this pass an audit cost ~120 row writes: 38 findings rows × (row + 2 indexes). Findings now live gzipped on
+the audit row (`audits.findings_z`), with a compact `audits.checks` map for SQL stats.
+
+## What changed to get here
+- Findings moved onto the audit row (migration 0005). Unused/ineffective indexes were replaced by expression indexes
+  on `lower(email)`, so email lookups no longer scan whole tables.
+- Mail budget: one grouped count per outbox run, instead of up to three range scans per email (~2.6M reads/day).
+- KV removed entirely. The Gmail access token is cached in memory plus one encrypted settings row.
+- AI model: `@cf/meta/llama-3.1-8b-instruct-fp8-fast` (~6× fewer neurons than the non-fast 8B). Prospect audits use
+  template summaries, and the classifier input is capped at 2,000 characters.
+- Cron: one every-minute trigger rotates job queue / Gmail / inbox. The schedule has ~1,700 audits/day of capacity,
+  so throughput is set by the governor, not the clock. Idle minutes cost ~2 reads and 0 writes.
+- No-op writes are skipped:
+  - settings that didn't change;
+  - priorities that didn't move;
+  - finished jobs are deleted rather than updated;
+  - errors are de-duplicated (once an hour);
+  - report open counts are capped.
+- Retention:
+  - prospect audits nobody opened are pruned after 90 days;
+  - old mail bodies are cleared through an index window instead of a full scan.
+
+## GitHub Actions (`.github/workflows/deploy.yml`)
+- One job per push (every job is billed rounded up to a minute). A typical run is ~3 min.
+- Docs-only commits are skipped, and a newer push cancels an older run.
+- The browser e2e runs weekly or on demand only.
+- A minutes guard sums this month's run time first: it skips at the cap (`ACTIONS_MINUTES_CAP`, default 400) and
+  drops the weekly e2e at 80%. Manual runs always go through, and you can always deploy locally with `npm run deploy`.
+
+## Tuning
+- Change `SHARE` (0.2) or `BG_SHARE` (0.7) in `worker/src/lib/quota.ts`.
+- Email volume is limited by Gmail, not Cloudflare: `EMAIL_DAILY_CAP` (400). Its D1 cost (~9 rows per email) is
+  counted by the governor like everything else.

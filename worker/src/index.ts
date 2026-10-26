@@ -1,6 +1,7 @@
 import type { Env } from "./env";
+import { isDev } from "./env";
 import { CORS_HEADERS, HttpError, html, json, Router, svg } from "./lib/http";
-import { first, logError } from "./lib/db";
+import { first, logError, meter } from "./lib/db";
 import { escapeHtml } from "./lib/util";
 import { loadAudit, markOpened } from "./audit/runner";
 import { topLeaks } from "./audit/registry";
@@ -18,6 +19,8 @@ import { googleCallback } from "./mail/oauth";
 import { linkedinCallback } from "./social/linkedin";
 import { unsubscribeHandler } from "./mail/unsubscribe";
 import { scheduled } from "./cron";
+import { flushMeter } from "./lib/quota";
+const url_ = (req: Request) => new URL(req.url);
 import { assertBodySize, edgeLimited, isProdHost, secure } from "./lib/security";
 import { safeJson } from "./lib/util";
 import { effectivePlan } from "./whop/entitlements";
@@ -87,7 +90,9 @@ export default {
     if (env.DEV_MODE === "true" && isProdHost(url)) env = { ...env, DEV_MODE: "false" };
     // Canonical host: www → apex (keeps one set of URLs for SEO and cookies).
     if (url.hostname === `www.${BRAND.domain}`) { url.hostname = BRAND.domain; return Response.redirect(url.toString(), 301); }
-    return secure(await handle(req, env, ctx, path), path);
+    const res = secure(await handle(req, env, ctx, path), path);
+    ctx.waitUntil(flushMeter(env).catch(() => {})); // batched: writes only when enough usage has accumulated
+    return res;
   },
   scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext) {
     ctx.waitUntil(scheduled(controller, env));
@@ -101,6 +106,12 @@ async function handle(req: Request, env: Env, ctx: ExecutionContext, path: strin
       // Abuse backstop before any D1 read/write: API writes, tool calls (PSI/DNS fetches) and tracked redirects.
       const limited = (req.method === "POST" && path.startsWith("/api/")) || path.startsWith("/api/tools/") || path.startsWith("/go/");
       if (limited && (await edgeLimited(env, req, path.startsWith("/go/") ? "go" : "api"))) throw new HttpError(429, "Too many requests. Please wait a minute and try again.");
+      // Dev only (forced off on production hosts): per-statement D1 cost breakdown for tuning the quota governor.
+      if (path === "/__meter" && isDev(env)) {
+        if (url_(req).searchParams.has("reset")) { meter.byStmt.clear(); meter.reads = 0; meter.writes = 0; meter.neurons = 0; }
+        meter.trace = true;
+        return json({ reads: meter.reads, writes: meter.writes, neurons: meter.neurons, byStmt: [...meter.byStmt.entries()].sort((a, b) => b[1].w - a[1].w || b[1].r - a[1].r).map(([sql, v]) => ({ sql, ...v })) });
+      }
       if (path.startsWith("/api/v1/")) return await apiV1(req, env, path);
       if (path.startsWith("/admin/api/")) return await adminApi(req, env, ctx);
       if (path === "/whop" || path.startsWith("/whop/")) return await whopApp(req, env, path);

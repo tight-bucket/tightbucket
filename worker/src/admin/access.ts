@@ -9,7 +9,7 @@ export async function requireAdmin(req: Request, env: Env): Promise<{ email: str
   const token = req.headers.get("cf-access-jwt-assertion") || cookie(req, "CF_Authorization");
   if (!token) {
     if (isDev(env)) return { email: env.OWNER_EMAIL };
-    if (!env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD) throw new HttpError(503, "Cloudflare Access is not configured (ACCESS_TEAM_DOMAIN / ACCESS_AUD)");
+    if (!env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD || /REPLACE/.test(env.ACCESS_TEAM_DOMAIN + env.ACCESS_AUD)) throw new HttpError(503, "Cloudflare Access is not configured (ACCESS_TEAM_DOMAIN / ACCESS_AUD)");
     throw new HttpError(401, "Cloudflare Access required");
   }
   try {

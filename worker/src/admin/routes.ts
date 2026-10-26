@@ -9,7 +9,7 @@ import { addBotOptout, deleteDataFor } from "../lib/privacy";
 import { googleStart } from "../mail/oauth";
 import { linkedinStart, postToLinkedIn } from "../social/linkedin";
 import { inboxQueue } from "../mail/triage";
-import { sentLast24h } from "../mail/budget";
+import { quotaReport } from "../lib/quota";
 import { todaysTouches, buildDailyQueue } from "../outreach";
 import { evaluateGates, variantStats } from "../experiments";
 import { runAudit } from "../audit/runner";
@@ -154,8 +154,13 @@ r.get("/admin/api/health", async (_q, env) => {
     "SELECT key, value FROM settings WHERE key IN ('google_status','google_email','google_scopes','linkedin_expires','kill_email','kill_cold','postal_address','linkedin_daily_cap','last_cron_10','last_cron_daily')")).map((r) => [r.key, r.value]));
   return json({
     settings,
-    email: { sent24h: await sentLast24h(env), cold24h: await sentLast24h(env, ["cold"]), cap: Number(env.EMAIL_DAILY_CAP) || 400 },
-    outbox: await all(env, "SELECT status, class, COUNT(*) AS n FROM outbox GROUP BY status, class"),
+    email: await (async () => {
+      const by = await all<{ class: string; n: number }>(env, "SELECT class, COUNT(*) AS n FROM outbox WHERE status = 'sent' AND sent_at > datetime('now','-1 day') GROUP BY class");
+      return { sent24h: by.reduce((t, r) => t + r.n, 0), cold24h: by.find((r) => r.class === "cold")?.n ?? 0, cap: Number(env.EMAIL_DAILY_CAP) || 400 };
+    })(),
+    // Indexed statuses only (a GROUP BY over the whole outbox would re-read every email ever sent on each load).
+    outbox: await all(env, "SELECT status, class, COUNT(*) AS n FROM outbox WHERE status IN ('pending','failed') GROUP BY status, class"),
+    quota: await quotaReport(env),
     jobs: await all(env, "SELECT type, status, COUNT(*) AS n FROM jobs GROUP BY type, status"),
     errors: await all(env, "SELECT * FROM errors ORDER BY id DESC LIMIT 25"),
     webhooks: await all(env, "SELECT webhook_id, type, received_at, processed_at, error FROM events ORDER BY id DESC LIMIT 10"),

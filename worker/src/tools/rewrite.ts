@@ -13,5 +13,5 @@ const PROMPTS: Record<string, string> = {
 export async function aiRewrite(env: Env, kind: string, text: string): Promise<string | null> {
   const p = PROMPTS[kind];
   if (!p) return null;
-  return generate(env, { system: `You are a concise conversion copywriter. ${p}`, prompt: text.slice(0, 3000), maxTokens: 350, temperature: 0.5 });
+  return generate(env, { system: `You are a concise conversion copywriter. ${p}`, prompt: text.slice(0, 3000), maxTokens: 350, temperature: 0.5, priority: "interactive" });
 }

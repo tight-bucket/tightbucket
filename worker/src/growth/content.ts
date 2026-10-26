@@ -3,13 +3,15 @@ import { all, run } from "../lib/db";
 import { generate, parseJsonLoose } from "../llm";
 import { MODULE_LABEL } from "../render/report";
 import { BRAND } from "../brand";
+import { CHECK_TITLE } from "../audit/registry";
 
 /** Weekly content drafts from REAL aggregate audit data (anonymised). Human approves → scheduler posts. */
 export async function weeklyContentDrafts(env: Env): Promise<number> {
-  const stats = await all<{ module: Module; title: string; n: number; fails: number }>(env, `
-    SELECT a.module, f.title, COUNT(*) AS n, SUM(CASE WHEN f.pass = 0 THEN 1 ELSE 0 END) AS fails
-    FROM findings f JOIN audits a ON a.id = f.audit_id WHERE a.created_at > datetime('now','-7 days')
-    GROUP BY a.module, f.check_id HAVING n >= 10 ORDER BY (fails * 1.0 / n) DESC LIMIT 6`);
+  const rows = await all<{ module: Module; check_id: string; n: number; fails: number }>(env, `
+    SELECT a.module, j.key AS check_id, COUNT(*) AS n, SUM(CASE WHEN j.value = 0 THEN 1 ELSE 0 END) AS fails
+    FROM audits a, json_each(a.checks) j WHERE a.created_at > datetime('now','-7 days') AND a.checks IS NOT NULL
+    GROUP BY a.module, j.key HAVING n >= 10 ORDER BY (fails * 1.0 / n) DESC LIMIT 6`);
+  const stats = rows.map((r) => ({ ...r, title: CHECK_TITLE.get(r.check_id) ?? r.check_id }));
   if (!stats.length) return 0;
   const facts = stats.map((s) => `${MODULE_LABEL[s.module]}: ${Math.round((100 * s.fails) / s.n)}% of ${s.n} sites fail "${s.title}"`).join("\n");
   const out = parseJsonLoose<{ linkedin: string[]; x: string[] }>(await generate(env, {

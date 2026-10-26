@@ -11,7 +11,7 @@ TightBucket finds where a website leaks revenue (speed, pricing clarity, forms, 
 | Sales directors | `/pipeline-audit` | DMARC checker, cold-email grader, demo-form grader, lead-list prioritiser, pipeline-velocity calculator |
 | Agencies | `/agency-audit` | Cold-email grader, lead-list prioritiser, plus white-label reports and a 30% recurring partner programme |
 
-Everything runs on **one Cloudflare Worker on the free tier**: static site, API, report pages, Whop member app, admin cockpit, webhooks and cron. Checkout is on **Whop**, and email goes through the **Gmail API**. A human is needed for about 25 minutes a day, through a phone-installable cockpit.
+Everything runs on **one Cloudflare Worker on the free tier**: static site, API, report pages, Whop member app, admin cockpit, webhooks and cron. A built-in **quota governor** keeps it at ≤ 20% of every free quota (D1, Workers AI, requests; no KV), and CI at ≤ 20% of GitHub's free Actions minutes; see [docs/QUOTAS.md](docs/QUOTAS.md). Live (pre-launch): https://tightbucket.attestos.workers.dev Checkout is on **Whop**, and email goes through the **Gmail API**. A human is needed for about 25 minutes a day, through a phone-installable cockpit.
 
 ```
                 ┌──────────────────── inbound "flower" ─────────────────────┐
@@ -42,7 +42,7 @@ Referrals: +1 monitor per activated referral (max 10).
 ```bash
 npm install
 npm run dev          # http://localhost:8787 · cockpit /admin/ · no Cloudflare login needed
-npm run check        # typecheck + 103 tests + methodology drift
+npm run check        # typecheck + 114 tests + methodology drift
 node scripts/smoke.mjs http://localhost:8787 --browser   # HTTP checks + headless crawl for JS/CSP errors
 npm run package      # store-ready zips + art + listing copy → release/
 npm run deploy       # build → preflight → migrations → deploy (or push to main)
@@ -83,7 +83,8 @@ Going live: **[docs/SETUP.md](docs/SETUP.md)**. Daily and weekly loops and incid
 - **Reliability:**
   - Priority email budgets under Gmail limits, plus kill switches (`kill_email`, `kill_cold`) and an auto-tripping cold-bounce gate.
   - Job retries with backoff, while permanent 4xx failures stop immediately. Error log and daily owner digest.
-- **Shipping:** CI runs typecheck, tests, PHP lint, a full build, a local end-to-end boot with a browser crawl, then deploys and smoke-tests production. Preflight blocks deploys with placeholders, `DEV_MODE`, stale builds or missing secrets. `wrangler rollback` restores the previous version in seconds.
+- **Quotas:** a self-metering governor keeps the pipeline at ≤ 20% of each Cloudflare free quota. It's cross-checked against Cloudflare analytics, paced across the day, and degrades gracefully instead of failing ([docs/QUOTAS.md](docs/QUOTAS.md)).
+- **Shipping:** CI runs in one ~3-minute job: typecheck, tests, PHP lint, full build, then migrate, deploy and smoke-test production. A minutes guard holds it under 400 Actions minutes a month, and the browser crawl runs weekly. Preflight blocks deploys with placeholders, `DEV_MODE`, stale builds or missing secrets. `wrangler rollback` restores the previous version in seconds.
 
 ## Before you take money
 - Register **tightbucket.com** and finish every step in [docs/SETUP.md](docs/SETUP.md) (preflight enforces most of it).

@@ -1,101 +1,106 @@
+# TightBucket CI/CD, built to stay under 20% of GitHub's free Actions quota for private repos
+# (2,000 min/month → cap 400). A typical run bills ~3 minutes, so ~130 deploys/month fit with room to spare.
+#   - ONE job per push (no fan-out: every job is billed rounded UP to the next minute)
+#   - docs-only commits don't run; a newer push cancels an older run still in progress
+#   - npm + Playwright caches; wrangler comes from node_modules (no wrangler-action reinstall)
+#   - the browser end-to-end crawl runs weekly / on demand, not on every push
+#   - a minutes guard reads this month's usage first and stops before the cap (ACTIONS_MINUTES_CAP, default 400)
 name: CI / Deploy (TightBucket)
 on:
-  push: { branches: [main] }
-  pull_request:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**", "release/**", "brand/art/**", ".github/ISSUE_TEMPLATE/**"]
   workflow_dispatch:
+    inputs:
+      e2e: { description: "Also run the browser end-to-end crawl", type: boolean, default: false }
+  schedule:
+    - cron: "17 5 * * 1"   # Mondays 05:17 UTC: browser e2e + store packages
 
 concurrency:
-  group: deploy-${{ github.ref }}
-  cancel-in-progress: false
-permissions: { contents: read }
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: { contents: read, actions: read }
 
 env:
-  SITE_URL: ${{ vars.SITE_URL || 'https://tightbucket.com' }}
+  SITE_URL: ${{ vars.SITE_URL || 'https://tightbucket.attestos.workers.dev' }}
   CF_BEACON_TOKEN: ${{ vars.CF_BEACON_TOKEN }}
+  PREFLIGHT_PREVIEW: ${{ vars.PREFLIGHT_PREVIEW || '0' }}
+  CAP: ${{ vars.ACTIONS_MINUTES_CAP || '400' }}
 
 jobs:
-  test:
+  ship:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm test
-      - name: Methodology file is up to date
-        run: node checks-oss/generate.mjs && git diff --exit-code checks-oss/CHECKS.md
-      - name: Lint WordPress plugin
-        run: for f in integrations/wordpress-plugin/*/*.php; do php -l "$f"; done
-      - name: Build static site + cockpit (full, with OG images)
-        run: npm run build:web
-      - name: Preflight (config sanity)
-        run: node scripts/preflight.mjs --ci
-      - uses: actions/upload-artifact@v4
-        with: { name: dist, path: dist, retention-days: 3 }
-
-  e2e:
-    needs: test
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - uses: actions/download-artifact@v4
-        with: { name: dist, path: dist }
-      - name: Boot worker locally (local D1, migrations auto-applied)
+      - name: Actions minutes guard (this month, this repo)
+        id: guard
+        env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          node scripts/dev.mjs > /tmp/dev.log 2>&1 &
-          for i in $(seq 1 60); do curl -fsS http://localhost:8787/api/health && break; sleep 2; done
-      - name: Smoke + browser crawl (JS errors / CSP violations fail the build)
-        run: node scripts/smoke.mjs http://localhost:8787 --browser
-      - name: Package store releases
-        run: node scripts/package.mjs
-      - uses: actions/upload-artifact@v4
-        with: { name: release, path: release, retention-days: 30 }
-      - if: failure()
-        run: tail -100 /tmp/dev.log
+          since=$(date -u +%Y-%m-01)
+          used=$(gh api --paginate "repos/${{ github.repository }}/actions/runs?created=>=${since}&per_page=100" \
+            --jq '.workflow_runs[] | select(.id != ${{ github.run_id }}) | ((((.updated_at|fromdateiso8601) - (.run_started_at|fromdateiso8601)) / 60) | ceil)' \
+            | awk '{s+=$1} END {print s+0}')
+          echo "used=$used" >> "$GITHUB_OUTPUT"
+          echo "### Actions minutes this month: ~${used} / ${CAP} (20% of the 2,000 free)" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$used" -ge "$CAP" ] && [ "${{ github.event_name }}" != "workflow_dispatch" ]; then
+            echo "Monthly cap reached: skipping. Deploy from your machine with 'npm run deploy', or run this workflow by hand." >> "$GITHUB_STEP_SUMMARY"
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+          fi
+          # Weekly e2e is the first thing to go when the month is busy (≥ 80% of the cap).
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$used" -ge $(( CAP * 8 / 10 )) ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; fi
 
-  deploy:
-    needs: [test, e2e]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    environment: production
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - if: steps.guard.outputs.skip != '1'
+        uses: actions/checkout@v4
+      - if: steps.guard.outputs.skip != '1'
+        uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
-      - run: npm ci
-      - uses: actions/download-artifact@v4
-        with: { name: dist, path: dist }
-      - name: Preflight (with Cloudflare secrets check)
+      - if: steps.guard.outputs.skip != '1'
+        run: npm ci --no-audit --no-fund
+
+      - name: Typecheck + unit tests (sql.js D1)
+        if: steps.guard.outputs.skip != '1'
+        run: npm run typecheck && npm test
+      - name: Methodology file is up to date; WordPress plugin lints
+        if: steps.guard.outputs.skip != '1'
+        run: |
+          node checks-oss/generate.mjs && git diff --exit-code checks-oss/CHECKS.md
+          for f in integrations/wordpress-plugin/*/*.php; do php -l "$f" > /dev/null; done
+      - name: Build static site + cockpit
+        if: steps.guard.outputs.skip != '1'
+        run: npm run build:web
+
+      # ---- weekly / on-demand: browser crawl against a local Worker, store packages ----
+      - name: Browser end-to-end (weekly)
+        if: steps.guard.outputs.skip != '1' && (github.event_name == 'schedule' || inputs.e2e)
+        run: |
+          npx playwright install --with-deps chromium > /dev/null
+          node scripts/dev.mjs > /tmp/dev.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://localhost:8787/api/health > /dev/null && break; sleep 2; done
+          node scripts/smoke.mjs http://localhost:8787 --browser || { tail -80 /tmp/dev.log; exit 1; }
+          node scripts/package.mjs
+          npm run build:web   # dev.mjs built dist/ for localhost; rebuild it for production
+      - if: steps.guard.outputs.skip != '1' && (github.event_name == 'schedule' || inputs.e2e)
+        uses: actions/upload-artifact@v4
+        with: { name: release, path: release, retention-days: 7 }
+
+      # ---- deploy (main only) ----
+      - name: Preflight (config + Cloudflare secrets)
+        if: steps.guard.outputs.skip != '1' && github.ref == 'refs/heads/main'
         run: node scripts/preflight.mjs
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      - name: Apply D1 migrations
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          workingDirectory: worker
-          command: d1 migrations apply tightbucket --remote
-      - name: Deploy main Worker + assets
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          workingDirectory: worker
-          command: deploy
-      - name: Deploy Shopify app Worker
-        if: vars.DEPLOY_SHOPIFY == 'true'
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          workingDirectory: worker
-          command: deploy -c ../integrations/shopify-app/wrangler.toml
+      - name: Migrate D1 + deploy Worker
+        if: steps.guard.outputs.skip != '1' && github.ref == 'refs/heads/main'
+        working-directory: worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx wrangler d1 migrations apply tightbucket --remote
+          npx wrangler deploy
+          if [ "${{ vars.DEPLOY_SHOPIFY }}" = "true" ]; then npx wrangler deploy -c ../integrations/shopify-app/wrangler.toml; fi
       - name: Production smoke test
-        run: sleep 10 && node scripts/smoke.mjs "$SITE_URL"
+        if: steps.guard.outputs.skip != '1' && github.ref == 'refs/heads/main'
+        run: sleep 8 && node scripts/smoke.mjs "$SITE_URL"

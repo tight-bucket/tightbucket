@@ -114,7 +114,7 @@ export async function apiSubscribe(req: Request, env: Env) {
   if (!(await first(env, "SELECT 1 FROM outbox WHERE to_email = ? AND subject = ? AND status = 'pending'", email, rescanSubject))) await enqueue(env, {
     to: email, cls: "nurture", contactId, sendAfter: new Date(Date.now() + 30 * 86400_000),
     subject: rescanSubject,
-    text: `Hi,\n\nA month ago ${a.domain} scored ${a.score}/100. Re-run it in one click: ${env.SITE_URL}/?rescan=${encodeURIComponent(a.domain)}&m=${a.module}\n\nWant this automatic? Monitoring is free for one site on Whop: ${env.WHOP_FREE_URL}\n\n${env.OWNER_NAME}`,
+    text: `Hi,\n\nA month ago ${a.domain} scored ${a.score}/100. Re-run it in one click: ${env.SITE_URL}/?rescan=${encodeURIComponent(a.domain)}&m=${a.module}\n\nWant this automatic? Monitoring is free for one site on Whop: ${env.SITE_URL}/go/free\n\n${env.OWNER_NAME}`,
   });
   if (wantsHtml(req)) return redirect(`/r/${a.slug}?subscribed=1`, 303);
   return json({ ok: true });
@@ -162,8 +162,10 @@ export async function apiShare(req: Request, env: Env) {
 
 /** GET /go/:key?src= — tracked redirects for posts, partners, directories (UTM + click count). */
 export async function goRedirect(req: Request, env: Env, key: string) {
+  // A Whop link that's still a placeholder (pre-launch preview) goes to the pricing page, not a broken checkout.
+  const whop = (u?: string) => (u && !u.includes("REPLACE") ? u : `${env.SITE_URL}/pricing?checkout=soon`);
   const targets: Record<string, string> = {
-    free: env.WHOP_FREE_URL, app: env.WHOP_APP_URL || env.WHOP_FREE_URL, pro: env.WHOP_CHECKOUT_PRO, agency: env.WHOP_CHECKOUT_AGENCY, sprint: env.WHOP_CHECKOUT_SPRINT,
+    free: whop(env.WHOP_FREE_URL), app: whop(env.WHOP_APP_URL || env.WHOP_FREE_URL), pro: whop(env.WHOP_CHECKOUT_PRO), agency: whop(env.WHOP_CHECKOUT_AGENCY), sprint: whop(env.WHOP_CHECKOUT_SPRINT),
     store: `${env.SITE_URL}/store-audit`, saas: `${env.SITE_URL}/saas-audit`, pipeline: `${env.SITE_URL}/pipeline-audit`, agencyaudit: `${env.SITE_URL}/agency-audit`,
     dmarc: `${env.SITE_URL}/dmarc-checker`, partners: `${env.SITE_URL}/partners`, pricing: `${env.SITE_URL}/pricing`,
     chrome: env.CHROME_STORE_URL || `${env.SITE_URL}/`, wordpress: "https://wordpress.org/plugins/tightbucket-leak-monitor/", shopify: env.SHOPIFY_LISTING_URL || `${env.SITE_URL}/store-audit`,

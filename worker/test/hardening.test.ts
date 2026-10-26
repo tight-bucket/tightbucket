@@ -15,9 +15,7 @@ let env: any, q: (sql: string, ...b: unknown[]) => any[];
 beforeEach(async () => {
   const d = await makeD1();
   q = d.q;
-  const kv = new Map<string, string>();
-  const KV = { get: async (k: string) => kv.get(k) ?? null, put: async (k: string, v: string) => { kv.set(k, v); }, delete: async (k: string) => { kv.delete(k); } };
-  env = { DB: d.DB, KV, WHOP_PLAN_MAP: PLAN_MAP, SITE_URL: "https://tightbucket.com", OWNER_NAME: "Sam", OWNER_EMAIL: "sam@tightbucket.com", APP_SECRET: "x".repeat(32), DEV_MODE: "false", EMAIL_DAILY_CAP: "400" };
+  env = { DB: d.DB, WHOP_PLAN_MAP: PLAN_MAP, SITE_URL: "https://tightbucket.com", OWNER_NAME: "Sam", OWNER_EMAIL: "sam@tightbucket.com", APP_SECRET: "x".repeat(32), DEV_MODE: "false", EMAIL_DAILY_CAP: "400" };
 });
 
 const mem = (type: string, id: string, plan: string, extra: Record<string, unknown> = {}) =>

@@ -1,6 +1,8 @@
 import type { Env, Module } from "../env";
 import { MODULES } from "../env";
-import { all, first, run } from "../lib/db";
+import { batch, first, run } from "../lib/db";
+import { checksMap, packFindings, reportOrder, unpackFindings } from "./store";
+import { canInteractive } from "../lib/quota";
 import { HttpError } from "../lib/http";
 import { randomId } from "../lib/crypto";
 import { domainOf, emailOnDomain, normalizeUrl, safeJson } from "../lib/util";
@@ -19,6 +21,7 @@ export interface RunOptions {
   source: "instant" | "auto" | "compare" | "member" | "api" | "monitor" | "manual" | "shopify";
   memberId?: number | null;
   withLlm?: boolean;
+  llmPriority?: "interactive" | "background"; // background LLM use is paced to half the AI budget
   reuseHours?: number;     // return a recent audit of the same domain+module instead of re-running
   skipPsi?: boolean;
 }
@@ -68,12 +71,13 @@ export function templateSummary(r: Pick<AuditResult, "score" | "findings" | "dom
   return `${r.domain} scored ${r.score}/100. Biggest leaks: ${leaks.map((l) => `${l.title.toLowerCase()} (${l.metric})`).join("; ")}. Fix the first one this week; it's usually the cheapest win.`;
 }
 
-export async function llmSummary(env: Env, r: AuditResult): Promise<string> {
+export async function llmSummary(env: Env, r: AuditResult, priority: "interactive" | "background" = "interactive"): Promise<string> {
   const facts = r.findings.slice(0, 10).map((f) => `- [${f.pass ? "PASS" : "FAIL"} ${f.severity}] ${f.title}: ${f.metric}`).join("\n");
   const out = await generate(env, {
     system: "You write 2-3 sentence plain-English summaries of website audits for busy owners. Use ONLY the facts given. No hype, no invented numbers, no greetings. Mention the single most valuable fix first.",
     prompt: `Site: ${r.domain} (${r.module})\nScore: ${r.score}/100\nFindings:\n${facts}`,
     maxTokens: 160,
+    priority,
   });
   return out && out.length > 40 && out.length < 800 ? out : templateSummary(r);
 }
@@ -85,6 +89,14 @@ export async function runAudit(env: Env, o: RunOptions): Promise<StoredAudit> {
   const url = normalizeUrl(o.url); // HttpError(400) with a readable message
   const domain = domainOf(url);
 
+  // Quota governor: once today's 20% budget is spent, anonymous audits fall back to any recent report of the same site
+  // (30 days) instead of spending more. Members, monitors and the API are paying/plan-capped and always run.
+  let reuseOnly = false;
+  if ((o.source === "instant" || o.source === "compare") && !(await canInteractive(env, { d1w: 20, d1r: 200 }))) {
+    o = { ...o, reuseHours: 24 * 30, withLlm: false };
+    reuseOnly = true;
+  }
+
   if (o.reuseHours) {
     // Anonymous callers reuse anonymous audits; a member only reuses their OWN audits (so it lands in their
     // dashboard and carries their white-label branding), never someone else's or an anonymous one.
@@ -94,10 +106,11 @@ export async function runAudit(env: Env, o: RunOptions): Promise<StoredAudit> {
       ...[domain, o.module, `-${o.reuseHours} hours`, ...(o.memberId ? [o.memberId] : [])]);
     if (recent) { const a = await loadAudit(env, recent.slug); if (a) return a; }
   }
+  if (reuseOnly) throw new HttpError(503, "Free audits are at today's capacity. Please try again after 00:00 UTC (or sign in on Whop: members aren't limited).");
 
   const ctx = await collect(env, url, o.module, o.skipPsi);
   const result = evaluate(ctx);
-  const summary = o.withLlm ? await llmSummary(env, result) : templateSummary(result);
+  const summary = o.withLlm ? await llmSummary(env, result, o.llmPriority) : templateSummary(result);
   return persistAudit(env, result, { ...o, summary, mailtos: ctx.page.mailtos });
 }
 
@@ -108,34 +121,31 @@ export async function persistAudit(env: Env, r: AuditResult, o: RunOptions & { s
      RETURNING id`,
     r.domain, (r.facts.title as string | undefined)?.slice(0, 80) ?? null, r.module, o.source);
   const slug = makeSlug(r.domain);
+  // Findings are stored on the audit row (see audit/store.ts): one billed row instead of ~115.
   const audit = await first<{ id: number; created_at: string }>(env,
-    `INSERT INTO audits (slug, company_id, domain, url, module, score, checks_version, facts_json, summary, source, member_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, created_at`,
-    slug, company?.id ?? null, r.domain, r.url, r.module, r.score, r.checksVersion, JSON.stringify(r.facts), o.summary, o.source, o.memberId ?? null);
+    `INSERT INTO audits (slug, company_id, domain, url, module, score, checks_version, facts_json, summary, source, member_id, findings_z, checks)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, created_at`,
+    slug, company?.id ?? null, r.domain, r.url, r.module, r.score, r.checksVersion, JSON.stringify(r.facts), o.summary, o.source, o.memberId ?? null,
+    await packFindings(r.findings), checksMap(r.findings));
   if (!audit) throw new Error("audit insert failed");
 
-  const stmts = r.findings.map((f) =>
-    env.DB.prepare("INSERT INTO findings (audit_id, check_id, title, pass, severity, metric, evidence, fix) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-      .bind(audit.id, f.checkId, f.title, f.pass ? 1 : 0, f.severity, f.metric.slice(0, 300), f.evidence.slice(0, 600), f.fix.slice(0, 600)));
-
   // Signals derived from the audit feed outbound scoring (score.ts).
+  const stmts: [string, ...unknown[]][] = [];
   if (company) {
     const psi = r.facts.psi as { performance: number | null } | null;
     const dns = r.facts.dns as { dmarcPolicy: string | null } | null;
-    const sig = (type: string, strength: number, detail: string) =>
-      env.DB.prepare("INSERT OR IGNORE INTO signals (company_id, type, strength, detail, evidence_url) VALUES (?, ?, ?, ?, ?)")
-        .bind(company.id, type, strength, detail, `${env.SITE_URL}/r/${slug}`);
+    const sig = (type: string, strength: number, detail: string): [string, ...unknown[]] =>
+      ["INSERT OR IGNORE INTO signals (company_id, type, strength, detail, evidence_url) VALUES (?, ?, ?, ?, ?)", company.id, type, strength, detail, `${env.SITE_URL}/r/${slug}`];
     if (psi?.performance != null && psi.performance < 40) stmts.push(sig("slow_mobile", 0.6, `psi:${psi.performance}`));
     if (dns && !dns.dmarcPolicy) stmts.push(sig("no_dmarc", 0.5, "no_dmarc"));
     for (const raw of (o.mailtos ?? []).slice(0, 2)) {
       const email = String(raw).trim().toLowerCase();
       if (!emailOnDomain(email, r.domain)) continue; // a@box.com must not count as a contact for x.com
-      stmts.push(env.DB.prepare(
-        "INSERT INTO contacts (company_id, email, email_source) SELECT ?, ?, 'site' WHERE NOT EXISTS (SELECT 1 FROM contacts WHERE lower(email) = ?)"
-      ).bind(company.id, email, email));
+      // lower(email) is backed by the expression index idx_contacts_email_lc (migration 0005), so no table scan.
+      stmts.push(["INSERT INTO contacts (company_id, email, email_source) SELECT ?, ?, 'site' WHERE NOT EXISTS (SELECT 1 FROM contacts WHERE lower(email) = ?)", company.id, email, email]);
     }
   }
-  if (stmts.length) await env.DB.batch(stmts);
+  await batch(env, stmts);
 
   return { ...r, id: audit.id, slug, summary: o.summary, createdAt: audit.created_at, memberId: o.memberId ?? null, source: o.source };
 }
@@ -143,15 +153,15 @@ export async function persistAudit(env: Env, r: AuditResult, o: RunOptions & { s
 export async function loadAudit(env: Env, slug: string): Promise<StoredAudit | null> {
   const a = await first<any>(env, "SELECT * FROM audits WHERE slug = ?", slug);
   if (!a) return null;
-  const rows = await all<any>(env, "SELECT * FROM findings WHERE audit_id = ? ORDER BY pass ASC, CASE severity WHEN 'high' THEN 0 WHEN 'med' THEN 1 ELSE 2 END, id", a.id);
   return {
     id: a.id, slug: a.slug, module: a.module, url: a.url, domain: a.domain, score: a.score,
     checksVersion: a.checks_version, facts: safeJson<Record<string, unknown>>(a.facts_json, {}), summary: a.summary || "",
     createdAt: a.created_at, memberId: a.member_id, source: a.source,
-    findings: rows.map((f) => ({ checkId: f.check_id, title: f.title, pass: !!f.pass, severity: f.severity, metric: f.metric, evidence: f.evidence, fix: f.fix, weight: 0 })),
+    findings: reportOrder(await unpackFindings(a.findings_z)),
   };
 }
 
 export async function markOpened(env: Env, slug: string) {
-  await run(env, "UPDATE audits SET open_count = open_count + 1, opened_at = COALESCE(opened_at, datetime('now')) WHERE slug = ?", slug);
+  // Capped so a crawler hammering one report can't turn page views into thousands of billed writes.
+  await run(env, "UPDATE audits SET open_count = open_count + 1, opened_at = COALESCE(opened_at, datetime('now')) WHERE slug = ? AND open_count < 500", slug);
 }

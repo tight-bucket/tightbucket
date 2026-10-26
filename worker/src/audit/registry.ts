@@ -10,6 +10,7 @@ import { agencyChecks } from "./checks/agency";
 export const CHECKS_VERSION = "2026.10.1";
 export const ALL_CHECKS: Check[] = [...sharedChecks, ...emailChecks, ...ecomChecks, ...saasChecks, ...salesChecks, ...agencyChecks];
 
+export const CHECK_TITLE = new Map(ALL_CHECKS.map((c) => [c.id, c.title]));
 export const checksFor = (module: Module) => ALL_CHECKS.filter((c) => c.modules === "all" || c.modules.includes(module));
 
 const SEV_ORDER = { high: 0, med: 1, low: 2 } as const;

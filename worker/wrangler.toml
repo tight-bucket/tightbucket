@@ -6,13 +6,15 @@ name = "tightbucket"
 main = "src/index.ts"
 compatibility_date = "2025-09-01"
 compatibility_flags = ["nodejs_compat"]
-workers_dev = false
+# Live now on workers.dev: https://tightbucket.attestos.workers.dev
+workers_dev = true
+preview_urls = false
 
-# Custom domain (the zone must be on your Cloudflare account first; see docs/SETUP.md step 1).
-# www → apex is a free Cloudflare Redirect Rule (SETUP step 1), because static assets are served before the Worker runs.
-routes = [
-  { pattern = "tightbucket.com", custom_domain = true },
-]
+# When tightbucket.com is on this Cloudflare account: uncomment, set SITE_URL below to https://tightbucket.com,
+# and (optionally) set workers_dev = false. www → apex is a free Redirect Rule (docs/SETUP.md step 1).
+# routes = [
+#   { pattern = "tightbucket.com", custom_domain = true },
+# ]
 
 # Static site + cockpit (built by `npm run build:web` into ../dist). Static requests are free.
 [assets]
@@ -22,10 +24,11 @@ not_found_handling = "404-page"
 html_handling = "auto-trailing-slash"
 run_worker_first = ["/api/*", "/r/*", "/whop/*", "/admin/api/*", "/webhooks/*", "/u/*", "/oauth/*", "/go/*", "/p/*"]
 
-# Two cron triggers (free plan allows 5 per account). One dispatcher handles all jobs; the 5-minute trigger
-# alternates between the job queue and Gmail so each run stays far below the 50-subrequest limit (see src/cron.ts).
+# Two cron triggers (free plan allows 5 per account). The every-minute trigger rotates between the job queue, Gmail
+# and inbox so each run stays far below the 50-subrequest limit; the quota governor (src/lib/quota.ts) decides how
+# much work actually runs, keeping TightBucket at ≤ 20% of every free quota (see src/cron.ts).
 [triggers]
-crons = ["*/5 * * * *", "0 4 * * *"]
+crons = ["* * * * *", "0 4 * * *"]
 
 # Edge rate limit (Workers Rate Limiting binding): per-IP flood backstop checked BEFORE any D1 work, so abuse
 # can't burn the 100k/day D1 write quota. In-memory and free. namespace_id: any integer unique in your account.
@@ -39,14 +42,10 @@ namespace_id = "1001"
 [[d1_databases]]
 binding = "DB"
 database_name = "tightbucket"
-database_id = "REPLACE_WITH_D1_ID"   # npx wrangler d1 create tightbucket
+database_id = "e7f36b89-4c51-4a81-9390-857ab410f05a"
 migrations_dir = "migrations"
 
-[[kv_namespaces]]
-binding = "KV"
-id = "REPLACE_WITH_KV_ID"            # npx wrangler kv namespace create KV
-
-# Workers AI (10k neurons/day free). Optional: code falls back to Gemini, then templates.
+# Workers AI (10k neurons/day free; TightBucket's governor caps itself at 2k). Falls back to Gemini, then templates.
 [ai]
 binding = "AI"
 
@@ -54,7 +53,7 @@ binding = "AI"
 enabled = true
 
 [vars]
-SITE_URL = "https://tightbucket.com"
+SITE_URL = "https://tightbucket.attestos.workers.dev"   # → "https://tightbucket.com" once the domain is live
 OWNER_NAME = "REPLACE_WITH_YOUR_FIRST_NAME"   # signs outreach + replies ("Tendai from TightBucket")
 OWNER_EMAIL = "REPLACE_WITH_YOUR_GMAIL"       # the Gmail you connect in the cockpit; daily digest goes here
 CONTACT_EMAIL = "hello@tightbucket.com"       # public address (Cloudflare Email Routing → your Gmail)
@@ -62,7 +61,7 @@ GMAIL_MODE = "modify"                # "send" (gmail.send only) | "modify" (tria
 EMAIL_DAILY_CAP = "400"              # personal Gmail ~500/day shared with manual sending
 EMAIL_CAP_COLD = "40"
 EMAIL_CAP_NURTURE = "300"
-LLM_MODEL = "@cf/meta/llama-3.1-8b-instruct"
+LLM_MODEL = "@cf/meta/llama-3.1-8b-instruct-fp8-fast"   # ~6× fewer neurons than the non-fast 8B, same model family
 GEMINI_MODEL = "gemini-2.5-flash-lite"
 WHOP_API_BASE = "https://api.whop.com/api/v1"
 WHOP_JWKS_URL = "https://api.whop.com/.well-known/jwks.json"
@@ -74,10 +73,15 @@ WHOP_CHECKOUT_AGENCY = "https://whop.com/checkout/REPLACE_plan_AGENCY"
 WHOP_CHECKOUT_SPRINT = "https://whop.com/checkout/REPLACE_plan_SPRINT"
 ACCESS_TEAM_DOMAIN = "REPLACE_WITH_TEAM.cloudflareaccess.com"
 ACCESS_AUD = "REPLACE_WITH_ACCESS_APP_AUD"
-DEV_MODE = "false"                   # dev.mjs sets "true" locally; forced off on tightbucket.com regardless
+DEV_MODE = "false"                   # dev.mjs sets "true" locally; forced off on tightbucket.com / *.workers.dev regardless
 LINKEDIN_API_VERSION = "202509"
 COMMUNITY_FEEDS = '[{"source":"reddit","url":"https://www.reddit.com/r/shopify/search.rss?q=slow+OR+conversion&restrict_sr=1&sort=new","module":"ecom"},{"source":"reddit","url":"https://www.reddit.com/r/SaaS/search.rss?q=churn+OR+onboarding&restrict_sr=1&sort=new","module":"saas"},{"source":"reddit","url":"https://www.reddit.com/r/sales/search.rss?q=spam+OR+deliverability+OR+demo&restrict_sr=1&sort=new","module":"sales"},{"source":"reddit","url":"https://www.reddit.com/r/agency/search.rss?q=clients+OR+leads&restrict_sr=1&sort=new","module":"agency"}]'
 FUNDING_FEEDS = '[]'
+# Quota governor: cross-checks its own meter against Cloudflare analytics every 30 min (secret CF_ANALYTICS_TOKEN,
+# a read-only "Account Analytics: Read" token). Without the token it relies on its own meter.
+CF_ACCOUNT_ID = "ad5b6ab933ddf4c5ea9a2c49cc3c2c30"
+WORKER_NAME = "tightbucket"
+D1_DATABASE_ID = "e7f36b89-4c51-4a81-9390-857ab410f05a"
 # Optional: fill in once each listing is live; the site then links to it (partners page, Whop view, emails).
 # WHOP_APP_URL = "https://whop.com/tightbucket/"
 # CHROME_STORE_URL = "https://chromewebstore.google.com/detail/REPLACE_EXTENSION_ID"
@@ -86,4 +90,5 @@ FUNDING_FEEDS = '[]'
 # Secrets (wrangler secret put NAME; locally in worker/.dev.vars):
 # APP_SECRET, WHOP_WEBHOOK_SECRET, WHOP_API_KEY, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
 # PSI_API_KEY, GEMINI_API_KEY, HUNTER_API_KEY, LINKEDIN_CLIENT_ID, LINKEDIN_CLIENT_SECRET,
+# CF_ANALYTICS_TOKEN (quota governor cross-check; read-only),
 # INTERNAL_API_KEY (only if you ship the Shopify app; same value as its ENGINE_INTERNAL_KEY)

@@ -2,7 +2,7 @@ import type { Env } from "../env";
 import { all, first, getSetting, logError, run } from "../lib/db";
 import { signToken } from "../lib/crypto";
 import { escapeHtml, sqlIn } from "../lib/util";
-import { CLASS_PRIORITY, budgetFor, type MailClass } from "./budget";
+import { CLASS_PRIORITY, mailBudget, type MailClass } from "./budget";
 import { buildMime } from "./mime";
 import { GmailError, sendMime } from "./gmail";
 
@@ -40,12 +40,14 @@ export async function processOutbox(env: Env, max = 25): Promise<{ sent: number;
   const postal = (await getSetting(env, "postal_address")) || "";
 
   const rows = await all<any>(env, "SELECT * FROM outbox WHERE status = 'pending' AND send_after <= datetime('now') ORDER BY priority, id LIMIT ?", max);
+  if (!rows.length) return stats;
+  const budget = await mailBudget(env);
   const blocked = new Set<string>();
   // kill_cold (set by hand or by the bounce-rate gate) must also hold cold mail that is ALREADY queued.
   if ((await getSetting(env, "kill_cold")) === "1") blocked.add("cold");
   for (const m of rows) {
     if (blocked.has(m.class)) { stats.deferred++; continue; }
-    const b = await budgetFor(env, m.class);
+    const b = budget.check(m.class);
     if (!b.ok) { blocked.add(m.class); stats.deferred++; continue; }
     // Marketing mail to other people. The digest goes to the owner's own inbox, so it isn't bulk.
     const bulk = m.class === "cold" || m.class === "nurture";
@@ -75,6 +77,7 @@ export async function processOutbox(env: Env, max = 25): Promise<{ sent: number;
       const sent = await sendMime(env, mime, m.thread_id);
       await run(env, "UPDATE outbox SET status = 'sent', sent_at = datetime('now'), gmail_message_id = ?, thread_id = COALESCE(thread_id, ?) WHERE id = ?", sent.id, sent.threadId, m.id);
       await touchStatus(env, m.touch_id, "sent");
+      budget.record(m.class);
       stats.sent++;
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);

@@ -10,9 +10,10 @@ npm install
 npm run dev        # builds the site, creates worker/.dev.vars, applies local D1 migrations, serves :8787
 ```
 - Site at http://localhost:8787 and cockpit at http://localhost:8787/admin/. Locally `DEV_MODE` is on, so the admin API has no auth.
-- Run the crons by hand: `curl "localhost:8787/__scheduled?cron=0+4+*+*+*"` runs the daily job and `curl "localhost:8787/__scheduled?cron=*/5+*+*+*+*"` runs the 5-minute job (it alternates between the job queue and Gmail).
+- Run the crons by hand: `curl "localhost:8787/__scheduled?cron=0+4+*+*+*"` runs the daily job and `curl "localhost:8787/__scheduled?cron=*+*+*+*+*"` runs the every-minute job (it rotates between the job queue, Gmail and the inbox; add `&time=<ms>` to pick a minute).
+- See what each request costs in D1: `curl localhost:8787/__meter` (dev only; `?reset` clears it). Background: [QUOTAS.md](QUOTAS.md).
 - Workers AI is remote-only. Local dev drops the `[ai]` binding and falls back to Gemini, then to templates. To use AI locally, run `npx wrangler login`, then `npm run dev:ai`.
-- Before every push, run `npm run check` (typecheck, 103 tests, methodology drift) and `node scripts/smoke.mjs http://localhost:8787 --browser`.
+- Before every push, run `npm run check` (typecheck, 114 tests, methodology drift) and `node scripts/smoke.mjs http://localhost:8787 --browser`.
 
 ## 1. Domain, Cloudflare zone, email address (30 min)
 1. **Register `tightbucket.com`** at Cloudflare Registrar (Domain Registration → Register; at-cost pricing). It was unregistered on 2026-10-26, so do this first. Any registrar works if you then point its nameservers at Cloudflare.
@@ -29,8 +30,7 @@ npm run dev        # builds the site, creates worker/.dev.vars, applies local D1
 ```bash
 cd worker
 npx wrangler login
-npx wrangler d1 create tightbucket            # → paste database_id into worker/wrangler.toml
-npx wrangler kv namespace create KV            # → paste id into worker/wrangler.toml
+npx wrangler d1 create tightbucket            # → paste database_id into worker/wrangler.toml (and D1_DATABASE_ID)
 npx wrangler d1 migrations apply tightbucket --remote
 ```
 Fill in every `REPLACE_…` value in `worker/wrangler.toml` `[vars]`. Whop and Access values come from steps 6 and 12. Commit with them still in place if you need to; preflight blocks the deploy, not the commit.
@@ -57,15 +57,24 @@ Set each one with `npx wrangler secret put NAME` (from `worker/`):
 | `GEMINI_API_KEY` | aistudio.google.com → Get API key | Optional LLM fallback |
 | `HUNTER_API_KEY` | hunter.io free plan (50 credits/mo) | Optional (contact enrichment) |
 | `LINKEDIN_CLIENT_ID` / `LINKEDIN_CLIENT_SECRET` | Step 7 | Optional (scheduled posts) |
+| `CF_ANALYTICS_TOKEN` | Cloudflare → My Profile → API Tokens → Create → *Account Analytics: Read* (read-only) | Recommended. The quota governor cross-checks itself against Cloudflare's numbers ([QUOTAS.md](QUOTAS.md)). |
 | `INTERNAL_API_KEY` | `openssl rand -hex 32` | Only if you ship the Shopify app. It must equal that Worker's `ENGINE_INTERNAL_KEY`. |
 
 ## 4. Deploy (5 min)
 - **From your machine:** `npm run deploy`. It runs the build, preflight, remote migrations and `wrangler deploy`. Then run `npm run smoke`.
-- **From GitHub:** push to `main` and `.github/workflows/deploy.yml` runs typecheck, tests, PHP lint, a full build, an end-to-end boot with a headless-browser crawl, then deploy and a production smoke test. Set these in the repo:
+- **From GitHub:** push to `main` and `.github/workflows/deploy.yml` runs typecheck, tests, PHP lint, a full build, remote migrations, deploy and a production smoke test. It's one job of about 3 minutes, held under 400 Actions minutes a month. The headless-browser crawl runs weekly or on demand (Actions → Run workflow → e2e). Set these in the repo:
   - Secrets: `CLOUDFLARE_API_TOKEN` (template *Edit Cloudflare Workers*, plus D1:Edit) and `CLOUDFLARE_ACCOUNT_ID`.
-  - Variables: `SITE_URL=https://tightbucket.com`, `CF_BEACON_TOKEN`, and `DEPLOY_SHOPIFY=true` once step 10 is done.
-  - Create an Environment named `production`. You can require yourself as a reviewer for a manual "approve deploy" gate.
-- Check `https://tightbucket.com/api/health`, which should return `{"ok":true}`.
+  - Variables:
+    - `SITE_URL`: currently `https://tightbucket.attestos.workers.dev`; `https://tightbucket.com` once the domain is live.
+    - `CF_BEACON_TOKEN`.
+    - `PREFLIGHT_PREVIEW=1` while Whop, Gmail and Access are still being set up. Delete it at launch so preflight enforces everything.
+    - `DEPLOY_SHOPIFY=true` once step 10 is done.
+    - Optional `ACTIONS_MINUTES_CAP` (default 400).
+- Check `$SITE_URL/api/health`, which should return `{"ok":true}`.
+- **Pre-launch on workers.dev:** the site is live at `https://tightbucket.attestos.workers.dev` today.
+  - Pricing buttons go to `/pricing?checkout=soon` until the Whop links are filled in.
+  - The cockpit API answers 503 until Cloudflare Access is configured (step 12).
+  - To move to the domain: uncomment `routes` in `worker/wrangler.toml`, set `SITE_URL` there and in the repo variable, then push.
 - **Rollback:** `cd worker && npx wrangler rollback` restores the previous version in seconds. D1 migrations are additive, so older code keeps working.
 
 ## 5. Gmail API (30 min)

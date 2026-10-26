@@ -22,7 +22,7 @@ Everything runs on crons. You show up for about **25 min/day + 45 min/week**, al
 Cause: the refresh token was revoked or expired. That happens after a password change, when you remove app access, or if the OAuth app was left in *Testing* (7-day expiry).
 1. Google Cloud → OAuth consent screen: confirm **In production**.
 2. Cockpit → Health → **Reconnect Gmail** (same account as before).
-3. The outbox resumes within 10 minutes (it runs on every other 5-minute cron). Nothing is lost, because pending mail waits in D1. Transactional mail goes first.
+3. The outbox resumes within 5 minutes (it runs on every fifth minute). Nothing is lost, because pending mail waits in D1. Transactional mail goes first.
 
 ### Whop webhook disabled
 Symptom: Health → Webhooks shows no events for a day while Whop shows sales, or Whop emails you that the endpoint is disabled (this happens after about 72 h of failures).
@@ -52,6 +52,14 @@ Tick **kill_email** in Health. That stops all sending immediately, including tra
 ### "My score is wrong" (customer complaint)
 Open the report. Every finding stores the metric and evidence it was based on. If the check misfired, fix it in `worker/src/audit/checks/`, add a fixture test, and bump `CHECKS_VERSION`. Then re-run the audit from the cockpit and reply with the new link. These complaints are great sources for test cases.
 
+### "Quota" shows amber/red on Health
+Nothing to do: that's the governor working.
+- Background prospecting pauses until it's back under its paced allowance.
+- At 20%, anonymous audits serve cached reports (or "try after 00:00 UTC") and AI falls back to templates.
+- Members are never limited.
+
+To see what's spending, open Cloudflare → D1 → tightbucket → Metrics, or run the same flow locally against `/__meter`. Details: [QUOTAS.md](QUOTAS.md).
+
 ### Rotating secrets
 `APP_SECRET` rotation invalidates **all API keys, unsubscribe links, and the stored Gmail and LinkedIn tokens**. Avoid it unless the secret leaked. If you do rotate: reconnect Gmail and LinkedIn in Health (the outbox pauses safely and Health shows *reauth_needed* until you do), then email Pro/Agency members to get new keys from the Whop app. All other secrets can be rotated freely with `wrangler secret put`.
 
@@ -79,7 +87,7 @@ The plan syncs from the `app_subscriptions/update` webhook *and* on every app lo
 ## Releases
 
 ### Main site and Worker
-Push to `main`. CI runs tests, does an end-to-end boot with a browser crawl, deploys, then smoke-tests production. If production looks broken, run `cd worker && npx wrangler rollback` first and debug second.
+Push to `main`. CI runs tests and a build, deploys, then smoke-tests production. The browser crawl runs every Monday; for a risky change, run the workflow by hand with *e2e* ticked. If production looks broken, run `cd worker && npx wrangler rollback` first and debug second.
 
 ### Chrome extension or WordPress plugin update
 Bump the version (`manifest.json`, or plugin header `Version` + readme `Stable tag`), run `npm run package`, then upload the new zip (Chrome) or `svn cp trunk tags/X.Y.Z` (WordPress). The API they call is versioned (`/api/v1`), so old installs keep working. Never make a breaking change to `/api/v1` or `/api/audit` response fields; add new fields instead.

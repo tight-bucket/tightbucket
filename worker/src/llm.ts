@@ -1,33 +1,52 @@
 import type { Env } from "./env";
-import { sha256Hex } from "./lib/crypto";
+import { meter } from "./lib/db";
+import { canUseAi } from "./lib/quota";
 
 /** LLM with a free-tier fallback chain: Workers AI → Gemini → null (caller uses a template).
- *  Results cached in KV (cheap reads; writes are capped ~1k/day on free plan, so cache selectively). */
+ *  Workers AI is metered in neurons and governed (lib/quota.ts): interactive features (a visitor's audit summary, a reply
+ *  draft for a real email) may use the whole 20% AI budget (2,000 neurons/day); background features (monitor summaries,
+ *  community suggestions, content drafts) half of it, paced over the day. Over budget → Gemini (if keyed) → template.
+ *  No KV cache: KV allows only 1,000 writes/day on the free plan, which isn't worth spending on cache entries. */
 export interface LlmOptions {
   system: string;
   prompt: string;
   maxTokens?: number;
   temperature?: number;
-  cache?: boolean;          // default false: KV writes are scarce
-  cacheTtl?: number;        // seconds
+  priority?: "interactive" | "background"; // default "background": the cautious choice
 }
 
+/** Neurons per million tokens (Workers AI pricing). Unknown models are assumed to cost like the priciest common one. */
+const RATES: Record<string, [number, number]> = {
+  "@cf/meta/llama-3.1-8b-instruct-fp8-fast": [4119, 34868],
+  "@cf/meta/llama-3.2-3b-instruct": [4625, 30475],
+  "@cf/meta/llama-3.2-1b-instruct": [2457, 18252],
+  "@cf/ibm-granite/granite-4.0-h-micro": [1542, 10158],
+  "@cf/meta/llama-3.1-8b-instruct": [25608, 75147],
+};
+export const neuronsFor = (model: string, inTok: number, outTok: number) => {
+  const [i, o] = RATES[model] ?? [25608, 75147];
+  return (inTok * i + outTok * o) / 1e6;
+};
+const approxTokens = (s: string) => Math.ceil(s.length / 4);
+
 export async function generate(env: Env, o: LlmOptions): Promise<string | null> {
-  const key = o.cache ? `llm:${await sha256Hex(o.system + "\n" + o.prompt)}` : null;
-  if (key) {
-    const hit = await env.KV.get(key);
-    if (hit) return hit;
-  }
   let out: string | null = null;
-  if (env.AI) {
+  const maxTokens = o.maxTokens ?? 400;
+  const inTok = approxTokens(o.system) + approxTokens(o.prompt) + 20;
+  if (env.AI && (await canUseAi(env, neuronsFor(env.LLM_MODEL, inTok, maxTokens), o.priority ?? "background"))) {
     try {
       const r: any = await (env.AI as any).run(env.LLM_MODEL, {
         messages: [{ role: "system", content: o.system }, { role: "user", content: o.prompt }],
-        max_tokens: o.maxTokens ?? 400,
+        max_tokens: maxTokens,
         temperature: o.temperature ?? 0.3,
       });
       out = (r?.response ?? "").trim() || null;
-    } catch (e) { console.warn("workers-ai failed", String(e)); }
+      const u = r?.usage;
+      meter.neurons += neuronsFor(env.LLM_MODEL, Number(u?.prompt_tokens) || inTok, Number(u?.completion_tokens) || approxTokens(out ?? ""));
+    } catch (e) {
+      meter.neurons += neuronsFor(env.LLM_MODEL, inTok, 0); // a failed call may still have been billed for input
+      console.warn("workers-ai failed", String(e));
+    }
   }
   if (!out && env.GEMINI_API_KEY) {
     try {
@@ -37,7 +56,7 @@ export async function generate(env: Env, o: LlmOptions): Promise<string | null> 
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: o.system }] },
           contents: [{ role: "user", parts: [{ text: o.prompt }] }],
-          generationConfig: { maxOutputTokens: o.maxTokens ?? 400, temperature: o.temperature ?? 0.3 },
+          generationConfig: { maxOutputTokens: maxTokens, temperature: o.temperature ?? 0.3 },
         }),
         signal: AbortSignal.timeout(20000),
       });
@@ -47,17 +66,17 @@ export async function generate(env: Env, o: LlmOptions): Promise<string | null> 
       }
     } catch (e) { console.warn("gemini failed", String(e)); }
   }
-  if (out && key) await env.KV.put(key, out, { expirationTtl: o.cacheTtl ?? 60 * 60 * 24 * 7 });
   return out;
 }
 
 /** Constrained classification: returns one of `labels` or the fallback. */
-export async function classify<L extends string>(env: Env, text: string, labels: readonly L[], instructions: string, fallback: L): Promise<L> {
+export async function classify<L extends string>(env: Env, text: string, labels: readonly L[], instructions: string, fallback: L, priority: "interactive" | "background" = "interactive"): Promise<L> {
   const out = await generate(env, {
     system: `You are a strict classifier. ${instructions}\nAnswer with exactly one label from: ${labels.join(", ")}. No other words.`,
-    prompt: text.slice(0, 4000),
+    prompt: text.slice(0, 2000), // the opening of a message decides its class; longer input only costs neurons
     maxTokens: 10,
     temperature: 0,
+    priority,
   });
   const norm = (out ?? "").toLowerCase().replace(/[^a-z_]/g, "");
   return (labels.find((l) => norm === l || norm.startsWith(l)) ?? fallback) as L;

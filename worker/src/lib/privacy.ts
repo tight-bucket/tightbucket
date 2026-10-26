@@ -79,15 +79,19 @@ export async function retentionSweep(env: Env) {
   const cutoffDay = new Date(Date.now() - RETENTION.ipCountersDays * 86400_000).toISOString().slice(0, 10);
   out.ipCounters = changes(await run(env, "DELETE FROM usage WHERE key LIKE 'ip:%' AND period < ?", cutoffDay));
   // Reports older than 24 months, unless a monitor still points at the domain.
-  // Same 200-row batch selected twice by an identical subquery (no bound IN-list: D1 allows 100 params max).
-  // Findings first: they reference audits.
+  // Findings live on the audit row, so one delete removes everything (≤200/day keeps it inside the write budget).
   const batch = `SELECT a.id FROM audits a WHERE a.created_at < datetime('now', ?1)
     AND NOT EXISTS (SELECT 1 FROM monitors m WHERE m.domain = a.domain AND m.active = 1) ORDER BY a.id LIMIT 200`;
-  const age = `-${RETENTION.reportsMonths} months`;
-  await run(env, `DELETE FROM findings WHERE audit_id IN (${batch})`, age);
-  out.reports = changes(await run(env, `DELETE FROM audits WHERE id IN (${batch})`, age));
+  out.reports = changes(await run(env, `DELETE FROM audits WHERE id IN (${batch})`, `-${RETENTION.reportsMonths} months`));
+  // Prospect audits nobody ever opened are pruned after 90 days: they're regenerated on demand, and this keeps
+  // storage flat at ~0.1 GB no matter how long the pipeline runs (20% of D1's 5 GB = 1 GB).
+  out.staleProspects = changes(await run(env, `DELETE FROM audits WHERE id IN (SELECT id FROM audits
+    WHERE created_at < datetime('now','-90 days') AND source = 'auto' AND opened_at IS NULL ORDER BY id LIMIT 300)`));
   out.errors = changes(await run(env, "DELETE FROM errors WHERE at < datetime('now', ?)", `-${RETENTION.errorsDays} days`));
-  out.mailBodies = changes(await run(env, "UPDATE outbox SET body_text = '', body_html = NULL WHERE status != 'pending' AND body_text != '' AND created_at < datetime('now', ?)", `-${RETENTION.sentMailBodyDays} days`));
+  // A 3-day window on idx_outbox_sent(status, sent_at) instead of a full-table scan that grows forever.
+  out.mailBodies = changes(await run(env, `UPDATE outbox SET body_text = '', body_html = NULL WHERE status = 'sent'
+    AND sent_at BETWEEN datetime('now', ?) AND datetime('now', ?) AND body_text != ''`, `-${RETENTION.sentMailBodyDays + 3} days`, `-${RETENTION.sentMailBodyDays} days`));
+  out.quotaRows = changes(await run(env, "DELETE FROM quota_daily WHERE day < date('now','-400 days')"));
   out.webhookPayloads = changes(await run(env, "UPDATE events SET payload_json = NULL WHERE payload_json IS NOT NULL AND received_at < datetime('now', ?)", `-${RETENTION.webhookPayloadDays} days`));
   return out;
 }

@@ -43,8 +43,8 @@ export async function pollInbox(env: Env, max = 15): Promise<number> {
         await run(env, "INSERT OR IGNORE INTO email_threads (gmail_message_id, gmail_thread_id, from_email, subject, status) VALUES (?, ?, ?, ?, 'skipped')", id, m.threadId, from, m.headers.subject || "");
         continue;
       }
-      const contact = await first<{ id: number; company_id: number }>(env, "SELECT id, company_id FROM contacts WHERE email = ?", from);
-      const member = await first<{ id: number }>(env, "SELECT id FROM members WHERE email = ?", from);
+      const contact = await first<{ id: number; company_id: number }>(env, "SELECT id, company_id FROM contacts WHERE lower(email) = ?", from.toLowerCase());
+      const member = await first<{ id: number }>(env, "SELECT id FROM members WHERE lower(email) = ?", from.toLowerCase());
       const known = contact || member || (await first(env, "SELECT 1 FROM outbox WHERE to_email = ? AND status = 'sent'", from));
       if (!known) { // not a reply to us: leave for the human, don't spend LLM calls
         await run(env, "INSERT OR IGNORE INTO email_threads (gmail_message_id, gmail_thread_id, from_email, subject, snippet, status) VALUES (?, ?, ?, ?, ?, 'skipped')", id, m.threadId, from, m.headers.subject || "", m.snippet);
@@ -105,6 +105,7 @@ async function draftForHuman(env: Env, x: Parameters<typeof act>[1], vars: Recor
     system: `You draft short, friendly, plain-text email replies for ${env.OWNER_NAME} of ${BRAND.name} (website leak audits; Free/Pro/Agency plans on Whop; fixed-price Fix Sprints). Max 80 words. No invented facts or prices. Sign as ${env.OWNER_NAME}.`,
     prompt: `Intent: ${x.intent}\nKnown report link: ${vars.reportUrl ?? "none"}\nTheir message (snippet): ${x.snippet}`,
     maxTokens: 220,
+    priority: "interactive", // a real person is waiting on this reply
   })) ?? fill(REPLY_FALLBACK[x.intent] ?? REPLY_FALLBACK.question, vars);
   let draftId: string | null = null;
   try {
