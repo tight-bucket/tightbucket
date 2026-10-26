@@ -66,7 +66,7 @@ if (flag("--set")) {
   const put = (name, value) => execFileSync("npx", ["wrangler", "secret", "put", name], { cwd: join(ROOT, "worker"), input: value, stdio: ["pipe", "inherit", "inherit"] });
   put("OWNER_PASSWORD_HASH", hash);
   if (noTotp) {
-    try { execFileSync("npx", ["wrangler", "secret", "delete", "OWNER_TOTP_SECRET", "--force"], { cwd: join(ROOT, "worker"), stdio: ["ignore", "inherit", "inherit"] }); }
+    try { execFileSync("npx", ["wrangler", "secret", "delete", "OWNER_TOTP_SECRET"], { cwd: join(ROOT, "worker"), input: "y\n", stdio: ["pipe", "inherit", "inherit"] }); }
     catch { console.log("(OWNER_TOTP_SECRET was not set)"); }
     console.log("\n✓ OWNER_PASSWORD_HASH set, authenticator removed: password-only login (live within seconds; old sessions are signed out).");
   } else {
