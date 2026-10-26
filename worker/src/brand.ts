@@ -12,13 +12,15 @@ export const bandClass = (score: number) => `band-${band(score).label.split(" ")
 export const scoreColor = (score: number) => band(score).color;
 export const auditName = (m: Module) => BRAND.modules[m].audit;
 
-/** Bucket mark (same geometry as brand/mark.svg; a test keeps them in sync). */
-export const MARK_PATHS = {
-  handle: "M17 23 C17 5 47 5 47 23",
-  body: "M10.5 26 H53.5 L48.2 54.5 Q47.4 58.5 43.4 58.5 H20.6 Q16.6 58.5 15.8 54.5 Z",
-  check: "M23.5 41.5 L29.8 47.8 L41.5 35",
-};
-export function markSvg(size = 28, o: { ink?: string; body?: string; check?: string } = {}) {
-  const ink = o.ink ?? BRAND.colors.ink, body = o.body ?? BRAND.colors.brand, check = o.check ?? "#FFFFFF";
-  return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true"><path d="${MARK_PATHS.handle}" fill="none" stroke="${ink}" stroke-width="4.5" stroke-linecap="round"/><path d="${MARK_PATHS.body}" fill="${body}"/><rect x="7" y="20" width="50" height="8" rx="4" fill="${ink}"/><path d="${MARK_PATHS.check}" fill="none" stroke="${check}" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+type MarkColors = { ink: string; body: string; body2: string; check: string };
+let markSeq = 0;
+/** Bucket mark inner SVG (64-unit box) from the single template in brand/brand.json. Unique gradient id per call. */
+export function markInner(palette: keyof typeof BRAND.mark.palettes | MarkColors = "light", detail = true): string {
+  const c: MarkColors = typeof palette === "string" ? BRAND.mark.palettes[palette] : palette;
+  const gid = `tbm${++markSeq}`;
+  return BRAND.mark.template.replace("{detail}", detail ? BRAND.mark.detail : "").replaceAll("{gid}", gid)
+    .replaceAll("{ink}", c.ink).replaceAll("{body}", c.body).replaceAll("{body2}", c.body2).replaceAll("{check}", c.check);
+}
+export function markSvg(size = 28, palette: keyof typeof BRAND.mark.palettes = "light") {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true">${markInner(palette, size >= 48)}</svg>`;
 }

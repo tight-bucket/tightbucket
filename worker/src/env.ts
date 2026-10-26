@@ -26,8 +26,11 @@ export interface Env {
   WHOP_CHECKOUT_AGENCY: string;
   WHOP_CHECKOUT_SPRINT: string;
   WHOP_APP_URL?: string;
+  /** Your Whop store page (whop.com/<company>). Every "Visit the store" link goes through /go/whop to this. */
+  WHOP_STORE_URL?: string;
   CHROME_STORE_URL?: string;
   SHOPIFY_LISTING_URL?: string;
+  WORDPRESS_PLUGIN_URL?: string;
   ACCESS_TEAM_DOMAIN: string;
   ACCESS_AUD: string;
   DEV_MODE?: string;
@@ -42,6 +45,9 @@ export interface Env {
 
   // secrets
   APP_SECRET: string;
+  /** Built-in cockpit login (scripts/owner-login.mjs). Optional if Cloudflare Access is used instead. */
+  OWNER_PASSWORD_HASH?: string;
+  OWNER_TOTP_SECRET?: string;
   WHOP_WEBHOOK_SECRET: string;
   WHOP_API_KEY?: string;
   GOOGLE_CLIENT_ID?: string;
@@ -56,6 +62,8 @@ export interface Env {
   /** Workers Rate Limiting binding ([[ratelimits]] EDGE_RL). In-memory at the edge, costs no D1 writes.
    *  Optional: if it's missing (older wrangler, tests) the D1 per-IP limits still apply. */
   EDGE_RL?: { limit(o: { key: string }): Promise<{ success: boolean }> };
+  /** Owner-login burst guard ([[ratelimits]] LOGIN_RL): 5 attempts/min per IP, in-memory. */
+  LOGIN_RL?: { limit(o: { key: string }): Promise<{ success: boolean }> };
 }
 
 export const isDev = (env: Env) => env.DEV_MODE === "true";

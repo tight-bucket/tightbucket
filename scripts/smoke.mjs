@@ -45,9 +45,12 @@ if (browser) {
   for (const u of [...urls, `${base}/admin/`]) {
     const p = await b.newPage();
     const errs = [];
-    p.on("console", (m) => { if (m.type() === "error" && !/favicon|404 \(Not Found\)/.test(m.text())) errs.push(m.text()); });
+    const isAdmin = u.endsWith("/admin/");
+    // The cockpit probes /admin/api/me first; 401 there is the expected "show the sign-in form" answer.
+    p.on("console", (m) => { if (m.type() === "error" && !/favicon|404 \(Not Found\)/.test(m.text()) && !(isAdmin && /401/.test(m.text()))) errs.push(m.text()); });
     p.on("pageerror", (e) => errs.push(e.message));
     await p.goto(u, { waitUntil: "networkidle" }).catch((e) => errs.push(e.message));
+    if (isAdmin && !(await p.locator("#login").isVisible().catch(() => false)) && !(await p.locator("#tabs").isVisible().catch(() => false))) errs.push("cockpit showed neither the sign-in form nor the tabs");
     ok(!errs.length, `browser: ${u.replace(base, "") || "/"}${errs.length ? `  ${errs[0].slice(0, 120)}` : ""}`);
     await p.close();
   }

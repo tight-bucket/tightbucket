@@ -2,31 +2,38 @@ import type { Env } from "../env";
 import { isDev } from "../env";
 import { verifyJwt } from "../lib/jwt";
 import { HttpError } from "../lib/http";
+import { ownerLoginConfigured, readCookie, readSession } from "./owner-auth";
 
-/** Cloudflare Access (Zero Trust, free ≤50 users) protects /admin/* at the edge.
- *  Defence in depth: the Worker ALSO verifies the Access JWT on every admin API call. */
-export async function requireAdmin(req: Request, env: Env): Promise<{ email: string }> {
-  const token = req.headers.get("cf-access-jwt-assertion") || cookie(req, "CF_Authorization");
-  if (!token) {
-    if (isDev(env)) return { email: env.OWNER_EMAIL };
-    if (!env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD || /REPLACE/.test(env.ACCESS_TEAM_DOMAIN + env.ACCESS_AUD)) throw new HttpError(503, "Cloudflare Access is not configured (ACCESS_TEAM_DOMAIN / ACCESS_AUD)");
-    throw new HttpError(401, "Cloudflare Access required");
-  }
-  try {
-    const p = await verifyJwt<{ email?: string }>(token, {
-      jwksUrl: `https://${env.ACCESS_TEAM_DOMAIN}/cdn-cgi/access/certs`,
-      alg: "RS256",
-      issuer: `https://${env.ACCESS_TEAM_DOMAIN}`,
-      audience: env.ACCESS_AUD,
-    });
-    return { email: p.email || "" };
-  } catch (e) {
-    throw new HttpError(403, `Access token rejected: ${e instanceof Error ? e.message : "error"}`);
-  }
-}
+export type AdminIdentity = { email: string; method: "owner-login" | "cloudflare-access" | "dev" };
 
-function cookie(req: Request, name: string): string | null {
-  const m = (req.headers.get("cookie") || "").match(new RegExp(`(?:^|;\\s*)${name}=([^;]+)`));
-  if (!m) return null;
-  try { return decodeURIComponent(m[1]); } catch { return m[1]; } // malformed %-escape → let JWT verification reject it
+const accessConfigured = (env: Env) =>
+  !!env.ACCESS_TEAM_DOMAIN && !!env.ACCESS_AUD && !/REPLACE/.test(env.ACCESS_TEAM_DOMAIN + env.ACCESS_AUD);
+
+/** Who may call /admin/api/*. Accepted, in order:
+ *   1. Built-in owner login session cookie (password + authenticator code), see owner-auth.ts
+ *   2. Cloudflare Access JWT (optional alternative, free ≤50 users), verified here as well as at the edge
+ *   3. Local dev with no owner login configured (never on a production host) */
+export async function requireAdmin(req: Request, env: Env): Promise<AdminIdentity> {
+  if (await readSession(req, env)) return { email: env.OWNER_EMAIL, method: "owner-login" };
+
+  const token = req.headers.get("cf-access-jwt-assertion") || readCookie(req, "CF_Authorization");
+  if (token && accessConfigured(env)) {
+    try {
+      const p = await verifyJwt<{ email?: string }>(token, {
+        jwksUrl: `https://${env.ACCESS_TEAM_DOMAIN}/cdn-cgi/access/certs`,
+        alg: "RS256",
+        issuer: `https://${env.ACCESS_TEAM_DOMAIN}`,
+        audience: env.ACCESS_AUD,
+      });
+      return { email: p.email || "", method: "cloudflare-access" };
+    } catch (e) {
+      throw new HttpError(403, `Access token rejected: ${e instanceof Error ? e.message : "error"}`);
+    }
+  }
+  // Local dev skips sign-in only while no owner login is configured (set one in .dev.vars to test the real flow).
+  if (isDev(env) && !ownerLoginConfigured(env)) return { email: env.OWNER_EMAIL, method: "dev" };
+  if (!ownerLoginConfigured(env) && !accessConfigured(env)) {
+    throw new HttpError(503, "Owner login is not configured. Run `node scripts/owner-login.mjs`, then set OWNER_PASSWORD_HASH and OWNER_TOTP_SECRET.");
+  }
+  throw new HttpError(401, "Sign in required", { login: ownerLoginConfigured(env) });
 }

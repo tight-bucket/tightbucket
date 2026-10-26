@@ -39,6 +39,14 @@ namespace_id = "1001"
   limit = 30
   period = 60
 
+# Cockpit owner login: 5 attempts per minute per IP (plus an escalating lockout stored in D1).
+[[ratelimits]]
+name = "LOGIN_RL"
+namespace_id = "1002"
+  [ratelimits.simple]
+  limit = 5
+  period = 60
+
 [[d1_databases]]
 binding = "DB"
 database_name = "tightbucket"
@@ -68,6 +76,9 @@ WHOP_JWKS_URL = "https://api.whop.com/.well-known/jwks.json"
 WHOP_APP_ID = "REPLACE_WITH_WHOP_APP_ID"
 WHOP_PLAN_MAP = '{"REPLACE_plan_FREE":"free","REPLACE_plan_PRO":"pro","REPLACE_plan_AGENCY":"agency"}'
 WHOP_FREE_URL = "https://whop.com/REPLACE_tightbucket/leak-monitor-free"
+# Your Whop store page. Swap this one value when the store exists; every "Visit the store" link (site, emails,
+# Whop app, downloads page) goes through /go/whop and follows it. Until then those links open /pricing.
+WHOP_STORE_URL = "https://whop.com/REPLACE_tightbucket/"
 WHOP_CHECKOUT_PRO = "https://whop.com/checkout/REPLACE_plan_PRO"
 WHOP_CHECKOUT_AGENCY = "https://whop.com/checkout/REPLACE_plan_AGENCY"
 WHOP_CHECKOUT_SPRINT = "https://whop.com/checkout/REPLACE_plan_SPRINT"
@@ -86,9 +97,10 @@ D1_DATABASE_ID = "e7f36b89-4c51-4a81-9390-857ab410f05a"
 # WHOP_APP_URL = "https://whop.com/tightbucket/"
 # CHROME_STORE_URL = "https://chromewebstore.google.com/detail/REPLACE_EXTENSION_ID"
 # SHOPIFY_LISTING_URL = "https://apps.shopify.com/tightbucket"
+# WORDPRESS_PLUGIN_URL = "https://wordpress.org/plugins/tightbucket-leak-monitor/"  # once approved on WordPress.org
 
 # Secrets (wrangler secret put NAME; locally in worker/.dev.vars):
-# APP_SECRET, WHOP_WEBHOOK_SECRET, WHOP_API_KEY, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
+# APP_SECRET, OWNER_PASSWORD_HASH, OWNER_TOTP_SECRET, WHOP_WEBHOOK_SECRET, WHOP_API_KEY, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
 # PSI_API_KEY, GEMINI_API_KEY, HUNTER_API_KEY, LINKEDIN_CLIENT_ID, LINKEDIN_CLIENT_SECRET,
 # CF_ANALYTICS_TOKEN (quota governor cross-check; read-only),
 # INTERNAL_API_KEY (only if you ship the Shopify app; same value as its ENGINE_INTERNAL_KEY)

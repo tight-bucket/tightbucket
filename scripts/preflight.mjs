@@ -20,7 +20,7 @@ const v = (k) => toml.match(new RegExp(`^${k}\\s*=\\s*"([^"]*)"`, "m"))?.[1];
 const placeholders = [...toml.matchAll(/^([A-Z_a-z]+)\s*=.*REPLACE/gm)].map((m) => m[1]);
 const infra = placeholders.filter((k) => ["database_id", "id", "SITE_URL", "CF_ACCOUNT_ID", "D1_DATABASE_ID"].includes(k));
 if (infra.length) fail(`worker/wrangler.toml infrastructure placeholders: ${infra.join(", ")}`);
-const launch = placeholders.filter((k) => !infra.includes(k));
+const launch = placeholders.filter((k) => !infra.includes(k) && !k.startsWith("ACCESS_")); // Access is optional (built-in owner login)
 if (launch.length) (ci || preview ? warn : fail)(`worker/wrangler.toml launch placeholders${preview ? " (preview deploy)" : ""}: ${launch.join(", ")}`);
 // Quota hygiene: free plan = 5 cron triggers per ACCOUNT (shared with other Workers); KV writes are scarce (1k/day).
 const crons = toml.match(/^crons\s*=\s*\[([^\]]*)\]/m)?.[1].split(",").filter((c) => c.trim()).length ?? 0;
@@ -42,6 +42,12 @@ try {
   if (!/Content-Security-Policy/.test(headers)) fail("dist/_headers has no CSP");
   const ogCount = (await readdir(join(root, "dist/og/score"))).length;
   if (ogCount < 404) fail(`dist/og/score has ${ogCount} images (expected 404). Did you build with FAST_BUILD=1?`);
+  const zips = (await readdir(join(root, "dist/downloads"))).filter((f) => f.endsWith(".zip"));
+  if (zips.length < 2) fail(`dist/downloads has ${zips.length} zip(s); expected the Chrome extension and WordPress plugin`);
+  for (const d of ["shots", "covers", "promo"]) if (!(await readdir(join(root, "dist", d))).length) fail(`dist/${d}/ is empty (apps/web/static not copied?)`);
+  for (const p of ["products.html", "downloads.html", "guides.html", "tools.html", "guides/getting-started.html"]) await stat(join(root, "dist", p)).catch(() => fail(`dist/${p} missing`));
+  const pdfs = await readdir(join(root, "dist/downloads/guides")).catch(() => []);
+  if (!pdfs.includes("manual.pdf")) warn("guide PDFs missing: run node scripts/guides-pdf.mjs against a local build, then rebuild");
 } catch (e) { fail(`dist/ missing or incomplete (${e.code || e.message}); run npm run build:web`); }
 
 // No inline handlers anywhere the CSP applies.
@@ -66,6 +72,10 @@ if (!ci) {
     const have = new Set(JSON.parse(out).map((s) => s.name));
     if (!have.has("APP_SECRET")) fail("secret APP_SECRET not set (npx wrangler secret put APP_SECRET)");
     for (const s of ["WHOP_WEBHOOK_SECRET", "WHOP_API_KEY", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"]) if (!have.has(s)) (preview ? warn : fail)(`secret ${s} not set (npx wrangler secret put ${s})`);
+    const ownerLogin = have.has("OWNER_PASSWORD_HASH") && have.has("OWNER_TOTP_SECRET");
+    const access = !!(v("ACCESS_TEAM_DOMAIN") && v("ACCESS_AUD") && !/REPLACE/.test(v("ACCESS_AUD")));
+    if (!ownerLogin && !access) fail("no cockpit login configured: run `node scripts/owner-login.mjs --set` (or configure Cloudflare Access). /admin answers 503 until then");
+    else if (have.has("OWNER_PASSWORD_HASH") !== have.has("OWNER_TOTP_SECRET")) fail("owner login half-configured: OWNER_PASSWORD_HASH and OWNER_TOTP_SECRET must both be set (re-run owner-login.mjs --set)");
     if (!have.has("CF_ANALYTICS_TOKEN")) warn("optional secret CF_ANALYTICS_TOKEN not set: the quota governor will rely on its own meter only");
     for (const s of ["PSI_API_KEY", "GEMINI_API_KEY", "HUNTER_API_KEY", "LINKEDIN_CLIENT_ID", "LINKEDIN_CLIENT_SECRET"]) if (!have.has(s)) warn(`optional secret ${s} not set`);
   } catch { warn("could not list Cloudflare secrets (run `npx wrangler login`), skipped"); }

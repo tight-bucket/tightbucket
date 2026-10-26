@@ -6,7 +6,7 @@ import { verifyIdToken, exchangeToken, isFresh, signIdTokenForTest } from "../..
 import { normalizeUrl } from "../src/lib/util";
 import { fetchPage, safeTarget } from "../src/audit/fetchPage";
 import { cspFor, assertSameOrigin, isProdHost, secure } from "../src/lib/security";
-import { BRAND, band, MARK_PATHS } from "../src/brand";
+import { BRAND, band, markInner } from "../src/brand";
 import { COLD, FOLLOWUPS, LINKEDIN_MSG } from "../src/outreach";
 import { ONBOARDING, TRANSACTIONAL, REPLY_FALLBACK } from "../src/mail/templates";
 import { badgeSvg } from "../src/growth/badge";
@@ -112,9 +112,10 @@ describe("security headers & CSRF", () => {
 
 describe("brand consistency", () => {
   const root = join(__dirname, "../..");
-  it("Worker mark paths match brand/mark.svg", () => {
+  it("brand/mark.svg is generated from the single mark template the Worker renders", () => {
     const svg = readFileSync(join(root, "brand/mark.svg"), "utf8");
-    for (const d of Object.values(MARK_PATHS)) expect(svg).toContain(d);
+    const geometry = markInner("light").replace(/id="[^"]+"|url\(#[^)]+\)/g, "");
+    for (const d of geometry.match(/ d="[^"]+"/g)!) expect(svg).toContain(d.trim());
   });
   it("score bands follow brand.json", () => {
     expect(band(95).label).toBe("Watertight");

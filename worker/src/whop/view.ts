@@ -27,7 +27,9 @@ export async function whopApp(req: Request, env: Env, path: string): Promise<Res
   const seg = path.replace(/^\/whop\/?/, "").split("/").filter(Boolean);
 
   // Seller dashboard → point at our own cockpit (Access-protected)
-  if (seg[0] === "dashboard") return html(layout(env, { title: "Dashboard", noindex: true, body: `<div class="card">Seller tools live in the cockpit: <a target="_blank" href="${env.SITE_URL}/admin/">${env.SITE_URL}/admin/</a></div>` }));
+  if (seg[0] === "dashboard") return html(layout(env, { title: "Seller dashboard", noindex: true, navCta: false, body: `<div class="card"><h1 style="margin:0 0 6px;font-size:24px">Seller tools live in your cockpit</h1>
+<p class="muted">Members, revenue, outreach, inbox, content and quota health are all in the TightBucket cockpit (owner sign-in with password + authenticator code).</p>
+<p><a class="btn" target="_blank" rel="noopener" href="${env.SITE_URL}/admin/">Open the cockpit</a> <a class="btn alt" target="_blank" rel="noopener" href="${env.SITE_URL}/products">View products</a></p></div>` }));
 
   // State-changing posts must come from our own page (through the Whop proxy or directly), never from a
   // third-party site riding on the user's Whop session (CSRF).
@@ -162,32 +164,66 @@ async function dashboard(env: Env, m: Member, expId: string, qs: URLSearchParams
   const scorePill = (n: number | null) => n == null ? `<span class="small muted">pending</span>` : `<span class="band ${bandClass(n)}" style="font-size:12px;padding:3px 10px">${n} · ${escapeHtml(band(n).label)}</span>`;
   const upgradeKey = ent.plan === "pro" ? "agency" : "pro";
 
-  const body = `${msg}
-<div class="card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
-  <div><div class="small muted">Your plan</div><div style="font-family:var(--display);font-size:24px">${planName}</div>
-  <div class="small">${ent.auditsUsed}/${ent.auditsPerPeriod} audits this ${ent.period} · ${ent.monitorsUsed}/${ent.monitorsAllowed} monitored sites</div></div>
-  ${ent.plan !== "agency" ? `<a class="btn" target="_blank" rel="noopener" href="${env.SITE_URL}/go/${upgradeKey}?src=whop-app">Upgrade to ${upgradeKey === "pro" ? "Pro" : "Agency"}</a>` : ""}
-</div>
+  const firstName = (m.name || "").trim().split(/\s+/)[0] || "";
+  const pct = (used: number, total: number) => Math.min(100, Math.round((used / Math.max(1, total)) * 100));
+  const meter = (label: string, used: number, total: number) => `<div class="tbm-meter"><div class="tbm-meter-top"><span>${label}</span><b>${used}<span class="muted">/${total}</span></b></div><div class="tbm-bar"><i style="width:${pct(used, total)}%;${pct(used, total) >= 90 ? "background:var(--leak)" : ""}"></i></div></div>`;
+  const site = env.SITE_URL;
+  const steps = [
+    [audits.length > 0, "Run your first audit", "#audit"],
+    [monitors.length > 0, "Monitor your own site", "#monitors"],
+    [monitors.length > 1, "Add a competitor to compare against", "#monitors"],
+  ] as const;
+  const stepsLeft = steps.filter(([done]) => !done).length;
+  const freebies = BRAND.catalog.filter((c) => c.group === "freebie");
+  const sectionNav = [["audit", "Run audit"], ["monitors", "Sites"], ["reports", "Reports"], ...(ent.whiteLabel ? [["branding", "White-label"]] : []), ...(ent.exports ? [["api", "API"]] : []), ["tools", "Tools"], ["help", "Help"]];
 
-<div class="card">${h2("Run an audit", "About 20 seconds. Every finding comes with its evidence and a one-line fix.")}
+  const body = `<style>
+.tbm-hero{display:grid;grid-template-columns:1.3fr 1fr;gap:20px;align-items:center;background:linear-gradient(135deg,#0B1324,#123B3A);color:#fff;border:0}
+.tbm-hero .muted{color:#9FB3C8}.tbm-plan{display:inline-block;font:12px/1 var(--display);letter-spacing:.06em;text-transform:uppercase;background:#14B8A6;color:#0B1324;padding:6px 10px;border-radius:99px}
+.tbm-hero h1{font:28px/1.15 var(--display);margin:10px 0 6px;color:#fff}.tbm-hero .btn{margin:10px 8px 0 0}
+.tbm-hero .btn.alt{background:transparent;color:#fff;border-color:#335}
+.tbm-meter{margin:0 0 12px}.tbm-meter-top{display:flex;justify-content:space-between;font-size:14px;margin-bottom:6px}.tbm-meter-top .muted{font-weight:400}
+.tbm-bar{height:8px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden}.tbm-bar i{display:block;height:100%;background:#5EEAD4;border-radius:99px}
+.tbm-nav{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 0}.tbm-nav a{font-size:13px;font-weight:700;text-decoration:none;padding:6px 12px;border-radius:99px;background:#fff;border:1px solid var(--line);color:var(--ink)}.tbm-nav a:hover{border-color:var(--brand);color:var(--brand)}
+.tbm-steps{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:8px}.tbm-steps li{display:flex;gap:10px;align-items:center}
+.tbm-steps .dot{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex:none}
+.tbm-steps .done .dot{background:var(--brand);border-color:var(--brand);color:#fff}.tbm-steps .done a{color:var(--muted);text-decoration:line-through}
+.tbm-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}.tbm-tool{display:block;border:1px solid var(--line);border-radius:12px;overflow:hidden;text-decoration:none;color:var(--ink);background:#fff}
+.tbm-tool:hover{border-color:var(--brand)}.tbm-tool img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;background:#0B1324}.tbm-tool div{padding:10px 12px}.tbm-tool b{display:block;font-size:14px}.tbm-tool span{font-size:12px;color:var(--muted)}
+.tbm-help{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}.tbm-help a{display:block;padding:12px 14px;border:1px solid var(--line);border-radius:10px;text-decoration:none;color:var(--ink);font-weight:600}.tbm-help a span{display:block;font-weight:400;font-size:13px;color:var(--muted)}.tbm-help a:hover{border-color:var(--brand)}
+@media (max-width:720px){.tbm-hero{grid-template-columns:1fr}}
+</style>${msg}
+<div class="card tbm-hero">
+  <div><span class="tbm-plan">${planName} plan</span>
+  <h1>${firstName ? `Welcome back, ${escapeHtml(firstName)}` : "Your leak dashboard"}</h1>
+  <p class="muted" style="margin:0">${ent.plan === "agency" ? "White-label reports, 25 client sites and the API." : ent.plan === "pro" ? "Weekly monitoring, exports and the API." : "Instant audits plus a monthly re-check of one site."}</p>
+  ${ent.plan !== "agency" ? `<a class="btn" target="_blank" rel="noopener" href="${site}/go/${upgradeKey}?src=whop-app">Upgrade to ${upgradeKey === "pro" ? "Pro" : "Agency"}</a>` : ""}<a class="btn alt" target="_blank" rel="noopener" href="${site}/guides/member-dashboard">How this works</a></div>
+  <div>${meter(`Audits this ${ent.period}`, ent.auditsUsed, ent.auditsPerPeriod)}${meter("Monitored sites", ent.monitorsUsed, ent.monitorsAllowed)}
+  <p class="small muted" style="margin:0">Billing, receipts and cancellation: <a style="color:#5EEAD4" target="_blank" rel="noopener" href="https://whop.com/@me/settings/memberships">your Whop memberships</a></p></div>
+</div>
+<nav class="tbm-nav" aria-label="Dashboard sections">${sectionNav.map(([id, l]) => `<a href="#${id}">${l}</a>`).join("")}</nav>
+
+${stepsLeft ? `<div class="card">${h2("Get set up", `${steps.length - stepsLeft} of ${steps.length} done. Takes about two minutes.`)}<ol class="tbm-steps">${steps.map(([done, t, href]) => `<li class="${done ? "done" : ""}"><span class="dot">${done ? "✓" : ""}</span><a href="${href}">${t}</a></li>`).join("")}</ol></div>` : ""}
+
+<div class="card" id="audit">${h2("Run an audit", "About 20 seconds. Every finding comes with its evidence and a one-line fix.")}
 <form method="post" action="../api/audit" class="row-gap" data-once>${hidden}
   <input name="url" placeholder="example.com" required aria-label="Website" style="flex:2;min-width:200px"><select name="module" aria-label="Audit type" style="flex:1;min-width:180px">${moduleOpts(m.audience)}</select>
   <button class="btn" type="submit">Check it</button></form></div>
 
-<div class="card">${h2("Monitored sites", `${ent.plan === "pro" || ent.plan === "agency" ? "Re-checked weekly." : "Re-checked monthly (weekly on Pro)."} You only get an email when something changes.`)}
+<div class="card" id="monitors">${h2("Monitored sites", `${ent.plan === "pro" || ent.plan === "agency" ? "Re-checked weekly." : "Re-checked monthly (weekly on Pro)."} You only get an email when something changes.`)}
 ${monitors.length ? monitors.map((x) => `<div class="f" style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap">
   <div><strong>${escapeHtml(x.domain)}</strong> <span class="muted small">${MODULE_LABEL[x.module as Module]}</span><br>
   ${scorePill(x.last_score)} <span class="small muted">last check ${escapeHtml(x.last_run?.slice(0, 10) ?? "pending")}</span>
-  ${x.last_slug ? ` · <a class="small" target="_blank" rel="noopener" href="${env.SITE_URL}/r/${x.last_slug}">report</a>` : ""}</div>
+  ${x.last_slug ? ` · <a class="small" target="_blank" rel="noopener" href="${site}/r/${x.last_slug}">report</a>` : ""}</div>
   <form method="post" action="../api/monitors/delete" data-confirm="Stop monitoring ${escapeHtml(x.domain)}?">${hidden}<input type="hidden" name="id" value="${x.id}"><button class="btn alt sm" type="submit">Remove</button></form></div>`).join("") : `<p class="muted">No sites yet. Add your own first, then a competitor or two.</p>`}
 <form method="post" action="../api/monitors" class="row-gap" style="margin-top:12px">${hidden}
   <input name="url" placeholder="yoursite.com" required aria-label="Website to monitor" style="flex:2;min-width:200px"><select name="module" aria-label="Audit type" style="flex:1;min-width:180px">${moduleOpts(m.audience)}</select><button class="btn" type="submit">Add site</button></form></div>
 
-<div class="card">${h2("Recent reports")}
-${audits.length ? `<div style="overflow:auto"><table><tr><th align="left">Site</th><th align="left">Score</th><th align="left">Audit</th><th align="left">Date</th></tr>${audits.map((a) => `<tr><td><a target="_blank" rel="noopener" href="${env.SITE_URL}/r/${a.slug}">${escapeHtml(a.domain)}</a></td><td>${scorePill(a.score)}</td><td class="small">${MODULE_LABEL[a.module as Module]}</td><td class="small">${escapeHtml(a.created_at.slice(0, 10))}</td></tr>`).join("")}</table></div>` : `<p class="muted">None yet.</p>`}
+<div class="card" id="reports">${h2("Recent reports")}
+${audits.length ? `<div style="overflow:auto"><table><tr><th align="left">Site</th><th align="left">Score</th><th align="left">Audit</th><th align="left">Date</th></tr>${audits.map((a) => `<tr><td><a target="_blank" rel="noopener" href="${site}/r/${a.slug}">${escapeHtml(a.domain)}</a></td><td>${scorePill(a.score)}</td><td class="small">${MODULE_LABEL[a.module as Module]}</td><td class="small">${escapeHtml(a.created_at.slice(0, 10))}</td></tr>`).join("")}</table></div>` : `<p class="muted">None yet. Run your first audit above.</p>`}
 ${ent.exports ? `<p style="margin:14px 0 0"><a class="btn alt sm" href="../api/export.csv">Export CSV</a></p>` : ""}</div>
 
-${ent.whiteLabel ? `<div class="card">${h2("White-label branding", "Reports you run here show your brand instead of ours, with no mention of TightBucket. Send clients the link or print to PDF.")}
+${ent.whiteLabel ? `<div class="card" id="branding">${h2("White-label branding", "Reports you run here show your brand instead of ours, with no mention of TightBucket. Send clients the link or print to PDF.")}
 <form method="post" action="../api/branding" class="grid two" style="gap:10px">${hidden}
 <input name="name" placeholder="Agency name" value="${escapeHtml(branding.name || "")}" required aria-label="Agency name">
 <input name="logoUrl" placeholder="https://youragency.com/logo.png" value="${escapeHtml(branding.logoUrl || "")}" aria-label="Logo URL (https)">
@@ -195,12 +231,24 @@ ${ent.whiteLabel ? `<div class="card">${h2("White-label branding", "Reports you 
 <input name="website" placeholder="https://youragency.com" value="${escapeHtml(branding.website || "")}" aria-label="Website">
 <div><button class="btn" type="submit">Save branding</button></div></form></div>` : ""}
 
-${ent.exports ? `<div class="card">${h2("API key", "For the WordPress plugin, the Chrome extension, or your own scripts.")}<pre>${escapeHtml(await apiKeyFor(env, m.id))}</pre><p class="small muted" style="margin:8px 0 0"><code>POST ${env.SITE_URL}/api/v1/audits</code> with header <code>x-api-key</code>. Keep it secret.</p></div>` : ""}
+${ent.exports ? `<div class="card" id="api">${h2("API key", "For the WordPress plugin, the Chrome extension, or your own scripts.")}<pre>${escapeHtml(await apiKeyFor(env, m.id))}</pre><p class="small muted" style="margin:8px 0 0"><code>POST ${site}/api/v1/audits</code> with header <code>x-api-key</code>. Keep it secret.</p></div>` : ""}
+
+<div class="card" id="tools">${h2("Free tools and downloads", ent.exports ? "Paste your API key into the extension or plugin and their audits count against your plan." : "Use them anywhere. They work without an account.")}
+<div class="tbm-tools">${freebies.map((c) => `<a class="tbm-tool" target="_blank" rel="noopener" href="${site}/downloads#${c.key}"><img loading="lazy" alt="" src="${site}/covers/${c.key}-card.jpg"><div><b>${escapeHtml(c.name)}</b><span>${escapeHtml(c.kicker)}</span></div></a>`).join("")}</div></div>
 
 <div class="card">${h2("Share and earn", "Each person who joins through your link gives you +1 monitored site, up to 10.")}
-<pre>${env.SITE_URL}/?ref=${ref}</pre>
-<p class="small">Prefer cash? Our Whop affiliate program pays 30% recurring: <a target="_blank" rel="noopener" href="${env.SITE_URL}/partners">details</a>.</p>
-<form method="post" action="../api/referral" class="row-gap">${hidden}<input name="code" placeholder="Got a referral code?" aria-label="Referral code" style="flex:1;min-width:180px"><button class="btn alt" type="submit">Apply</button></form></div>`;
+<pre>${site}/?ref=${ref}</pre>
+<p class="small">Prefer cash? Our Whop affiliate program pays 30% recurring: <a target="_blank" rel="noopener" href="${site}/partners">details</a>.</p>
+<form method="post" action="../api/referral" class="row-gap">${hidden}<input name="code" placeholder="Got a referral code?" aria-label="Referral code" style="flex:1;min-width:180px"><button class="btn alt" type="submit">Apply</button></form></div>
+
+<div class="card" id="help">${h2("Help")}
+<div class="tbm-help">
+<a target="_blank" rel="noopener" href="${site}/guides/member-dashboard">Dashboard guide<span>Audits, monitors and reports, with screenshots</span></a>
+${ent.whiteLabel ? `<a target="_blank" rel="noopener" href="${site}/guides/white-label">White-label guide<span>Your brand on client reports</span></a>` : ""}
+<a target="_blank" rel="noopener" href="${site}/guides">All guides and PDF manuals<span>Extension, plugin, Shopify app, free tools</span></a>
+<a target="_blank" rel="noopener" href="${site}/go/sprint?src=whop-app">Fix Sprint<span>We implement your top fixes, from $300</span></a>
+<a href="mailto:${escapeHtml(BRAND.legal.contactEmail)}?subject=Help%20with%20TightBucket">Email support<span>${escapeHtml(BRAND.legal.contactEmail)}</span></a>
+</div></div>`;
   return html(layout(env, { title: `Your dashboard · ${BRAND.name}`, body, noindex: true, scripts: ["report.js"], navCta: false }));
 }
 

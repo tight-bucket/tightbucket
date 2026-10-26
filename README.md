@@ -38,6 +38,10 @@ Everything runs on **one Cloudflare Worker on the free tier**: static site, API,
 
 Referrals: +1 monitor per activated referral (max 10).
 
+![Products](apps/web/static/covers/pro-card.jpg) ![Agency](apps/web/static/covers/agency-card.jpg)
+
+Every product has a cover, an OG image and a square in `apps/web/static/covers/`; store and social art is in `apps/web/static/promo/`; 32 real screenshots are in `apps/web/static/shots/`. All three are generated from the running product (see SETUP §13). Customers find them at `/products`, `/downloads` and `/guides` (8 guides plus a complete PDF manual). The owner's cockpit tour is **[docs/OWNER-MANUAL.md](docs/OWNER-MANUAL.md)** (PDF alongside).
+
 ## Quick start
 ```bash
 npm install
@@ -47,7 +51,7 @@ node scripts/smoke.mjs http://localhost:8787 --browser   # HTTP checks + headles
 npm run package      # store-ready zips + art + listing copy → release/
 npm run deploy       # build → preflight → migrations → deploy (or push to main)
 ```
-Going live: **[docs/SETUP.md](docs/SETUP.md)**. Daily and weekly loops and incident playbooks: **[docs/RUNBOOKS.md](docs/RUNBOOKS.md)**. Brand rules: **[docs/BRAND.md](docs/BRAND.md)**.
+Going live: **[docs/SETUP.md](docs/SETUP.md)**. Daily and weekly loops and incident playbooks: **[docs/RUNBOOKS.md](docs/RUNBOOKS.md)**. Brand rules: **[docs/BRAND.md](docs/BRAND.md)**. Cockpit walkthrough: **[docs/OWNER-MANUAL.md](docs/OWNER-MANUAL.md)**.
 
 ## Repo map
 | Path | What |
@@ -60,9 +64,9 @@ Going live: **[docs/SETUP.md](docs/SETUP.md)**. Daily and weekly loops and incid
 | `worker/src/growth/` | Share cards, badges, compare, programmatic pages, data report, referrals, content drafts |
 | `worker/src/whop/`, `webhooks/` | Whop app iframe (ES256 JWT via JWKS), entitlements, Standard-Webhooks verification and dedupe |
 | `worker/src/lib/` | Security headers/CSP, SSRF guard, body limits, privacy (deletion, opt-outs, retention), crypto |
-| `worker/src/admin/` | Cockpit API behind Cloudflare Access (JWT verified in the Worker too, with a same-origin check) |
+| `worker/src/admin/` | Cockpit API behind the built-in owner login (password + TOTP, lockout, session cookie). Cloudflare Access is optional on top. |
 | `worker/migrations/` | D1 schema 0001–0003 |
-| `apps/web/` | Static site: hub, 4 audit landers, 7 tools, 3 calculators, pricing, partners, benchmarks, methodology, privacy, terms, bot |
+| `apps/web/` | Static site: hub, 4 audit landers, 7 tools, 3 calculators, products, downloads (Chrome/WP zips built at deploy), guides help centre, pricing, partners, benchmarks, methodology, privacy, terms, bot. `static/` holds shots, covers, promo and guide PDFs |
 | `apps/cockpit/` | PWA at `/admin/`: Today, Outreach, Inbox, Community, Content, Gates, Seeds, Privacy, Health |
 | `integrations/chrome-extension/` | MV3 "TightBucket: Website Leak Checker" |
 | `integrations/wordpress-plugin/tightbucket-leak-monitor/` | WordPress.org plugin "TightBucket Leak Monitor" |

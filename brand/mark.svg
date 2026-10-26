@@ -1,6 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="TightBucket"><g transform="translate(0 0) scale(1.0)">
-  <path d="M17 23 C17 5 47 5 47 23" fill="none" stroke="#0B1324" stroke-width="4.5" stroke-linecap="round"/>
-  <path d="M10.5 26 H53.5 L48.2 54.5 Q47.4 58.5 43.4 58.5 H20.6 Q16.6 58.5 15.8 54.5 Z" fill="#0F766E"/>
-  <rect x="7" y="20" width="50" height="8" rx="4" fill="#0B1324"/>
-  <path d="M23.5 41.5 L29.8 47.8 L41.5 35" fill="none" stroke="#FFFFFF" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
-</g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="TightBucket"><g transform="translate(0 0) scale(1.0)"><defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14B8A6"/><stop offset="1" stop-color="#0F766E"/></linearGradient></defs><path d="M18.5 21 C18.5 7 45.5 7 45.5 21" fill="none" stroke="#0B1324" stroke-width="5" stroke-linecap="round"/><path d="M9.8 27 H54.2 L49.5 53.4 Q48.7 58.2 43.8 58.2 H20.2 Q15.3 58.2 14.5 53.4 Z" fill="url(#g1)"/><path d="M10.5 30.5 Q21 34.6 32 31.6 T53.5 30.5 L53 33.6 Q43 37.6 32 34.6 T11 33.6 Z" fill="#FFFFFF" fill-opacity="0.16"/><path d="M16.8 36.5 L18.9 49.6" fill="none" stroke="#FFFFFF" stroke-opacity="0.3" stroke-width="2.4" stroke-linecap="round"/><rect x="6.5" y="18.5" width="51" height="9" rx="4.5" fill="#0B1324"/><path d="M23.8 42.4 L29.9 48.4 L41.4 35.8" fill="none" stroke="#FFFFFF" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/></g></svg>

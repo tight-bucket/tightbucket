@@ -10,10 +10,22 @@ export const C = brand.colors;
 
 export const band = (score) => brand.scoreBands.find((b) => score >= b.min) ?? brand.scoreBands.at(-1);
 
-/** Bucket mark as an SVG <g>, drawn in a 64-unit box. */
-export function markG(x, y, size, { ink = C.ink, body = C.brand, check = "#FFFFFF" } = {}) {
-  const k = size / 64;
-  return `<g transform="translate(${x} ${y}) scale(${k})"><path d="M17 23 C17 5 47 5 47 23" fill="none" stroke="${ink}" stroke-width="4.5" stroke-linecap="round"/><path d="M10.5 26 H53.5 L48.2 54.5 Q47.4 58.5 43.4 58.5 H20.6 Q16.6 58.5 15.8 54.5 Z" fill="${body}"/><rect x="7" y="20" width="50" height="8" rx="4" fill="${ink}"/><path d="M23.5 41.5 L29.8 47.8 L41.5 35" fill="none" stroke="${check}" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+let seq = 0;
+/** Bucket mark inner SVG (64-unit box) from the single template in brand.json. */
+export function markInner(palette = "light", detail = true) {
+  const c = typeof palette === "string" ? brand.mark.palettes[palette] : palette;
+  return brand.mark.template.replace("{detail}", detail ? brand.mark.detail : "").replaceAll("{gid}", `bm${++seq}`)
+    .replaceAll("{ink}", c.ink).replaceAll("{body}", c.body).replaceAll("{body2}", c.body2).replaceAll("{check}", c.check);
+}
+/** Bucket mark as an SVG <g> at (x, y, size). `palette` = "light" | "dark" | "tile" | {ink, body, body2?, check}. Detail auto-off below 48px. */
+export function markG(x, y, size, palette = "light") {
+  const c = typeof palette === "string" ? palette : { ...brand.mark.palettes.light, body2: palette.body, ...palette };
+  return `<g transform="translate(${x} ${y}) scale(${size / 64})">${markInner(c, size >= 48)}</g>`;
+}
+/** App-icon tile (rounded square, teal gradient, white bucket) at (x, y, size). */
+export function tileG(x, y, size) {
+  const id = `bt${++seq}`;
+  return `<g transform="translate(${x} ${y})"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${brand.mark.tile.from}"/><stop offset="1" stop-color="${brand.mark.tile.to}"/></linearGradient></defs><rect width="${size}" height="${size}" rx="${size * 0.22}" fill="url(#${id})"/><g transform="translate(${size * 0.15} ${size * 0.125}) scale(${(size * 0.7) / 64})">${markInner("tile", false)}</g></g>`;
 }
 
 /** Wordmark (font-independent paths) at a given cap size; returns {svg, width}. */

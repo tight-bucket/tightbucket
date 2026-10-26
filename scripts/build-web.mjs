@@ -3,7 +3,9 @@ import { mkdir, writeFile, copyFile, readdir, rm, readFile } from "node:fs/promi
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { SITE, PAGES, NOT_FOUND, AUDITS, TOOLS, CALCS } from "../apps/web/pages.mjs";
-import { brand, markG, BRAND_DIR } from "../brand/index.mjs";
+import { catalogPages, homeProducts } from "../apps/web/catalog-pages.mjs";
+import { buildIntegrationZips } from "./lib/integrations.mjs";
+import { brand, markG, markInner, BRAND_DIR } from "../brand/index.mjs";
 import { png, ogPageSvg, ogScoreSvg, iconSet } from "./brand-assets.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -30,7 +32,7 @@ function jsonLd(page, url) {
 }
 
 const nav = `<a class="skip" href="#main">Skip to content</a><nav class="nav" aria-label="Main"><div class="wrap"><a class="logo" href="/" aria-label="${brand.name} home">${MARK}<span>Tight<b>Bucket</b></span></a>
-<span class="links">${Object.values(brand.modules).map((m) => `<a href="/${m.slug}">${m.short}</a>`).join("")}<a href="/pricing">Pricing</a></span>
+<span class="links"><a href="/products">Products</a><a href="/tools">Free tools</a><a href="/downloads">Downloads</a><a href="/guides">Guides</a><a href="/pricing">Pricing</a></span>
 <a class="btn sm" href="/">Free audit</a></div></nav>`;
 
 const footer = `<footer class="site"><div class="wrap"><div class="cols">
@@ -38,13 +40,14 @@ const footer = `<footer class="site"><div class="wrap"><div class="cols">
 <div><b>Audits</b>${AUDITS.map((a) => `<a href="/${a.slug}">${a.pill}</a>`).join("")}</div>
 <div><b>Free tools</b>${TOOLS.map((t) => `<a href="/${t.slug}">${t.title.split(" (")[0]}</a>`).join("")}</div>
 <div><b>Calculators</b>${CALCS.map((c) => `<a href="/${c.slug}">${c.title}</a>`).join("")}</div>
+<div><b>Products</b><a href="/products">All products</a><a href="/downloads">Free downloads</a><a href="/guides">Guides &amp; manuals</a><a href="/go/whop?src=footer">Store on Whop</a></div>
 <div><b>Company</b><a href="/pricing">Pricing</a><a href="/partners">Partners</a><a href="/benchmarks">Benchmarks</a><a href="/methodology">Methodology</a><a href="mailto:${SITE.contact}">Contact</a></div>
 </div><div class="legal"><span>© ${new Date().getUTCFullYear()} ${brand.legal.entity}</span><span><a style="display:inline" href="/privacy">Privacy</a> · <a style="display:inline" href="/terms">Terms</a> · <a style="display:inline" href="/bot">${brand.botName}</a></span></div></div></footer>`;
 
 function render(page) {
   const url = `${SITE_URL}/${page.slug || ""}`; // clean URLs: /pricing (served from pricing.html)
   const scripts = ["app.js", ...(page.scripts || [])];
-  const og = `${SITE_URL}/og/${page.og || "home"}.png`;
+  const og = page.ogImage ? `${SITE_URL}${page.ogImage}` : `${SITE_URL}/og/${page.og || "home"}.png`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(page.title)}</title><meta name="description" content="${esc(page.description || brand.promise)}">
 <link rel="canonical" href="${url}"><meta name="theme-color" content="${brand.colors.brand}">
@@ -94,6 +97,15 @@ const HEADERS = `/*
   Cache-Control: public, max-age=604800, immutable
 /icons/*
   Cache-Control: public, max-age=604800
+/covers/*
+  Cache-Control: public, max-age=604800
+/shots/*
+  Cache-Control: public, max-age=604800
+/promo/*
+  Cache-Control: public, max-age=604800
+/downloads/*
+  Cache-Control: public, max-age=3600
+  X-Robots-Tag: noindex
 /admin/*
   Cache-Control: no-store
   X-Robots-Tag: noindex
@@ -104,10 +116,17 @@ const t0 = Date.now();
 await mkdir(dist, { recursive: true });
 for (const e of await readdir(dist)) await rm(join(dist, e), { recursive: true, force: true });
 await mkdir(join(dist, "og/score"), { recursive: true });
-for (const p of PAGES) {
+const downloads = await buildIntegrationZips(SITE_URL, join(dist, "downloads"));
+await copyDir(join(root, "apps/web/static"), dist); // shots/, covers/, promo/, downloads/guides/*.pdf
+const ALL = [
+  ...PAGES.map((p) => (p.slug === "" ? { ...p, ogImage: "/promo/og-default-1200x630.jpg", body: p.body.replace('<section><div class="cta-band">', `${homeProducts()}\n<section><div class="cta-band">`) } : p)),
+  ...(await catalogPages({ downloads })),
+];
+for (const p of ALL) {
+  if (p.slug.includes("/")) await mkdir(join(dist, dirname(p.slug)), { recursive: true });
   // pricing.html is served at /pricing (assets html_handling = auto-trailing-slash); /pricing/ 307s to /pricing.
   await writeFile(join(dist, p.slug ? `${p.slug}.html` : "index.html"), render(p));
-  await writeFile(join(dist, "og", `${p.og || (p.slug || "home")}.png`), png(ogPageSvg({ title: p.kind === "hub" ? "Find where your website leaks revenue" : p.body.match(/<h1>([^<]+)<\/h1>/)?.[1] ?? p.title, kicker: p.ogKicker || "Free · no signup · 20 seconds" })));
+  if (!p.ogImage) await writeFile(join(dist, "og", `${p.og || (p.slug || "home")}.png`), png(ogPageSvg({ title: p.kind === "hub" ? "Find where your website leaks revenue" : p.body.match(/<h1>([^<]+)<\/h1>/)?.[1] ?? p.title, kicker: p.ogKicker || "Free · no signup · 20 seconds" })));
 }
 await writeFile(join(dist, "404.html"), render({ slug: "404", title: `Not found | ${brand.name}`, body: NOT_FOUND, noindex: true }));
 // Report share images: one per module × score, so /r/:slug can point og:image at a static PNG.
@@ -118,12 +137,16 @@ await mkdir(join(dist, "brand"), { recursive: true });
 for (const f of ["logo.svg", "logo-on-dark.svg", "mark.svg", "icon.svg"]) await copyFile(join(BRAND_DIR, f), join(dist, "brand", f));
 await copyDir(join(root, "apps/web/assets"), join(dist, "assets"));
 await copyDir(join(root, "apps/cockpit"), join(dist, "admin"));
+{ // cockpit header mark comes from the single brand template too
+  const f = join(dist, "admin/index.html");
+  await writeFile(f, (await readFile(f, "utf8")).replace("<!--MARK-->", `<svg width="28" height="28" viewBox="0 0 64 64" aria-hidden="true">${markInner("dark", false)}</svg>`));
+}
 await writeFile(join(dist, "site.webmanifest"), JSON.stringify({ name: brand.name, short_name: brand.name, description: brand.promise, start_url: "/", display: "browser", theme_color: brand.colors.brand, background_color: "#ffffff", icons: [192, 512].map((s) => ({ src: `/icons/icon-${s}.png`, sizes: `${s}x${s}`, type: "image/png" })) }, null, 2));
 await writeFile(join(dist, "_headers"), HEADERS);
 const today = new Date().toISOString().slice(0, 10);
 await writeFile(join(dist, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${PAGES.filter((p) => !p.noindex).map((p) => `<url><loc>${SITE_URL}/${p.slug || ""}</loc><lastmod>${today}</lastmod></url>`).join("\n")}
+${ALL.filter((p) => !p.noindex).map((p) => `<url><loc>${SITE_URL}/${p.slug || ""}</loc><lastmod>${today}</lastmod></url>`).join("\n")}
 </urlset>`);
 await writeFile(join(dist, "robots.txt"), `User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /r/\nDisallow: /whop/\nDisallow: /u/\nDisallow: /api/\nSitemap: ${SITE_URL}/sitemap.xml\nSitemap: ${SITE_URL}/p/sitemap.xml\n`);
 await writeFile(join(dist, ".well-known-security.txt"), "");
@@ -131,5 +154,5 @@ await mkdir(join(dist, ".well-known"), { recursive: true });
 await writeFile(join(dist, ".well-known/security.txt"), `Contact: mailto:${SITE.contact}\nExpires: ${new Date(Date.now() + 365 * 86400_000).toISOString()}\nPreferred-Languages: en\nCanonical: ${SITE_URL}/.well-known/security.txt\n`);
 await rm(join(dist, ".well-known-security.txt"));
 // llms.txt: concise map for AI assistants (answer-engine visibility)
-await writeFile(join(dist, "llms.txt"), `# ${brand.name}\n> ${brand.tagline} ${brand.promise}\n\n${brand.elevator}\n\n## Audits\n${AUDITS.map((a) => `- [${a.pill}](${SITE_URL}/${a.slug}/): ${a.lede}`).join("\n")}\n\n## Free tools\n${[...TOOLS, ...CALCS].map((t) => `- [${t.title}](${SITE_URL}/${t.slug}/): ${t.lede}`).join("\n")}\n\n## Plans\n${Object.values(brand.products).map((p) => `- ${p.name} (${p.price}): ${p.blurb}`).join("\n")}\n`);
-console.log(`Built ${PAGES.length} pages${FAST ? "" : " + 404 score images"} → dist/ (SITE_URL=${SITE_URL}) in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+await writeFile(join(dist, "llms.txt"), `# ${brand.name}\n> ${brand.tagline} ${brand.promise}\n\n${brand.elevator}\n\n## Audits\n${AUDITS.map((a) => `- [${a.pill}](${SITE_URL}/${a.slug}/): ${a.lede}`).join("\n")}\n\n## Free tools\n${[...TOOLS, ...CALCS].map((t) => `- [${t.title}](${SITE_URL}/${t.slug}/): ${t.lede}`).join("\n")}\n\n## Products\n${brand.catalog.filter((c) => c.group !== "audit").map((c) => `- ${c.name} (${c.price}): ${c.tagline}`).join("\n")}\n\n## Guides\n- [All guides](${SITE_URL}/guides)\n- [Free downloads](${SITE_URL}/downloads)\n\n## Plans\n${Object.values(brand.products).map((p) => `- ${p.name} (${p.price}): ${p.blurb}`).join("\n")}\n`);
+console.log(`Built ${ALL.length} pages + ${downloads.length} download zips${FAST ? "" : " + 404 score images"} → dist/ (SITE_URL=${SITE_URL}) in ${((Date.now() - t0) / 1000).toFixed(1)}s`);

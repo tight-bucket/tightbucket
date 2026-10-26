@@ -1,6 +1,9 @@
 # Copy to worker/.dev.vars for local dev (scripts/dev.mjs does this for you with a random APP_SECRET).
 # Production values are set with: npx wrangler secret put NAME   (see docs/SETUP.md)
 APP_SECRET=change-me-to-32-random-bytes
+# Cockpit owner login (node scripts/owner-login.mjs). Leave empty to skip sign-in locally.
+OWNER_PASSWORD_HASH=
+OWNER_TOTP_SECRET=
 INTERNAL_API_KEY=
 WHOP_WEBHOOK_SECRET=
 WHOP_API_KEY=

@@ -26,44 +26,47 @@ def text_path(text, size, x0, baseline, tracking=0.0):
         x += hmtx[g][0] + tracking * upm
     return pen.getCommands(), x * s
 
-def mark(x, y, size, ink, body, check="#FFFFFF"):
-    """Bucket mark drawn in a 64x64 box, scaled into (x, y, size)."""
-    k = size / 64
-    return f'''<g transform="translate({x} {y}) scale({k})">
-  <path d="M17 23 C17 5 47 5 47 23" fill="none" stroke="{ink}" stroke-width="4.5" stroke-linecap="round"/>
-  <path d="M10.5 26 H53.5 L48.2 54.5 Q47.4 58.5 43.4 58.5 H20.6 Q16.6 58.5 15.8 54.5 Z" fill="{body}"/>
-  <rect x="7" y="20" width="50" height="8" rx="4" fill="{ink}"/>
-  <path d="M23.5 41.5 L29.8 47.8 L41.5 35" fill="none" stroke="{check}" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
-</g>'''
+M = B["mark"]
+_seq = [0]
+def mark(x, y, size, palette="light", detail=None):
+    """Bucket mark from the single template in brand.json, scaled into (x, y, size)."""
+    c = M["palettes"][palette] if isinstance(palette, str) else palette
+    _seq[0] += 1
+    inner = (M["template"].replace("{detail}", M["detail"] if (size >= 48 if detail is None else detail) else "")
+             .replace("{gid}", f"g{_seq[0]}").replace("{ink}", c["ink"]).replace("{body2}", c["body2"])
+             .replace("{body}", c["body"]).replace("{check}", c["check"]))
+    return f'<g transform="translate({x} {y}) scale({size / 64})">{inner}</g>'
 
 def write(name, svg):
     open(os.path.join(ROOT, name), "w").write(svg)
     print("wrote", name)
 
 # 1) Mark only (favicon / app icon source)
-write("mark.svg", f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="{B["name"]}">{mark(0,0,64,C["ink"],C["brand"])}</svg>\n')
+write("mark.svg", f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="{B["name"]}">{mark(0,0,64,"light")}</svg>\n')
+write("mark-small.svg", f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="{B["name"]}">{mark(0,0,64,"light",detail=False)}</svg>\n')
 # 2) App icon: mark on rounded brand tile (Chrome/Shopify/WP/PWA)
 write("icon.svg", f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="{B["name"]}">
-<rect width="512" height="512" rx="112" fill="{C["brand"]}"/>{mark(76,70,360,"#FFFFFF","#FFFFFF",C["brand"])}</svg>\n''')
+<defs><linearGradient id="tile" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{M["tile"]["from"]}"/><stop offset="1" stop-color="{M["tile"]["to"]}"/></linearGradient></defs>
+<rect width="512" height="512" rx="112" fill="url(#tile)"/>{mark(77,64,358,"tile",detail=False)}</svg>\n''')
 
 # 3) Horizontal logo: mark + "Tight" (ink) + "Bucket" (brand)
-def horizontal(ink, brand_col, mark_ink, mark_body, fname, bg=None):
+def horizontal(ink, brand_col, palette, fname, bg=None):
     size, h = 56, 72
-    d1, w1 = text_path("Tight", size, 84, 54)
-    d2, w2 = text_path("Bucket", size, 84 + w1 + 2, 54)
-    W = int(84 + w1 + 2 + w2 + 6)
+    d1, w1 = text_path("Tight", size, 82, 55)
+    d2, w2 = text_path("Bucket", size, 82 + w1 - 3, 55)   # optical kerning: "t|B" read as one word
+    W = int(82 + w1 - 3 + w2 + 6)
     bgrect = f'<rect width="{W}" height="{h}" fill="{bg}"/>' if bg else ""
     write(fname, f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {h}" width="{W}" height="{h}" role="img" aria-label="{B["name"]}">{bgrect}
-{mark(2,2,68,mark_ink,mark_body)}
+{mark(1,1,70,palette)}
 <path d="{d1}" fill="{ink}"/><path d="{d2}" fill="{brand_col}"/></svg>\n''')
     return W
 
-W = horizontal(C["ink"], C["brand"], C["ink"], C["brand"], "logo.svg")
-horizontal("#FFFFFF", "#5EEAD4", "#FFFFFF", "#14B8A6", "logo-on-dark.svg")
+W = horizontal(C["ink"], C["brand"], "light", "logo.svg")
+horizontal("#FFFFFF", "#5EEAD4", "dark", "logo-on-dark.svg")
 
 # 4) Wordmark path data for the share-card/OG templates (JS reads this)
 d1, w1 = text_path("Tight", 100, 0, 0)
-d2, w2 = text_path("Bucket", 100, w1 + 4, 0)
-json.dump({"tight": d1, "bucket": d2, "width": w1 + 4 + w2, "size": 100, "ascent": ASC / upm * 100},
+d2, w2 = text_path("Bucket", 100, w1 - 5, 0)
+json.dump({"tight": d1, "bucket": d2, "width": w1 - 5 + w2, "size": 100, "ascent": ASC / upm * 100},
           open(os.path.join(ROOT, "wordmark.json"), "w"))
 print("wrote wordmark.json; logo width", W)

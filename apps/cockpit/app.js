@@ -1,4 +1,5 @@
-// Cockpit SPA (vanilla JS). Protected by Cloudflare Access; the Worker re-verifies the Access JWT on every API call.
+// Cockpit SPA (vanilla JS). Owner signs in with password + authenticator code (session cookie, HttpOnly);
+// Cloudflare Access also works. The Worker checks the session on every API call.
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const api = async (path, body) => {
@@ -8,6 +9,7 @@ const api = async (path, body) => {
   const r = await fetch(`/admin/api/${path}`, body ? { ...init, method: "POST", headers: { "content-type": "application/json", "x-requested-with": "tightbucket-cockpit" }, body: JSON.stringify(body) } : init);
   if (r.type === "opaqueredirect" || r.status === 0) throw new Error("Your sign-in expired. Reload the page to sign in again.");
   const d = await r.json().catch(() => null);
+  if (r.status === 401 && path !== "login") { showLogin(d && d.error); throw Object.assign(new Error("Sign in required"), { silent: true }); }
   if (!r.ok) throw new Error((d && d.error) || `${r.status} ${r.statusText || "error"}`);
   if (d === null) throw new Error("Unexpected response from the server. Reload and try again.");
   return d;
@@ -19,6 +21,45 @@ const copy = async (text) => {
   catch { toast("Copy blocked by the browser. Select the text and copy it by hand."); }
 };
 window.cockpit = { api, copy, toast };
+
+// ---------- owner sign-in ----------
+let signedIn = false;
+function showLogin(reason) {
+  signedIn = false;
+  document.body.classList.add("locked");
+  $("#who").hidden = true;
+  $("#view").innerHTML = `<form class="card login" id="login" autocomplete="on">
+    <h1>Sign in</h1><p class="muted small">Owner only. Use your password and the 6-digit code from your authenticator app.</p>
+    <label>Password<input type="password" name="password" autocomplete="current-password" required minlength="12" autofocus></label>
+    <label>Authenticator code<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" placeholder="123 456" required></label>
+    <button class="primary" type="submit">Sign in</button>
+    <p class="small stop" id="loginErr" role="alert" ${reason && !/Sign in required/.test(reason) ? "" : "hidden"}>${esc(reason)}</p>
+    <p class="muted small">Lost your authenticator? Re-run <code>node scripts/owner-login.mjs --set</code>, which rotates both factors (see docs/OWNER-MANUAL.md).</p></form>`;
+}
+document.addEventListener("submit", async (ev) => {
+  if (ev.target.id !== "login") return;
+  ev.preventDefault();
+  const f = new FormData(ev.target), btn = ev.target.querySelector("button"), err = $("#loginErr");
+  btn.disabled = true; err.hidden = true;
+  try {
+    await api("login", { password: f.get("password"), code: String(f.get("code")).replace(/\s/g, "") });
+    await boot();
+  } catch (e) { err.textContent = e.message; err.hidden = false; ev.target.code.value = ""; ev.target.code.focus(); }
+  finally { btn.disabled = false; }
+});
+async function boot() {
+  try {
+    const me = await api("me");
+    signedIn = true;
+    document.body.classList.remove("locked");
+    $("#who").innerHTML = `<span class="muted small">${esc(me.name || me.email)}${me.method === "dev" ? " · dev" : ""}</span>${me.method === "owner-login" ? `<button data-action="logout">Sign out</button>` : ""}`;
+    $("#who").hidden = false;
+    route();
+  } catch (e) { if (!e.silent) $("#view").innerHTML = `<div class="card stop">${esc(e.message)}</div>`; }
+}
+// Re-check the session when the tab comes back after a while (cookie lifetime 12 h; /me renews it).
+let lastSeen = Date.now();
+document.addEventListener("visibilitychange", () => { if (!document.hidden && signedIn && Date.now() - lastSeen > 10 * 60_000) boot(); lastSeen = Date.now(); });
 
 const views = {
   async today() {
@@ -127,6 +168,7 @@ function gatesTable(gates) {
 
 // Actions: CSP forbids inline handlers, so buttons carry data-action/data-id/data-arg and one listener dispatches.
 const actions = {
+  async logout() { await api("logout", {}); showLogin(); toast("Signed out"); },
   touch: async (id, status) => { await api(`touches/${id}`, { status, contactName: $(`#fn${id}`)?.value || undefined, linkedinUrl: $(`#li${id}`)?.value || undefined }); toast(status); route(); },
   buildQueue: async () => { const r = await api("queue/build", {}); toast(`Queued: ${r.linkedin ?? 0} LinkedIn, ${r.cold ?? 0} email, ${r.auditJobs ?? 0} audits`); route(); },
   reply: async (id) => { await api(`inbox/${id}`, { reply: $(`#r${id}`).value }); toast("Queued"); route(); },
@@ -155,7 +197,7 @@ document.addEventListener("click", async (ev) => {
   if (!el || !actions[el.dataset.action]) return;
   ev.preventDefault();
   el.disabled = true;
-  try { await actions[el.dataset.action](el.dataset.id, el.dataset.arg, el); } catch (e) { toast(e.message); } finally { el.disabled = false; }
+  try { await actions[el.dataset.action](el.dataset.id, el.dataset.arg, el); } catch (e) { if (!e.silent) toast(e.message); } finally { el.disabled = false; }
 });
 document.addEventListener("change", async (ev) => {
   const el = ev.target.closest("[data-setting]");
@@ -180,8 +222,8 @@ async function route() {
       if (seq !== routeSeq) return;
       $("#pages").innerHTML = pages.map((p) => `<div class="row"><span class="tag">${esc(p.status)}</span><a target="_blank" href="/p/${esc(p.slug)}">${esc(p.title)}</a><button data-action="pagePub" data-id="${p.id}" data-arg="${p.status === "published" ? "draft" : "published"}">${p.status === "published" ? "Unpublish" : "Publish"}</button></div>`).join("") || "None yet (drafted monthly).";
     }
-  } catch (e) { if (seq === routeSeq) $("#view").innerHTML = `<div class="card stop">${esc(e.message)}</div>`; }
+  } catch (e) { if (seq === routeSeq && !e.silent) $("#view").innerHTML = `<div class="card stop">${esc(e.message)}</div>`; }
 }
-addEventListener("hashchange", route);
-route();
+addEventListener("hashchange", () => { if (signedIn) route(); });
+boot();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/admin/sw.js", { scope: "/admin/" }).catch(() => { /* offline shell is optional */ });

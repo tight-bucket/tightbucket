@@ -7,3 +7,4 @@ worker/wrangler.dev.toml
 .DS_Store
 release/
 worker/.wrangler/
+.owner-login/

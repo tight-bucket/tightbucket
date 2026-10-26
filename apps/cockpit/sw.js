@@ -1,5 +1,5 @@
 // Minimal service worker: app-shell cache for instant open on mobile. API calls always go to network.
-const CACHE = "tb-cockpit-v3";
+const CACHE = "tb-cockpit-v4";
 const SHELL = ["/admin/", "/admin/app.js", "/admin/styles.css", "/admin/manifest.webmanifest"];
 // Install must not fail if one shell file is behind an Access redirect: cache what we can, individually.
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE)

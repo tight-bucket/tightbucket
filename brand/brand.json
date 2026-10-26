@@ -110,5 +110,272 @@
     "entity": "TightBucket",
     "jurisdiction": "Zimbabwe",
     "contactEmail": "hello@tightbucket.com"
-  }
+  },
+  "mark": {
+    "_doc": "Single source of truth for the bucket mark (64x64 box). Tokens: {gid} gradient id, {ink} handle+rim, {body}/{body2} gradient top/bottom, {check}, {detail} (water sheen + glint, omitted below ~48px). Rendered by brand/index.mjs, worker/src/brand.ts and brand/tools/make_logos.py.",
+    "template": "<defs><linearGradient id=\"{gid}\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"{body}\"/><stop offset=\"1\" stop-color=\"{body2}\"/></linearGradient></defs><path d=\"M18.5 21 C18.5 7 45.5 7 45.5 21\" fill=\"none\" stroke=\"{ink}\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M9.8 27 H54.2 L49.5 53.4 Q48.7 58.2 43.8 58.2 H20.2 Q15.3 58.2 14.5 53.4 Z\" fill=\"url(#{gid})\"/>{detail}<rect x=\"6.5\" y=\"18.5\" width=\"51\" height=\"9\" rx=\"4.5\" fill=\"{ink}\"/><path d=\"M23.8 42.4 L29.9 48.4 L41.4 35.8\" fill=\"none\" stroke=\"{check}\" stroke-width=\"5.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+    "detail": "<path d=\"M10.5 30.5 Q21 34.6 32 31.6 T53.5 30.5 L53 33.6 Q43 37.6 32 34.6 T11 33.6 Z\" fill=\"#FFFFFF\" fill-opacity=\"0.16\"/><path d=\"M16.8 36.5 L18.9 49.6\" fill=\"none\" stroke=\"#FFFFFF\" stroke-opacity=\"0.3\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>",
+    "palettes": {
+      "light": {
+        "ink": "#0B1324",
+        "body": "#14B8A6",
+        "body2": "#0F766E",
+        "check": "#FFFFFF"
+      },
+      "dark": {
+        "ink": "#FFFFFF",
+        "body": "#2DD4BF",
+        "body2": "#0D9488",
+        "check": "#FFFFFF"
+      },
+      "tile": {
+        "ink": "#FFFFFF",
+        "body": "#FFFFFF",
+        "body2": "#D5F5F0",
+        "check": "#0F766E"
+      }
+    },
+    "tile": {
+      "from": "#14B8A6",
+      "to": "#0F766E"
+    }
+  },
+  "catalog": [
+    {
+      "key": "free",
+      "group": "plan",
+      "name": "TightBucket Free",
+      "kicker": "Membership · Free",
+      "price": "$0",
+      "title": "Find the leaks. Free.",
+      "tagline": "Instant leak audits for any site, plus monthly monitoring for one site.",
+      "bullets": [
+        "5 instant audits a day, no signup",
+        "Monthly re-check of 1 site",
+        "Evidence and a one-line fix for every leak"
+      ],
+      "cta": "Join free on Whop",
+      "go": "free",
+      "accent": "#14B8A6",
+      "shot": "report",
+      "guide": "getting-started"
+    },
+    {
+      "key": "pro",
+      "group": "plan",
+      "name": "TightBucket Pro",
+      "kicker": "Membership · Pro",
+      "price": "$39/mo",
+      "title": "Weekly leak monitoring",
+      "tagline": "Five sites re-checked every week, competitor tracking, CSV exports and the API.",
+      "bullets": [
+        "5 monitored sites, checked weekly",
+        "500 audits a month",
+        "Alerts only when something breaks",
+        "CSV export + API key"
+      ],
+      "cta": "Get Pro on Whop",
+      "go": "pro",
+      "accent": "#38BDF8",
+      "shot": "whop-dashboard",
+      "guide": "member-dashboard"
+    },
+    {
+      "key": "agency",
+      "group": "plan",
+      "name": "TightBucket Agency",
+      "kicker": "Membership · Agency",
+      "price": "$149/mo",
+      "title": "White-label leak reports",
+      "tagline": "25 client sites, reports under your brand, and prospect audits that open doors.",
+      "bullets": [
+        "25 monitored client sites",
+        "Your logo and colours on every report",
+        "Prospect audits for outreach",
+        "API, exports, priority support"
+      ],
+      "cta": "Get Agency on Whop",
+      "go": "agency",
+      "accent": "#A78BFA",
+      "shot": "whop-agency",
+      "guide": "white-label"
+    },
+    {
+      "key": "sprint",
+      "group": "service",
+      "name": "Fix Sprint",
+      "kicker": "Done-for-you service",
+      "price": "from $300",
+      "title": "We plug the leaks for you",
+      "tagline": "Your top fixes implemented for a fixed price, scoped in writing before you pay.",
+      "bullets": [
+        "Fixed scope and price up front",
+        "Top leaks fixed, re-audited after",
+        "Refund for anything undelivered"
+      ],
+      "cta": "Book a Fix Sprint",
+      "go": "sprint",
+      "accent": "#FB923C",
+      "shot": "report-leaks",
+      "guide": "fix-sprint"
+    },
+    {
+      "key": "whop-app",
+      "group": "app",
+      "name": "TightBucket on Whop",
+      "kicker": "Member app · Whop",
+      "price": "Included",
+      "title": "Your dashboard, inside Whop",
+      "tagline": "Run audits, manage monitored sites, white-label and export, all from your Whop hub.",
+      "bullets": [
+        "Opens from your Whop membership",
+        "Audits, monitors, reports, API key",
+        "Referral link: +1 site per friend"
+      ],
+      "cta": "Open the store",
+      "go": "whop",
+      "accent": "#F472B6",
+      "shot": "whop-dashboard",
+      "guide": "member-dashboard"
+    },
+    {
+      "key": "chrome",
+      "group": "freebie",
+      "name": "TightBucket for Chrome",
+      "kicker": "Free · Chrome extension",
+      "price": "Free",
+      "title": "Audit any site in one click",
+      "tagline": "See the Bucket Score of the page you are on, with the top leaks and a full report link.",
+      "bullets": [
+        "One click from the toolbar",
+        "Works on any public site",
+        "Optional API key for members"
+      ],
+      "cta": "Download for Chrome",
+      "download": "chrome",
+      "go": "chrome",
+      "accent": "#FBBF24",
+      "shot": "chrome-popup",
+      "guide": "chrome-extension"
+    },
+    {
+      "key": "wordpress",
+      "group": "freebie",
+      "name": "TightBucket Leak Monitor",
+      "kicker": "Free · WordPress plugin",
+      "price": "Free",
+      "title": "Leak monitoring inside WordPress",
+      "tagline": "A free audit in wp-admin, a weekly re-check and a dashboard widget with your score.",
+      "bullets": [
+        "Runs from wp-admin",
+        "Weekly re-check via WP-Cron",
+        "Dashboard widget"
+      ],
+      "cta": "Download the plugin",
+      "download": "wordpress",
+      "go": "wordpress",
+      "accent": "#60A5FA",
+      "shot": "wp-admin",
+      "guide": "wordpress-plugin"
+    },
+    {
+      "key": "shopify",
+      "group": "freebie",
+      "name": "TightBucket for Shopify",
+      "kicker": "Free · Shopify app",
+      "price": "Free · Pro $19/mo",
+      "title": "Store leak audit in your admin",
+      "tagline": "Speed, shipping clarity, reviews, express checkout and schema, checked inside Shopify.",
+      "bullets": [
+        "Installs in one click",
+        "Leaks ranked by impact",
+        "Weekly monitoring on Pro"
+      ],
+      "cta": "Get the Shopify app",
+      "go": "shopify",
+      "accent": "#84CC16",
+      "shot": "shopify-app",
+      "guide": "shopify-app"
+    },
+    {
+      "key": "tools",
+      "group": "freebie",
+      "name": "Free leak tools",
+      "kicker": "Free · 7 tools + 3 calculators",
+      "price": "Free",
+      "title": "Free tools that find leaks",
+      "tagline": "DMARC checker, speed test, graders and calculators. Most run privately in your browser.",
+      "bullets": [
+        "DMARC/SPF/DKIM checker",
+        "Pricing, demo-form and cold-email graders",
+        "Churn and lead CSV tools",
+        "Revenue calculators"
+      ],
+      "cta": "Open the tools",
+      "href": "/tools",
+      "accent": "#2DD4BF",
+      "shot": "tool-dmarc",
+      "guide": "free-tools"
+    },
+    {
+      "key": "store-audit",
+      "group": "audit",
+      "module": "ecom",
+      "name": "Store Leak Audit",
+      "kicker": "Free audit · E-commerce",
+      "price": "Free",
+      "title": "Find what costs your store sales",
+      "tagline": "Mobile speed, shipping and returns clarity, reviews, express checkout and product schema.",
+      "cta": "Audit my store",
+      "href": "/store-audit",
+      "accent": "#84CC16",
+      "shot": "audit-ecom",
+      "guide": "getting-started"
+    },
+    {
+      "key": "saas-audit",
+      "group": "audit",
+      "module": "saas",
+      "name": "SaaS Signup Leak Audit",
+      "kicker": "Free audit · SaaS",
+      "price": "Free",
+      "title": "Find where your SaaS loses signups",
+      "tagline": "Pricing page, signup friction, SSO, trial messaging and speed.",
+      "cta": "Audit my SaaS",
+      "href": "/saas-audit",
+      "accent": "#38BDF8",
+      "shot": "audit-saas",
+      "guide": "getting-started"
+    },
+    {
+      "key": "pipeline-audit",
+      "group": "audit",
+      "module": "sales",
+      "name": "Pipeline Leak Audit",
+      "kicker": "Free audit · Sales teams",
+      "price": "Free",
+      "title": "Stop inbound demos leaking out",
+      "tagline": "Demo-form length, instant booking, proof near the form, plus SPF, DKIM and DMARC.",
+      "cta": "Audit my pipeline",
+      "href": "/pipeline-audit",
+      "accent": "#FB923C",
+      "shot": "audit-sales",
+      "guide": "getting-started"
+    },
+    {
+      "key": "agency-audit",
+      "group": "audit",
+      "module": "agency",
+      "name": "Agency Proof Audit",
+      "kicker": "Free audit · Agencies",
+      "price": "Free",
+      "title": "Does your site win clients?",
+      "tagline": "Niche clarity, case studies, quantified results, testimonials and an easy next step.",
+      "cta": "Audit my agency",
+      "href": "/agency-audit",
+      "accent": "#A78BFA",
+      "shot": "audit-agency",
+      "guide": "getting-started"
+    }
+  ]
 }

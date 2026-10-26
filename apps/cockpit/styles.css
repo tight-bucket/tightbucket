@@ -9,7 +9,7 @@ nav{display:flex;gap:2px;overflow-x:auto}nav a{padding:6px 11px;border-radius:8p
 nav a:hover{color:#fff}nav a.on{background:var(--brand);color:#fff}
 main{max-width:1000px;margin:0 auto;padding:16px}
 .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;margin:12px 0}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}.kpi b{display:block;font:24px "Archivo Black",system-ui,sans-serif;margin-top:2px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}.kpi b{display:block;font:24px "Archivo Black",system-ui,sans-serif;margin-top:2px}
 button,.btn{font:inherit;font-weight:600;font-size:14px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 12px;cursor:pointer;text-decoration:none;color:var(--ink);display:inline-block}
 button:hover,.btn:hover{border-color:var(--brand);color:var(--brand)}button:disabled{opacity:.5;cursor:wait}
 button.primary,.btn.primary{background:var(--brand);color:#fff;border-color:var(--brand)}button.primary:hover{background:var(--brand-d);color:#fff}
@@ -22,3 +22,11 @@ pre{white-space:pre-wrap;background:var(--bg);padding:10px;border-radius:8px;mar
 table{width:100%;border-collapse:collapse}td,th{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;font-size:14px;vertical-align:top}
 code{background:var(--bg);padding:1px 5px;border-radius:5px;font-size:13px}
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;box-shadow:0 8px 24px rgba(11,19,36,.25);max-width:90vw}
+.who{margin-left:auto;display:flex;gap:8px;align-items:center}.who button{padding:4px 10px;font-size:13px;background:transparent;color:#CBD5E1;border-color:#334155}.who button:hover{color:#fff;border-color:#5EEAD4}
+body.locked nav{display:none}
+.login{max-width:380px;margin:9vh auto;display:grid;gap:14px;padding:28px}.login h1{margin:0;font:26px "Archivo Black",system-ui,sans-serif}
+.login label{display:grid;gap:6px;font-weight:600;font-size:14px}.login input[name=code]{font-size:22px;letter-spacing:.25em;text-align:center}
+.login button{padding:10px;font-size:15px}.login p{margin:0}
+a{color:var(--brand)}a:hover{color:var(--brand-d)}
+.card>b:first-child{display:block;font-size:16px;margin-bottom:6px}
+.kpi{padding:14px}

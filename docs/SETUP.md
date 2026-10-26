@@ -33,7 +33,7 @@ npx wrangler login
 npx wrangler d1 create tightbucket            # → paste database_id into worker/wrangler.toml (and D1_DATABASE_ID)
 npx wrangler d1 migrations apply tightbucket --remote
 ```
-Fill in every `REPLACE_…` value in `worker/wrangler.toml` `[vars]`. Whop and Access values come from steps 6 and 12. Commit with them still in place if you need to; preflight blocks the deploy, not the commit.
+Fill in every `REPLACE_…` value in `worker/wrangler.toml` `[vars]`. Whop values come from step 6. Commit with them still in place if you need to; preflight blocks the deploy, not the commit.
 
 | Var | Value |
 |---|---|
@@ -41,7 +41,7 @@ Fill in every `REPLACE_…` value in `worker/wrangler.toml` `[vars]`. Whop and A
 | `OWNER_EMAIL` | The Gmail you'll connect in step 5. The daily digest goes here. |
 | `CONTACT_EMAIL` | `hello@tightbucket.com` (already set) |
 | `WHOP_*` | Step 6 |
-| `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` | Step 12 |
+| `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` | Optional. Only if you also put Cloudflare Access in front of the cockpit (step 12). |
 | `WHOP_APP_URL`, `CHROME_STORE_URL`, `SHOPIFY_LISTING_URL` | Optional, commented out. Uncomment each once its listing is live. |
 
 ## 3. Secrets (10 min)
@@ -49,6 +49,7 @@ Set each one with `npx wrangler secret put NAME` (from `worker/`):
 
 | Secret | Where from | Required? |
 |---|---|---|
+| `OWNER_PASSWORD_HASH` / `OWNER_TOTP_SECRET` | `node scripts/owner-login.mjs --set` (from the repo root) | **Yes.** Cockpit sign-in: password + authenticator code. The script generates both, uploads them and writes `.owner-login/qr.png` to scan. Delete `.owner-login/` afterwards. |
 | `APP_SECRET` | `openssl rand -hex 32` | **Yes.** Signs API keys (`tb_…`), unsubscribe/delete links and OAuth state. Changing it rotates every API key. |
 | `WHOP_WEBHOOK_SECRET` | Whop → Developer → Webhooks (`ws_…`) | Yes |
 | `WHOP_API_KEY` | Whop → Developer → API keys (company key) | Yes |
@@ -67,13 +68,13 @@ Set each one with `npx wrangler secret put NAME` (from `worker/`):
   - Variables:
     - `SITE_URL`: currently `https://tightbucket.attestos.workers.dev`; `https://tightbucket.com` once the domain is live.
     - `CF_BEACON_TOKEN`.
-    - `PREFLIGHT_PREVIEW=1` while Whop, Gmail and Access are still being set up. Delete it at launch so preflight enforces everything.
+    - `PREFLIGHT_PREVIEW=1` while Whop and Gmail are still being set up. Delete it at launch so preflight enforces everything.
     - `DEPLOY_SHOPIFY=true` once step 10 is done.
     - Optional `ACTIONS_MINUTES_CAP` (default 400).
 - Check `$SITE_URL/api/health`, which should return `{"ok":true}`.
 - **Pre-launch on workers.dev:** the site is live at `https://tightbucket.attestos.workers.dev` today.
   - Pricing buttons go to `/pricing?checkout=soon` until the Whop links are filled in.
-  - The cockpit API answers 503 until Cloudflare Access is configured (step 12).
+  - The cockpit (`/admin/`) answers 503 until the owner login is set (step 3), then asks for your password and authenticator code. Walkthrough: [OWNER-MANUAL.md](OWNER-MANUAL.md).
   - To move to the domain: uncomment `routes` in `worker/wrangler.toml`, set `SITE_URL` there and in the repo variable, then push.
 - **Rollback:** `cd worker && npx wrangler rollback` restores the previous version in seconds. D1 migrations are additive, so older code keeps working.
 
@@ -91,7 +92,7 @@ Set each one with `npx wrangler secret put NAME` (from `worker/`):
 Limits: personal Gmail allows about 500 recipients/day, shared with your manual sending, and `EMAIL_DAILY_CAP=400` leaves headroom. Mail goes out in priority order: transactional, then replies, then digest and nurture, then cold (capped at `EMAIL_CAP_COLD`).
 
 ## 6. Whop (45 min)
-1. Create the company **TightBucket**. Use the art from `npm run package`: `release/art/whop-icon-512.png` and `release/art/whop-banner-1920x1080.png`. Copy-paste listing text is in `release/LISTINGS.md`.
+1. Create the company **TightBucket**. Use the art from `npm run package`: `release/art/whop-icon-512.png`, the store banner `release/art/whop-store-banner-1920x1080.jpg` and one cover per product (`release/art/whop-{free,pro,agency,sprint}-1920x1080.jpg`). When the store is live, put its URL in `WHOP_STORE_URL`. Until then every "Visit the store" link falls back to `/pricing`. Copy-paste listing text is in `release/LISTINGS.md`.
 2. Products:
    - **TightBucket Free:** $0 access pass. Put its store URL in `WHOP_FREE_URL`.
    - **TightBucket Pro:** $39/mo. **TightBucket Agency:** $149/mo.
@@ -122,12 +123,12 @@ Cockpit → Seeds:
 - `COMMUNITY_FEEDS` in wrangler.toml holds the Reddit/HN search RSS feeds for each audience.
 
 ## 9. Chrome extension and WordPress plugin (1 hour, mostly waiting for review)
-Run `npm run package`. Add `--shots http://localhost:8787` while `npm run dev` is running to capture real 1280×800 screenshots. It writes:
+Run `SITE_URL=https://<your live origin> npm run package`. The extension and plugin are pointed at that origin (they default to `https://tightbucket.com` in source), and listing screenshots are cut from the real captures in `apps/web/static/shots`. The same zips are also offered on the site at `/downloads`. It writes:
 ```
 release/chrome/tightbucket-chrome-1.0.0.zip
 release/wordpress/tightbucket-leak-monitor-1.0.0.zip
-release/wordpress/assets/   (banners, icons, screenshot-1.png for the WP.org SVN /assets folder)
-release/art/                (Chrome promo tiles, Shopify icon, Whop art)
+release/wordpress/assets/   (banners, icons, screenshot-1/2.png for the WP.org SVN /assets folder)
+release/art/                (promo tiles, banners, covers, social art, icons, store screenshots)
 release/LISTINGS.md         (every store's listing text, permission justifications, data-use answers)
 ```
 - **Chrome Web Store** ($5 one-time developer fee):
@@ -151,7 +152,7 @@ See `integrations/shopify-app/README.md`. Summary: a separate Worker at `shopify
 
 ## 12. Go-live checklist
 - [ ] Every `REPLACE_` value filled in, and `DEV_MODE="false"` (preflight enforces both).
-- [ ] **Cloudflare Zero Trust → Access → Applications → Self-hosted:**
+- [ ] *(Optional extra layer: the cockpit already has its own login)* **Cloudflare Zero Trust → Access → Applications → Self-hosted:**
   - Domain `tightbucket.com`, path `/admin`. This covers `/admin/*` and `/admin/api/*`.
   - Policy: Allow → emails = you.
   - Copy the **AUD tag** into `ACCESS_AUD` and your team domain into `ACCESS_TEAM_DOMAIN`, then redeploy. The Worker verifies the Access JWT itself too.
@@ -161,3 +162,18 @@ See `integrations/shopify-app/README.md`. Summary: a separate Worker at `shopify
 - [ ] `brand/brand.json` → `legal.entity` and `legal.jurisdiction` are correct, then rebuild. **Have a lawyer review `/privacy` and `/terms`.** They are complete drafts built around what the code actually does, but they aren't legal advice.
 - [ ] Kill switches (`kill_email`, `kill_cold`) are visible in Health and tested once.
 - [ ] If Workers logs show `exceeded CPU` errors, upgrade to Workers Paid ($5/mo). It's the only paid upgrade this design may need.
+
+## 13. Screenshots, covers, guides (regenerate after UI changes)
+All marketing visuals and user guides are generated from the real product, so they never drift from what customers see.
+```bash
+npm run dev                                         # local engine on :8787 (separate shell)
+node scripts/seed-demo.mjs                          # demo audits + members (refuses non-localhost)
+SHOT_OWNER_PASSWORD=<local password> node scripts/screenshots.mjs --wp http://localhost:8090 [--only cockpit,whop]
+node scripts/covers.mjs                             # apps/web/static/covers + promo (product covers, store/social art)
+SITE_URL=http://localhost:8787 node scripts/build-web.mjs && node scripts/guides-pdf.mjs   # guide PDFs
+node scripts/owner-manual-pdf.mjs                   # docs/OWNER-MANUAL.pdf
+```
+- Screenshots: 32 JPEGs in `apps/web/static/shots/` covering the site, reports, cockpit, Whop dashboard, Chrome, Shopify and WordPress. The WordPress shots need a local WordPress with the plugin active (`--wp`); skip that section with `--only` if you don't have one.
+- Guides live in `apps/web/guides.mjs` (rendered at `/guides/<slug>`, printed to `/downloads/guides/<slug>.pdf` plus `manual.pdf`).
+- Commit the regenerated files; CI deploys them with the site.
+

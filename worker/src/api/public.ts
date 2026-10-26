@@ -165,10 +165,11 @@ export async function goRedirect(req: Request, env: Env, key: string) {
   // A Whop link that's still a placeholder (pre-launch preview) goes to the pricing page, not a broken checkout.
   const whop = (u?: string) => (u && !u.includes("REPLACE") ? u : `${env.SITE_URL}/pricing?checkout=soon`);
   const targets: Record<string, string> = {
-    free: whop(env.WHOP_FREE_URL), app: whop(env.WHOP_APP_URL || env.WHOP_FREE_URL), pro: whop(env.WHOP_CHECKOUT_PRO), agency: whop(env.WHOP_CHECKOUT_AGENCY), sprint: whop(env.WHOP_CHECKOUT_SPRINT),
+    free: whop(env.WHOP_FREE_URL), whop: whop(env.WHOP_STORE_URL || env.WHOP_APP_URL), app: whop(env.WHOP_APP_URL || env.WHOP_FREE_URL), pro: whop(env.WHOP_CHECKOUT_PRO), agency: whop(env.WHOP_CHECKOUT_AGENCY), sprint: whop(env.WHOP_CHECKOUT_SPRINT),
     store: `${env.SITE_URL}/store-audit`, saas: `${env.SITE_URL}/saas-audit`, pipeline: `${env.SITE_URL}/pipeline-audit`, agencyaudit: `${env.SITE_URL}/agency-audit`,
     dmarc: `${env.SITE_URL}/dmarc-checker`, partners: `${env.SITE_URL}/partners`, pricing: `${env.SITE_URL}/pricing`,
-    chrome: env.CHROME_STORE_URL || `${env.SITE_URL}/`, wordpress: "https://wordpress.org/plugins/tightbucket-leak-monitor/", shopify: env.SHOPIFY_LISTING_URL || `${env.SITE_URL}/store-audit`,
+    // Until a store listing is live (var unset), install links go to the direct download on /downloads.
+    chrome: env.CHROME_STORE_URL || `${env.SITE_URL}/downloads#chrome`, wordpress: env.WORDPRESS_PLUGIN_URL || `${env.SITE_URL}/downloads#wordpress`, shopify: env.SHOPIFY_LISTING_URL || `${env.SITE_URL}/store-audit`,
   };
   // Own keys only: "/go/constructor" must not resolve to Object.prototype.constructor.
   const t = Object.prototype.hasOwnProperty.call(targets, key) ? targets[key] : "";

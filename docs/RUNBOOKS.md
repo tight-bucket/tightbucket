@@ -63,6 +63,17 @@ To see what's spending, open Cloudflare → D1 → tightbucket → Metrics, or r
 ### Rotating secrets
 `APP_SECRET` rotation invalidates **all API keys, unsubscribe links, and the stored Gmail and LinkedIn tokens**. Avoid it unless the secret leaked. If you do rotate: reconnect Gmail and LinkedIn in Health (the outbox pauses safely and Health shows *reauth_needed* until you do), then email Pro/Agency members to get new keys from the Whop app. All other secrets can be rotated freely with `wrangler secret put`.
 
+## Owner login: lost authenticator or password
+The cockpit uses its own sign-in (password + authenticator code), so nothing depends on Cloudflare Access.
+- **Rotate both** (lost phone, leaked password, or routine): from the repo root, with `CLOUDFLARE_API_TOKEN` set,
+  `node scripts/owner-login.mjs --set` (add `--password "…"` to choose one, otherwise a strong one is generated).
+  It uploads the new `OWNER_PASSWORD_HASH` and `OWNER_TOTP_SECRET` Worker secrets and writes the new QR to `.owner-login/qr.png`.
+  Scan it, sign in, then **delete `.owner-login/`**. All existing sessions are signed out instantly.
+- **Locked out after wrong codes:** wait it out (15 min, doubling per repeat, max 24 h), or clear it:
+  `npx wrangler d1 execute tightbucket --remote --command "DELETE FROM settings WHERE key = 'owner_login_lock'"` (run in `worker/`).
+- **Codes always rejected:** your phone's clock is off. Turn on automatic time. Codes are accepted ±30 s.
+- **Optional extra layer:** you can still put Cloudflare Access in front of `/admin/*`. The cockpit accepts either.
+
 ## Privacy requests (promised on /privacy and /bot)
 
 ### "Stop scanning my site" (bot opt-out, promised within 2 business days)

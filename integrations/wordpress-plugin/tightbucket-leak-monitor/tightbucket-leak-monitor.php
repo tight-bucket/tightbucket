@@ -21,7 +21,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 define( 'TBLM_VERSION', '1.0.0' );
-define( 'TBLM_API', 'https://tightbucket.com' );
+if ( ! defined( 'TBLM_API' ) ) {
+	define( 'TBLM_API', 'https://tightbucket.com' ); // overridable from wp-config.php (staging, self-hosted engine)
+}
 define( 'TBLM_OPT', 'tblm_settings' );
 define( 'TBLM_LAST', 'tblm_last_result' );
 define( 'TBLM_PAGE', 'tightbucket-leak-monitor' );

@@ -4,6 +4,7 @@ import { all, first, getSetting, run, setSetting } from "../lib/db";
 import { HttpError, json, readJson, Router } from "../lib/http";
 import { domainOf, normalizeUrl } from "../lib/util";
 import { requireAdmin } from "./access";
+import { ownerAuthRoute, issueSession, sessionCookie } from "./owner-auth";
 import { assertSameOrigin } from "../lib/security";
 import { addBotOptout, deleteDataFor } from "../lib/privacy";
 import { googleStart } from "../mail/oauth";
@@ -258,8 +259,16 @@ r.get("/admin/api/oauth/linkedin/start", async (_q, env) => linkedinStart(env));
 
 export async function adminApi(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   assertSameOrigin(req, env);
-  await requireAdmin(req, env);
   const path = new URL(req.url).pathname;
+  const pre = await ownerAuthRoute(req, env, path); // login/logout run before the auth check
+  if (pre) return pre;
+  const who = await requireAdmin(req, env);
+  if (path === "/admin/api/me") {
+    // Sliding session: an active cockpit keeps its cookie fresh; idle for 12 h → sign in again.
+    const extra: Record<string, string> = { "cache-control": "no-store" };
+    if (who.method === "owner-login") extra["set-cookie"] = sessionCookie(await issueSession(env));
+    return json({ ...who, name: env.OWNER_NAME }, 200, extra);
+  }
   const m = r.match(req.method, path);
   if (!m) throw new HttpError(404, "Not found");
   return m.handler(req, env, ctx, m.params);
