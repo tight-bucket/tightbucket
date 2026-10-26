@@ -3,12 +3,13 @@ import { getSetting, setSetting } from "../lib/db";
 import { b64ToBytes, bytesToB64, sha256Hex, signToken, timingSafeEqual, verifyToken } from "../lib/crypto";
 import { HttpError, clientIp, json, readJson } from "../lib/http";
 
-/** Built-in owner login for the cockpit: password (PBKDF2-SHA256) + authenticator code (RFC 6238 TOTP),
+/** Built-in owner login for the cockpit: password (PBKDF2-SHA256), plus an authenticator code (RFC 6238 TOTP)
+ *  only when OWNER_TOTP_SECRET is set (the owner chose password-only: leave it unset),
  *  then an HMAC-signed session cookie. Cloudflare Access stays available as an alternative (see access.ts).
  *
  *  Secrets (wrangler secret put):
  *   OWNER_PASSWORD_HASH  "pbkdf2$<iterations>$<salt b64>$<hash b64>"  (make with: node scripts/owner-login.mjs)
- *   OWNER_TOTP_SECRET    base32 secret shown as a QR code by the same script
+ *   OWNER_TOTP_SECRET    optional base32 secret shown as a QR code by the same script (omit = password only)
  *   APP_SECRET           signs the session cookie (already set)
  *
  *  Quota: a login costs ~2 D1 reads + 1 write (TOTP replay guard). Failed attempts write a lockout counter.
@@ -20,8 +21,10 @@ const MAX_FAILS = 8;               // consecutive failures before a lockout
 const BASE_LOCK = 15 * 60;         // first lockout 15 min, doubling, capped at 24 h
 
 export function ownerLoginConfigured(env: Env): boolean {
-  return !!(env.OWNER_PASSWORD_HASH && env.OWNER_TOTP_SECRET && env.APP_SECRET);
+  return !!(env.OWNER_PASSWORD_HASH && env.APP_SECRET);
 }
+/** Second factor on? Off when OWNER_TOTP_SECRET is unset (password-only login). */
+export const totpEnabled = (env: Env): boolean => !!env.OWNER_TOTP_SECRET;
 
 // ---------- password ----------
 const enc = new TextEncoder();
@@ -77,7 +80,7 @@ export async function verifyTotp(secret: string, code: string, nowMs = Date.now(
 // ---------- session ----------
 /** Binds sessions to the current password hash + TOTP secret: rotating either logs every device out. */
 async function credFingerprint(env: Env): Promise<string> {
-  return (await sha256Hex(`${env.OWNER_PASSWORD_HASH}|${env.OWNER_TOTP_SECRET}`)).slice(0, 16);
+  return (await sha256Hex(`${env.OWNER_PASSWORD_HASH}|${env.OWNER_TOTP_SECRET || ""}`)).slice(0, 16);
 }
 export async function issueSession(env: Env): Promise<string> {
   return signToken(env.APP_SECRET, { sub: "owner", fp: await credFingerprint(env), iat: Math.floor(Date.now() / 1000) }, SESSION_TTL);
@@ -116,7 +119,7 @@ export async function ownerAuthRoute(req: Request, env: Env, path: string): Prom
 }
 
 async function login(req: Request, env: Env): Promise<Response> {
-  if (!ownerLoginConfigured(env)) throw new HttpError(503, "Owner login is not configured: run `node scripts/owner-login.mjs` and set OWNER_PASSWORD_HASH + OWNER_TOTP_SECRET");
+  if (!ownerLoginConfigured(env)) throw new HttpError(503, "Owner login is not configured: run `node scripts/owner-login.mjs` and set OWNER_PASSWORD_HASH");
   // Burst guard first (in-memory, free): 5 tries/min per IP before any D1 or PBKDF2 work.
   if (env.LOGIN_RL && !(await env.LOGIN_RL.limit({ key: `login:${clientIp(req)}` })).success) {
     throw new HttpError(429, "Too many attempts. Wait a minute and try again.");
@@ -129,8 +132,9 @@ async function login(req: Request, env: Env): Promise<Response> {
   const password = typeof b.password === "string" ? b.password.slice(0, 256) : "";
   const code = typeof b.code === "string" ? b.code.replace(/\s/g, "") : "";
   const pwOk = await verifyPassword(password, env.OWNER_PASSWORD_HASH!);
-  const step = pwOk ? await verifyTotp(env.OWNER_TOTP_SECRET!, code) : null;
-  const lastStep = Number((await getSetting(env, "owner_totp_last")) || 0);
+  const totp = totpEnabled(env);
+  const step = !pwOk ? null : totp ? await verifyTotp(env.OWNER_TOTP_SECRET!, code) : 0;
+  const lastStep = totp ? Number((await getSetting(env, "owner_totp_last")) || 0) : -1;
 
   if (!pwOk || step === null || step <= lastStep) {
     const fails = lock.fails + 1;
@@ -139,9 +143,9 @@ async function login(req: Request, env: Env): Promise<Response> {
       : { ...lock, fails };
     await setSetting(env, "owner_login_lock", JSON.stringify(next));
     // One generic message: never reveal which factor was wrong.
-    throw new HttpError(401, step !== null && step <= lastStep ? "That code was already used. Wait for the next one." : "Wrong password or code.");
+    throw new HttpError(401, step !== null && step <= lastStep ? "That code was already used. Wait for the next one." : totp ? "Wrong password or code." : "Wrong password.");
   }
-  await setSetting(env, "owner_totp_last", String(step)); // replay guard: each code works once
+  if (totp) await setSetting(env, "owner_totp_last", String(step)); // replay guard: each code works once
   if (lock.fails || lock.strikes || lock.until) await setSetting(env, "owner_login_lock", "{}");
   return json({ ok: true }, 200, { "set-cookie": sessionCookie(await issueSession(env)), "cache-control": "no-store" });
 }

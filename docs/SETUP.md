@@ -49,7 +49,7 @@ Set each one with `npx wrangler secret put NAME` (from `worker/`):
 
 | Secret | Where from | Required? |
 |---|---|---|
-| `OWNER_PASSWORD_HASH` / `OWNER_TOTP_SECRET` | `node scripts/owner-login.mjs --set` (from the repo root) | **Yes.** Cockpit sign-in: password + authenticator code. The script generates both, uploads them and writes `.owner-login/qr.png` to scan. Delete `.owner-login/` afterwards. |
+| `OWNER_PASSWORD_HASH` / `OWNER_TOTP_SECRET` | `node scripts/owner-login.mjs --set` (from the repo root) | **Yes** (the password hash; `OWNER_TOTP_SECRET` is optional). Cockpit sign-in: password, plus an authenticator code if you want one (`--no-totp` = password only). The script generates both, uploads them and writes `.owner-login/qr.png` to scan. Delete `.owner-login/` afterwards. |
 | `APP_SECRET` | `openssl rand -hex 32` | **Yes.** Signs API keys (`tb_…`), unsubscribe/delete links and OAuth state. Changing it rotates every API key. |
 | `WHOP_WEBHOOK_SECRET` | Whop → Developer → Webhooks (`ws_…`) | Yes |
 | `WHOP_API_KEY` | Whop → Developer → API keys (company key) | Yes |

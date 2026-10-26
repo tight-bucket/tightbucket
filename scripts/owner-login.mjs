@@ -4,6 +4,7 @@
 //   node scripts/owner-login.mjs              → prints the password, writes the QR code, prints the secrets
 //   node scripts/owner-login.mjs --set        → same, and stores both as Worker secrets via wrangler
 //   node scripts/owner-login.mjs --password "my own passphrase" [--set]
+//   node scripts/owner-login.mjs --no-totp [--set]   → password only (no authenticator); --set also deletes OWNER_TOTP_SECRET
 //
 // Output goes to .owner-login/ (git-ignored). Scan qr.png with Google Authenticator / 1Password / Authy / Aegis,
 // put the password in your password manager, then DELETE the folder. Re-running rotates both factors and
@@ -49,22 +50,30 @@ async function hashPassword(password, iterations = 100_000) { // same format as 
 
 const password = opt("--password") || randomPassword();
 if (password.length < 12) { console.error("Password must be at least 12 characters."); process.exit(1); }
-const secret = base32(crypto.getRandomValues(new Uint8Array(20))); // 160-bit, RFC 4226 recommended size
+const noTotp = flag("--no-totp");
+const secret = noTotp ? "" : base32(crypto.getRandomValues(new Uint8Array(20))); // 160-bit, RFC 4226 recommended size
 const hash = await hashPassword(password);
 const account = opt("--account") || "owner";
 const uri = `otpauth://totp/TightBucket:${encodeURIComponent(account)}?secret=${secret}&issuer=TightBucket&algorithm=SHA1&digits=6&period=30`;
 
 const out = join(ROOT, ".owner-login");
 mkdirSync(out, { recursive: true });
-await QRCode.toFile(join(out, "qr.png"), uri, { width: 480, margin: 2, color: { dark: "#0B1324", light: "#FFFFFF" } });
-writeFileSync(join(out, "README.txt"), `TightBucket cockpit login. DELETE THIS FOLDER after saving these.\n\nCockpit:   ${process.env.SITE_URL || "https://<your-site>"}/admin/\nPassword:  ${password}\nTOTP key:  ${secret}\notpauth:   ${uri}\n\nScan qr.png with your authenticator app (or type the TOTP key in manually).\n`);
+if (!noTotp) await QRCode.toFile(join(out, "qr.png"), uri, { width: 480, margin: 2, color: { dark: "#0B1324", light: "#FFFFFF" } });
+writeFileSync(join(out, "README.txt"), `TightBucket cockpit login. DELETE THIS FOLDER after saving these.\n\nCockpit:   ${process.env.SITE_URL || "https://<your-site>"}/admin/\nPassword:  ${password}\n` +
+  (noTotp ? `\nPassword-only login (no authenticator).\n` : `TOTP key:  ${secret}\notpauth:   ${uri}\n\nScan qr.png with your authenticator app (or type the TOTP key in manually).\n`));
 
 if (flag("--set")) {
   const put = (name, value) => execFileSync("npx", ["wrangler", "secret", "put", name], { cwd: join(ROOT, "worker"), input: value, stdio: ["pipe", "inherit", "inherit"] });
   put("OWNER_PASSWORD_HASH", hash);
-  put("OWNER_TOTP_SECRET", secret);
-  console.log("\n✓ Worker secrets OWNER_PASSWORD_HASH and OWNER_TOTP_SECRET set (live within seconds; old sessions are signed out).");
+  if (noTotp) {
+    try { execFileSync("npx", ["wrangler", "secret", "delete", "OWNER_TOTP_SECRET", "--force"], { cwd: join(ROOT, "worker"), stdio: ["ignore", "inherit", "inherit"] }); }
+    catch { console.log("(OWNER_TOTP_SECRET was not set)"); }
+    console.log("\n✓ OWNER_PASSWORD_HASH set, authenticator removed: password-only login (live within seconds; old sessions are signed out).");
+  } else {
+    put("OWNER_TOTP_SECRET", secret);
+    console.log("\n✓ Worker secrets OWNER_PASSWORD_HASH and OWNER_TOTP_SECRET set (live within seconds; old sessions are signed out).");
+  }
 } else {
-  console.log(`\nSet these as Worker secrets (or re-run with --set):\n  OWNER_PASSWORD_HASH = ${hash}\n  OWNER_TOTP_SECRET   = ${secret}\nFor local dev, add both lines to worker/.dev.vars.`);
+  console.log(`\nSet these as Worker secrets (or re-run with --set):\n  OWNER_PASSWORD_HASH = ${hash}` + (noTotp ? `\n  (and delete OWNER_TOTP_SECRET if it is set)` : `\n  OWNER_TOTP_SECRET   = ${secret}`) + `\nFor local dev, put them in worker/.dev.vars.`);
 }
-console.log(`\nPassword: ${password}\nQR code:  ${join(out, "qr.png")}\nThen delete ${out}.`);
+console.log(`\nPassword: ${password}` + (noTotp ? "" : `\nQR code:  ${join(out, "qr.png")}`) + `\nThen delete ${out}.`);

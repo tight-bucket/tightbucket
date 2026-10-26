@@ -20,7 +20,7 @@ A PDF copy of this manual is in [`OWNER-MANUAL.pdf`](OWNER-MANUAL.pdf) (regenera
 
 1. Open `/admin/`. You'll see the sign-in card.
 2. Enter your **owner password**.
-3. Enter the 6-digit **authenticator code** from your authenticator app (Google Authenticator, 1Password, Authy, etc.). Add the account once by scanning `.owner-login/qr.png`, or by typing the key from `.owner-login/README.txt`.
+3. **Only if the authenticator is switched on** (it is OFF on the live site: password only), enter the 6-digit **authenticator code** from your authenticator app (Google Authenticator, 1Password, Authy, etc.). Add the account once by scanning `.owner-login/qr.png`, or by typing the key from `.owner-login/README.txt`.
 4. The session lasts 12 hours and renews while you use it. **Sign out** is at the top right.
 
 **Install it as an app:** on your phone, open `/admin/` and choose *Add to Home Screen*. It opens full-screen like a native app.

@@ -78,7 +78,9 @@ function errorResponse(env: Env, req: Request, e: unknown): Response {
   const message = e instanceof HttpError ? e.message : "Something went wrong";
   const path = new URL(req.url).pathname;
   const wantsJson = path.startsWith("/api/") || path.startsWith("/admin/api/") || path.startsWith("/webhooks/") || (req.headers.get("accept") || "").includes("application/json");
-  if (wantsJson) return json({ error: message }, status, path.startsWith("/api/") ? CORS_HEADERS : {});
+  // Admin hints only (e.g. {login, totp} on 401 so the cockpit draws the right sign-in form); never public API.
+  const extra = e instanceof HttpError && path.startsWith("/admin/api/") ? e.extra : undefined;
+  if (wantsJson) return json({ ...extra, error: message }, status, path.startsWith("/api/") ? CORS_HEADERS : {});
   return html(layout(env, { title: "Error", noindex: true, body: `<div class="card" style="text-align:center;padding:40px 24px"><h1 style="font-size:32px;margin:0 0 8px">${status === 404 ? "Nothing here" : status === 429 ? "Slow down a little" : "That didn't work"}</h1><p class="muted">${escapeHtml(message)}</p><p><a class="btn" href="/">Run a free audit</a></p></div>` }), status);
 }
 

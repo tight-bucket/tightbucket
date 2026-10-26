@@ -1,4 +1,4 @@
-// Cockpit SPA (vanilla JS). Owner signs in with password + authenticator code (session cookie, HttpOnly);
+// Cockpit SPA (vanilla JS). Owner signs in with a password (+ authenticator code if enabled; session cookie, HttpOnly);
 // Cloudflare Access also works. The Worker checks the session on every API call.
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -9,7 +9,7 @@ const api = async (path, body) => {
   const r = await fetch(`/admin/api/${path}`, body ? { ...init, method: "POST", headers: { "content-type": "application/json", "x-requested-with": "tightbucket-cockpit" }, body: JSON.stringify(body) } : init);
   if (r.type === "opaqueredirect" || r.status === 0) throw new Error("Your sign-in expired. Reload the page to sign in again.");
   const d = await r.json().catch(() => null);
-  if (r.status === 401 && path !== "login") { showLogin(d && d.error); throw Object.assign(new Error("Sign in required"), { silent: true }); }
+  if (r.status === 401 && path !== "login") { showLogin(d && d.error, !(d && d.totp === false)); throw Object.assign(new Error("Sign in required"), { silent: true }); }
   if (!r.ok) throw new Error((d && d.error) || `${r.status} ${r.statusText || "error"}`);
   if (d === null) throw new Error("Unexpected response from the server. Reload and try again.");
   return d;
@@ -24,17 +24,17 @@ window.cockpit = { api, copy, toast };
 
 // ---------- owner sign-in ----------
 let signedIn = false;
-function showLogin(reason) {
+function showLogin(reason, totp = true) {
   signedIn = false;
   document.body.classList.add("locked");
   $("#who").hidden = true;
   $("#view").innerHTML = `<form class="card login" id="login" autocomplete="on">
-    <h1>Sign in</h1><p class="muted small">Owner only. Use your password and the 6-digit code from your authenticator app.</p>
+    <h1>Sign in</h1><p class="muted small">Owner only. ${totp ? "Use your password and the 6-digit code from your authenticator app." : "Use your owner password."}</p>
     <label>Password<input type="password" name="password" autocomplete="current-password" required minlength="12" autofocus></label>
-    <label>Authenticator code<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" placeholder="123 456" required></label>
+    ${totp ? `<label>Authenticator code<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" placeholder="123 456" required></label>` : ""}
     <button class="primary" type="submit">Sign in</button>
     <p class="small stop" id="loginErr" role="alert" ${reason && !/Sign in required/.test(reason) ? "" : "hidden"}>${esc(reason)}</p>
-    <p class="muted small">Lost your authenticator? Re-run <code>node scripts/owner-login.mjs --set</code>, which rotates both factors (see docs/OWNER-MANUAL.md).</p></form>`;
+    <p class="muted small">${totp ? "Lost your authenticator? Re-run <code>node scripts/owner-login.mjs --set</code>, which rotates both factors" : "Forgot the password? Re-run <code>node scripts/owner-login.mjs --no-totp --set</code>"} (see docs/OWNER-MANUAL.md).</p></form>`;
 }
 document.addEventListener("submit", async (ev) => {
   if (ev.target.id !== "login") return;
@@ -42,9 +42,9 @@ document.addEventListener("submit", async (ev) => {
   const f = new FormData(ev.target), btn = ev.target.querySelector("button"), err = $("#loginErr");
   btn.disabled = true; err.hidden = true;
   try {
-    await api("login", { password: f.get("password"), code: String(f.get("code")).replace(/\s/g, "") });
+    await api("login", { password: f.get("password"), code: String(f.get("code") ?? "").replace(/\s/g, "") });
     await boot();
-  } catch (e) { err.textContent = e.message; err.hidden = false; ev.target.code.value = ""; ev.target.code.focus(); }
+  } catch (e) { err.textContent = e.message; err.hidden = false; const c = ev.target.code || ev.target.password; c.value = ""; c.focus(); }
   finally { btn.disabled = false; }
 });
 async function boot() {

@@ -2,7 +2,7 @@ import type { Env } from "../env";
 import { isDev } from "../env";
 import { verifyJwt } from "../lib/jwt";
 import { HttpError } from "../lib/http";
-import { ownerLoginConfigured, readCookie, readSession } from "./owner-auth";
+import { ownerLoginConfigured, totpEnabled, readCookie, readSession } from "./owner-auth";
 
 export type AdminIdentity = { email: string; method: "owner-login" | "cloudflare-access" | "dev" };
 
@@ -33,7 +33,7 @@ export async function requireAdmin(req: Request, env: Env): Promise<AdminIdentit
   // Local dev skips sign-in only while no owner login is configured (set one in .dev.vars to test the real flow).
   if (isDev(env) && !ownerLoginConfigured(env)) return { email: env.OWNER_EMAIL, method: "dev" };
   if (!ownerLoginConfigured(env) && !accessConfigured(env)) {
-    throw new HttpError(503, "Owner login is not configured. Run `node scripts/owner-login.mjs`, then set OWNER_PASSWORD_HASH and OWNER_TOTP_SECRET.");
+    throw new HttpError(503, "Owner login is not configured. Run `node scripts/owner-login.mjs`, then set OWNER_PASSWORD_HASH (OWNER_TOTP_SECRET is optional).");
   }
-  throw new HttpError(401, "Sign in required", { login: ownerLoginConfigured(env) });
+  throw new HttpError(401, "Sign in required", { login: ownerLoginConfigured(env), totp: totpEnabled(env) });
 }

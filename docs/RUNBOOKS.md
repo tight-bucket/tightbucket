@@ -112,7 +112,10 @@ high), any reply that needs you, every automatic "yes → report sent", and ever
 where it landed (Gmail labels via API, inbox.lv folders via IMAP) and shows the result on Health.
 
 ## Owner login: lost authenticator or password
-The cockpit uses its own sign-in (password + authenticator code), so nothing depends on Cloudflare Access.
+The cockpit uses its own sign-in (password, plus an authenticator code only if `OWNER_TOTP_SECRET` is set), so nothing depends on Cloudflare Access.
+The live site runs **password-only** (owner's choice). New password: `node scripts/owner-login.mjs --no-totp --set`
+(prints it, uploads the hash, removes the authenticator secret, signs every device out). To switch the authenticator
+back on: `node scripts/owner-login.mjs --set` and scan `.owner-login/qr.png`.
 - **Rotate both** (lost phone, leaked password, or routine): from the repo root, with `CLOUDFLARE_API_TOKEN` set,
   `node scripts/owner-login.mjs --set` (add `--password "…"` to choose one, otherwise a strong one is generated).
   It uploads the new `OWNER_PASSWORD_HASH` and `OWNER_TOTP_SECRET` Worker secrets and writes the new QR to `.owner-login/qr.png`.

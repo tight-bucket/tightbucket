@@ -125,4 +125,21 @@ describe("owner login flow", () => {
     const dev = await adminApi(new Request("http://localhost:8787/admin/api/me"), { ...bare, DEV_MODE: "true" }, {} as any);
     expect(((await dev.json()) as any).method).toBe("dev");
   });
+
+  it("password-only mode (no OWNER_TOTP_SECRET): password alone signs in, wrong password is a 401, form hint says totp:false", async () => {
+    const e = { ...env, OWNER_TOTP_SECRET: undefined };
+    const hint = await call("me", { e });
+    expect(hint.status).toBe(401);
+    expect(hint.body).toMatchObject({ login: true, totp: false });
+    expect((await call("login", { body: { password: "wrong-wrong-wrong" }, e })).status).toBe(401);
+    const ok = await call("login", { body: { password: PASSWORD }, e });
+    expect(ok.status).toBe(200);
+    expect(ok.cookie).toMatch(/HttpOnly; Secure; SameSite=Strict/);
+    expect((await call("login", { body: { password: PASSWORD }, e })).status).toBe(200); // no replay guard without codes
+    // a session made with the authenticator on is not valid once it is switched off (credentials changed)
+    const withTotp = await call("login", { body: { password: PASSWORD, code: await nowCode() } });
+    expect(withTotp.status).toBe(200);
+    expect((await call("me", { cookie: cookieOf(withTotp.cookie) })).status).toBe(200);
+    expect((await call("me", { e, cookie: cookieOf(withTotp.cookie) })).status).toBe(401);
+  });
 });
