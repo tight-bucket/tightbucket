@@ -40,7 +40,8 @@ if (browser) {
   const { chromium } = await import("playwright");
   const sm = await (await get("/sitemap.xml")).text();
   const urls = [...sm.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1].replace(/^https:\/\/tightbucket\.com/, base));
-  const b = await chromium.launch();
+  // PW_CHANNEL=chrome uses the runner's preinstalled Google Chrome (saves a ~10 min browser + apt install in CI).
+  const b = await chromium.launch(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {});
   for (const u of [...urls, `${base}/admin/`]) {
     const p = await b.newPage();
     const errs = [];

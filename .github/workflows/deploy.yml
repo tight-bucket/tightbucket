@@ -2,7 +2,7 @@
 # (2,000 min/month → cap 400). A typical run bills ~3 minutes, so ~130 deploys/month fit with room to spare.
 #   - ONE job per push (no fan-out: every job is billed rounded UP to the next minute)
 #   - docs-only commits don't run; a newer push cancels an older run still in progress
-#   - npm + Playwright caches; wrangler comes from node_modules (no wrangler-action reinstall)
+#   - npm cache; preinstalled Chrome for the browser crawl; wrangler from node_modules (no wrangler-action reinstall)
 #   - the browser end-to-end crawl runs weekly / on demand, not on every push
 #   - a minutes guard reads this month's usage first and stops before the cap (ACTIONS_MINUTES_CAP, default 400)
 name: CI / Deploy (TightBucket)
@@ -73,8 +73,8 @@ jobs:
       # ---- weekly / on-demand: browser crawl against a local Worker, store packages ----
       - name: Browser end-to-end (weekly)
         if: steps.guard.outputs.skip != '1' && (github.event_name == 'schedule' || inputs.e2e)
+        env: { PW_CHANNEL: chrome }   # the runner's preinstalled Chrome: no 10-minute Playwright/apt install
         run: |
-          npx playwright install --with-deps chromium > /dev/null
           node scripts/dev.mjs > /tmp/dev.log 2>&1 &
           for i in $(seq 1 60); do curl -fsS http://localhost:8787/api/health > /dev/null && break; sleep 2; done
           node scripts/smoke.mjs http://localhost:8787 --browser || { tail -80 /tmp/dev.log; exit 1; }

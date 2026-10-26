@@ -57,7 +57,8 @@ for (const [from, to] of [["wp-banner-772x250.png", "banner-772x250.png"], ["wp-
 const shots = [];
 if (shotsBase) {
   const { chromium } = await import("playwright");
-  const b = await chromium.launch();
+  // PW_CHANNEL=chrome uses the runner's preinstalled Google Chrome (saves a ~10 min browser + apt install in CI).
+  const b = await chromium.launch(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {});
   const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
   const slugRes = await fetch(`${shotsBase}/api/audit`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: "allbirds.com", module: "ecom" }) }).then((r) => r.json());
   if (slugRes.slug) {
