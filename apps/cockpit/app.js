@@ -61,7 +61,19 @@ async function boot() {
 let lastSeen = Date.now();
 document.addEventListener("visibilitychange", () => { if (!document.hidden && signedIn && Date.now() - lastSeen > 10 * 60_000) boot(); lastSeen = Date.now(); });
 
+const SPRINT = [["", "No sprint"], ["intake", "Intake"], ["scheduled", "Scheduled"], ["in_progress", "In progress"], ["delivered", "Delivered"]];
 const views = {
+  async clients() {
+    const rows = await api("clients");
+    if (!rows.length) return `<div class="card"><b>Clients</b><p class="muted small">No workspaces yet. Each Pro, Agency or Fix Sprint purchase creates one automatically and emails the buyer a sign-in link.</p></div>`;
+    return `<div class="card"><b>Clients</b> <span class="small muted">(one workspace per buyer, created and handed over at purchase; running sprints first. Changing a sprint's status emails the client.)</span></div>
+      ${rows.map((w) => `<div class="card"><div class="row" style="justify-content:space-between"><div><b>${esc(w.name)}</b> <span class="tag">${esc(w.plan)}${w.comped ? " · comped" : ""}${w.status !== "active" ? ` · ${esc(w.status)}` : ""}</span>
+        <div class="small muted">${esc(w.owner_name || "")} ${esc(w.owner_email || "(Whop sign-in only)")} · seats ${w.seats_used}${w.invites_pending ? ` + ${w.invites_pending} invited` : ""} · created ${esc((w.created_at || "").slice(0, 10))} · ${w.handed_over_at ? `sign-in email sent ${esc(w.handed_over_at.slice(0, 10))}` : "no sign-in email yet (opened from Whop or /app/)"}</div></div>
+        <button data-action="resendWs" data-id="${w.id}">Resend sign-in link</button></div>
+        <div class="row"><label class="small" style="width:auto">Fix Sprint <select id="ss${w.id}">${SPRINT.map(([v, l]) => `<option value="${v}"${(w.sprint_status || "") === v ? " selected" : ""}>${l}</option>`).join("")}</select></label></div>
+        <textarea id="sn${w.id}" rows="3" placeholder="Notes the client sees in their workspace (links are clickable)">${esc(w.sprint_notes || "")}</textarea>
+        <button class="primary" data-action="saveSprint" data-id="${w.id}">Save sprint</button></div>`).join("")}`;
+  },
   async today() {
     const d = await api("today");
     const k = d.kpi || {};
@@ -207,6 +219,8 @@ const actions = {
     if (action === "resume" && !confirm(`Resume ${id}? Check why it was paused first.`)) return;
     await api(`mailboxes/${id}`, { action }); toast(action === "pause" ? "Paused" : "Resumed"); route();
   },
+  resendWs: async (id) => { if (!confirm("Email the owner a fresh one-time sign-in link to their workspace?")) return; await api(`clients/${id}`, { resend: true }); toast("Sent"); route(); },
+  saveSprint: async (id) => { const r = await api(`clients/${id}`, { sprintStatus: $(`#ss${id}`).value || null, sprintNotes: $(`#sn${id}`).value }); toast(r.changed ? "Saved, client emailed" : "Saved"); route(); },
   comm: async (id, status) => { await api(`community/${id}`, { status }); route(); },
   newPost: async () => { await api("content", { channel: $("#nc").value, body: $("#nb").value }); route(); },
   sched: async (id) => { const v = $(`#s${id}`).value; if (!v) return toast("Pick a time"); await api(`content/${id}`, { body: $(`#c${id}`).value, scheduledFor: new Date(v).toISOString().replace("T", " ").slice(0, 19) }); toast("Scheduled"); route(); },

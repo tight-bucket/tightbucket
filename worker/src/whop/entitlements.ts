@@ -6,8 +6,9 @@ import { bonusMonitors } from "../growth/referrals";
 export interface Member {
   id: number; whop_user_id: string | null; email: string | null; name: string | null; plan: "free" | "pro" | "agency";
   status: string; audience: string | null; branding_json: string | null; ref_code: string | null;
-  // Portal (/app) sign-in, migration 0007. whop_user_id is NULL only for owner-comped portal accounts.
-  password_hash?: string | null; session_ver?: number; last_link_at?: number; comped?: number;
+  // Portal (/app) sign-in, migration 0007. whop_user_id is NULL for portal-only accounts: owner-comped ones and
+  // teammates who joined a workspace by email invite (Sign in with Whop links them later by verified email).
+  password_hash?: string | null; session_ver?: number; last_link_at?: number; comped?: number; comp_plan?: string | null;
 }
 
 export function planMap(env: Env): Record<string, string> {

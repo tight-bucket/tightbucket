@@ -16,6 +16,7 @@ import { ensureMember, entitlements, type Member } from "./entitlements";
 import { whopUserId } from "./token";
 import { BRAND, band, bandClass } from "../brand";
 import { contactEmail } from "../lib/identity";
+import { ensureWorkspace, handoverLink, qualifies, workspacesFor } from "../portal/workspaces";
 
 /** Whop app (iframe) — configure in Whop dev dashboard:
  *   Base URL:        {SITE_URL}/whop
@@ -69,8 +70,20 @@ export async function whopApp(req: Request, env: Env, path: string): Promise<Res
   if (seg[0] === "api" && seg[1] === "export.csv") return exportCsv(env, member);
   // Per-user signed token in every form: a third-party page can't read it, so it can't forge our POSTs.
   const csrf = await signToken(env.APP_SECRET, { u: member.whop_user_id, k: "whop-form" }, 60 * 60 * 12);
+  // Tenant workspace handover inside Whop: paid buyers (and anyone invited to a workspace) get a one-click way in.
+  let top = "";
+  try {
+    if (qualifies(member)) await ensureWorkspace(env, member.id);
+    const spaces = await workspacesFor(env, member.id);
+    if (spaces.length) {
+      const link = await handoverLink(env, member.id, 15 * 60); // fresh per view; one-time, 15 minutes
+      top = `<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-color:#B9E2DC;background:var(--tint)">
+<div><b>Your team workspace${spaces.length > 1 ? "s" : ""}: ${spaces.map((w) => escapeHtml(w.name)).join(", ")}</b><br><span class="small muted">Invite teammates, follow a Fix Sprint and work outside Whop. Opens in a new tab, already signed in.</span></div>
+<a class="btn" target="_blank" rel="noopener" href="${escapeHtml(link)}">Open workspace</a></div>`;
+    }
+  } catch (e) { await logError(env, "whop_app:workspace", e); }
   return dashboard(env, member, url.searchParams, {
-    action: (a) => `../api/${a}`, src: "whop-app",
+    action: (a) => `../api/${a}`, src: "whop-app", top,
     hidden: `<input type="hidden" name="exp" value="${escapeHtml(expId)}"><input type="hidden" name="csrf" value="${escapeHtml(csrf)}">`,
   });
 }
@@ -83,6 +96,10 @@ export interface DashboardCtx {
   account?: string;                 // extra card(s) rendered before Help (portal: sign-in settings)
   top?: string;                     // strip above the hero (portal: "signed in as … · sign out")
   nav?: string[][];                 // extra section links [id, label]
+  role?: "owner" | "member";        // workspace role of the viewer (default owner): members don't see billing, API key, branding, referrals
+  viewerName?: string | null;       // who is looking (a teammate isn't greeted with the owner's name)
+  title?: string;                   // workspace name shown in the hero
+  extra?: string;                   // workspace cards (Fix Sprint, Team) rendered after the reports
 }
 
 export async function readForm(req: Request): Promise<URLSearchParams> {
@@ -111,7 +128,11 @@ function assertWhopOrigin(req: Request, env: Env) {
   if (!ok) throw new HttpError(403, "Cross-site request refused");
 }
 
-export async function handleAction(env: Env, m: Member, action: string[], f: URLSearchParams) {
+/** Actions only a workspace owner may take (they change the account itself rather than its sites and reports). */
+export const OWNER_ONLY_ACTIONS = new Set(["branding", "referral", "audience"]);
+
+export async function handleAction(env: Env, m: Member, action: string[], f: URLSearchParams, role: "owner" | "member" = "owner") {
+  if (role !== "owner" && OWNER_ONLY_ACTIONS.has(action.join("/"))) throw new HttpError(403, "Only the workspace owner can change that.");
   const ent = await entitlements(env, m);
   const module = (MODULES.includes(f.get("module") as Module) ? f.get("module") : "saas") as Module;
   switch (action.join("/")) {
@@ -176,13 +197,14 @@ export async function dashboard(env: Env, m: Member, qs: URLSearchParams, ctx: D
   const branding = safeJson<Record<string, string>>(m.branding_json, {}) || {};
   const moduleOpts = (sel?: string | null) => MODULES.map((x) => `<option value="${x}"${x === sel ? " selected" : ""}>${MODULE_LABEL[x]}</option>`).join("");
   const { hidden, action } = ctx;
-  const msg = qs.get("err") ? `<div class="card" role="alert" style="border-color:#FECACA;background:#FEF2F2">${escapeHtml(qs.get("err"))}</div>` : qs.get("ok") ? `<div class="card" role="status" style="border-color:#B9E2DC;background:var(--tint)">Done.</div>` : "";
+  const owner = (ctx.role ?? "owner") === "owner";
+  const msg = qs.get("err") ? `<div class="card" role="alert" style="border-color:#FECACA;background:#FEF2F2">${escapeHtml(qs.get("err"))}</div>` : qs.get("ok") ? `<div class="card" role="status" style="border-color:#B9E2DC;background:var(--tint)">${qs.get("ok") === "1" ? "Done." : escapeHtml(qs.get("ok")!.slice(0, 300))}</div>` : "";
   const planName = { anon: "Free", free: "Free", pro: "Pro", agency: "Agency" }[ent.plan];
   const h2 = (t: string, sub = "") => `<h2 style="margin:0 0 4px;font-size:20px">${t}</h2>${sub ? `<p class="small muted" style="margin:0 0 12px">${sub}</p>` : ""}`;
   const scorePill = (n: number | null) => n == null ? `<span class="small muted">pending</span>` : `<span class="band ${bandClass(n)}" style="font-size:12px;padding:3px 10px">${n} · ${escapeHtml(band(n).label)}</span>`;
   const upgradeKey = ent.plan === "pro" ? "agency" : "pro";
 
-  const firstName = (m.name || "").trim().split(/\s+/)[0] || "";
+  const firstName = ((ctx.viewerName !== undefined ? ctx.viewerName : m.name) || "").trim().split(/\s+/)[0] || "";
   const pct = (used: number, total: number) => Math.min(100, Math.round((used / Math.max(1, total)) * 100));
   const meter = (label: string, used: number, total: number) => `<div class="tbm-meter"><div class="tbm-meter-top"><span>${label}</span><b>${used}<span class="muted">/${total}</span></b></div><div class="tbm-bar"><i style="width:${pct(used, total)}%;${pct(used, total) >= 90 ? "background:var(--leak)" : ""}"></i></div></div>`;
   const site = env.SITE_URL;
@@ -193,7 +215,7 @@ export async function dashboard(env: Env, m: Member, qs: URLSearchParams, ctx: D
   ] as const;
   const stepsLeft = steps.filter(([done]) => !done).length;
   const freebies = BRAND.catalog.filter((c) => c.group === "freebie");
-  const sectionNav = [["audit", "Run audit"], ["monitors", "Sites"], ["reports", "Reports"], ...(ent.whiteLabel ? [["branding", "White-label"]] : []), ...(ent.exports ? [["api", "API"]] : []), ["tools", "Tools"], ...(ctx.nav ?? []), ["help", "Help"]];
+  const sectionNav = [["audit", "Run audit"], ["monitors", "Sites"], ["reports", "Reports"], ...(ent.whiteLabel && owner ? [["branding", "White-label"]] : []), ...(ent.exports && owner ? [["api", "API"]] : []), ["tools", "Tools"], ...(ctx.nav ?? []), ["help", "Help"]];
 
   const body = `<style>
 .tbm-hero{display:grid;grid-template-columns:1.3fr 1fr;gap:20px;align-items:center;background:linear-gradient(135deg,#0B1324,#123B3A);color:#fff;border:0}
@@ -212,12 +234,12 @@ export async function dashboard(env: Env, m: Member, qs: URLSearchParams, ctx: D
 @media (max-width:720px){.tbm-hero{grid-template-columns:1fr}}
 </style>${ctx.top ?? ""}${msg}
 <div class="card tbm-hero">
-  <div><span class="tbm-plan">${planName} plan</span>
+  <div><span class="tbm-plan">${planName} plan</span>${ctx.title ? ` <span class="small" style="color:#9FB3C8;margin-left:6px">${escapeHtml(ctx.title)}</span>` : ""}
   <h1>${firstName ? `Welcome back, ${escapeHtml(firstName)}` : "Your leak dashboard"}</h1>
   <p class="muted" style="margin:0">${ent.plan === "agency" ? "White-label reports, 25 client sites and the API." : ent.plan === "pro" ? "Weekly monitoring, exports and the API." : "Instant audits plus a monthly re-check of one site."}</p>
-  ${ent.plan !== "agency" && !m.comped ? `<a class="btn" target="_blank" rel="noopener" href="${site}/go/${upgradeKey}?src=${ctx.src}">Upgrade to ${upgradeKey === "pro" ? "Pro" : "Agency"}</a>` : ""}<a class="btn alt" target="_blank" rel="noopener" href="${site}/guides/member-dashboard">How this works</a></div>
+  ${ent.plan !== "agency" && !m.comped && owner ? `<a class="btn" target="_blank" rel="noopener" href="${site}/go/${upgradeKey}?src=${ctx.src}">Upgrade to ${upgradeKey === "pro" ? "Pro" : "Agency"}</a>` : ""}<a class="btn alt" target="_blank" rel="noopener" href="${site}/guides/member-dashboard">How this works</a></div>
   <div>${meter(`Audits this ${ent.period}`, ent.auditsUsed, ent.auditsPerPeriod)}${meter("Monitored sites", ent.monitorsUsed, ent.monitorsAllowed)}
-  <p class="small muted" style="margin:0">${m.comped ? "Complimentary plan: nothing to pay, nothing to cancel." : `Billing, receipts and cancellation: <a style="color:#5EEAD4" target="_blank" rel="noopener" href="https://whop.com/@me/settings/memberships">your Whop memberships</a>`}</p></div>
+  <p class="small muted" style="margin:0">${!owner ? "Billing and plan changes are handled by the workspace owner." : m.comped ? "Complimentary plan: nothing to pay, nothing to cancel." : `Billing, receipts and cancellation: <a style="color:#5EEAD4" target="_blank" rel="noopener" href="https://whop.com/@me/settings/memberships">your Whop memberships</a>`}</p></div>
 </div>
 <nav class="tbm-nav" aria-label="Dashboard sections">${sectionNav.map(([id, l]) => `<a href="#${id}">${l}</a>`).join("")}</nav>
 
@@ -241,7 +263,9 @@ ${monitors.length ? monitors.map((x) => `<div class="f" style="display:flex;just
 ${audits.length ? `<div style="overflow:auto"><table><tr><th align="left">Site</th><th align="left">Score</th><th align="left">Audit</th><th align="left">Date</th></tr>${audits.map((a) => `<tr><td><a target="_blank" rel="noopener" href="${site}/r/${a.slug}">${escapeHtml(a.domain)}</a></td><td>${scorePill(a.score)}</td><td class="small">${MODULE_LABEL[a.module as Module]}</td><td class="small">${escapeHtml(a.created_at.slice(0, 10))}</td></tr>`).join("")}</table></div>` : `<p class="muted">None yet. Run your first audit above.</p>`}
 ${ent.exports ? `<p style="margin:14px 0 0"><a class="btn alt sm" href="${action("export.csv")}">Export CSV</a></p>` : ""}</div>
 
-${ent.whiteLabel ? `<div class="card" id="branding">${h2("White-label branding", "Reports you run here show your brand instead of ours, with no mention of TightBucket. Send clients the link or print to PDF.")}
+${ctx.extra ?? ""}
+
+${ent.whiteLabel && owner ? `<div class="card" id="branding">${h2("White-label branding", "Reports you run here show your brand instead of ours, with no mention of TightBucket. Send clients the link or print to PDF.")}
 <form method="post" action="${action("branding")}" class="grid two" style="gap:10px">${hidden}
 <input name="name" placeholder="Agency name" value="${escapeHtml(branding.name || "")}" required aria-label="Agency name">
 <input name="logoUrl" placeholder="https://youragency.com/logo.png" value="${escapeHtml(branding.logoUrl || "")}" aria-label="Logo URL (https)">
@@ -249,15 +273,15 @@ ${ent.whiteLabel ? `<div class="card" id="branding">${h2("White-label branding",
 <input name="website" placeholder="https://youragency.com" value="${escapeHtml(branding.website || "")}" aria-label="Website">
 <div><button class="btn" type="submit">Save branding</button></div></form></div>` : ""}
 
-${ent.exports ? `<div class="card" id="api">${h2("API key", "For the WordPress plugin, the Chrome extension, or your own scripts.")}<pre>${escapeHtml(await apiKeyFor(env, m.id))}</pre><p class="small muted" style="margin:8px 0 0"><code>POST ${site}/api/v1/audits</code> with header <code>x-api-key</code>. Keep it secret.</p></div>` : ""}
+${ent.exports && owner ? `<div class="card" id="api">${h2("API key", "For the WordPress plugin, the Chrome extension, or your own scripts.")}<pre>${escapeHtml(await apiKeyFor(env, m.id))}</pre><p class="small muted" style="margin:8px 0 0"><code>POST ${site}/api/v1/audits</code> with header <code>x-api-key</code>. Keep it secret.</p></div>` : ""}
 
-<div class="card" id="tools">${h2("Free tools and downloads", ent.exports ? "Paste your API key into the extension or plugin and their audits count against your plan." : "Use them anywhere. They work without an account.")}
+<div class="card" id="tools">${h2("Free tools and downloads", ent.exports && owner ? "Paste your API key into the extension or plugin and their audits count against your plan." : "Use them anywhere. They work without an account.")}
 <div class="tbm-tools">${freebies.map((c) => `<a class="tbm-tool" target="_blank" rel="noopener" href="${site}/downloads#${c.key}"><img loading="lazy" alt="" src="${site}/covers/${c.key}-card.jpg"><div><b>${escapeHtml(c.name)}</b><span>${escapeHtml(c.kicker)}</span></div></a>`).join("")}</div></div>
 
-<div class="card">${h2("Share and earn", "Each person who joins through your link and starts a paid plan gives you +1 monitored site, up to 10.")}
+${!owner ? "" : `<div class="card">${h2("Share and earn", "Each person who joins through your link and starts a paid plan gives you +1 monitored site, up to 10.")}
 <pre>${site}/?ref=${ref}</pre>
 <p class="small">Prefer cash? Our Whop affiliate program pays 30% recurring: <a target="_blank" rel="noopener" href="${site}/partners">details</a>.</p>
-<form method="post" action="${action("referral")}" class="row-gap">${hidden}<input name="code" placeholder="Got a referral code?" aria-label="Referral code" style="flex:1;min-width:180px"><button class="btn alt" type="submit">Apply</button></form></div>
+<form method="post" action="${action("referral")}" class="row-gap">${hidden}<input name="code" placeholder="Got a referral code?" aria-label="Referral code" style="flex:1;min-width:180px"><button class="btn alt" type="submit">Apply</button></form></div>`}
 
 ${ctx.account ?? ""}
 <div class="card" id="help">${h2("Help")}

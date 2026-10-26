@@ -57,8 +57,14 @@ It works once and expires in 30 minutes. If you didn't ask for it, ignore this e
     subject: "You're in: {brand} {plan}",
     text: `Hi {name},
 
-Thanks for upgrading. Open your dashboard to add your sites: {appUrl}
-Sign in with Whop, or with this email address (we send you a one-time link). It's also inside Whop as the {brand} app.
+Thanks for upgrading. Your workspace, {workspaceName}, is ready.
+
+Open it here (signs you straight in; the link works once and lasts 7 days):
+{claimUrl}
+
+After that it lives at {workspaceUrl}. Sign in with Whop or with this email address (we send a one-time link). It's also inside Whop as the {brand} app.
+
+It has room for {seats} people including you: invite teammates from the Team section.
 
 What you get on {plan}:
 {perks}
@@ -77,6 +83,46 @@ Thanks for booking a Fix Sprint. To get started, reply with:
 3) Any deadline we should know about
 
 I'll confirm the exact scope within 1 business day, before any work starts.
+
+Your project workspace, {workspaceName}, shows the sprint's progress, our notes and your before/after reports. Open it here (signs you straight in; the link works once and lasts 7 days):
+{claimUrl}
+After that: {workspaceUrl}
+
+{sig}`,
+  },
+  workspace_ready: {
+    subject: "Your {brand} workspace: {workspaceName}",
+    text: `Hi {name},
+
+Here's a fresh link to your {brand} workspace, {workspaceName}. It signs you straight in, works once and lasts 7 days:
+{claimUrl}
+
+After that it lives at {workspaceUrl} (sign in with Whop or with this email address).
+
+{sig}`,
+  },
+  workspace_invite: {
+    subject: "{inviter} invited you to {workspaceName} on {brand}",
+    text: `Hi,
+
+{inviter} added you to the {workspaceName} workspace on {brand}, where the team runs website leak audits and monitors its sites.
+
+Join here (the link works once and lasts 7 days):
+{inviteUrl}
+
+Not expecting this? Ignore it: nothing happens unless you click.
+
+{sig}`,
+  },
+  sprint_update: {
+    subject: "Fix Sprint update: {status}",
+    text: `Hi {name},
+
+Your Fix Sprint is now at: {status}.
+{notes}
+Details and reports are in your workspace: {workspaceUrl}
+
+Questions? Just reply.
 
 {sig}`,
   },

@@ -41,7 +41,9 @@ export async function deleteDataFor(env: Env, rawEmail: string): Promise<{ rows:
     await run(env, "UPDATE monitors SET active = 0 WHERE member_id = ?", member.id);
     // Also signs the member out everywhere and drops their portal password (the account can no longer be reached by email).
     rows += changes(await run(env, "UPDATE members SET email = NULL, branding_json = NULL, password_hash = NULL, session_ver = session_ver + 1 WHERE id = ?", member.id));
+    rows += changes(await run(env, "DELETE FROM workspace_members WHERE member_id = ? AND role != 'owner'", member.id)); // teammate seats
   }
+  rows += changes(await run(env, "DELETE FROM workspace_invites WHERE email = ?", email));
   await run(env, "INSERT OR IGNORE INTO optouts (email, source) VALUES (?, 'deletion')", email);
   await run(env, "INSERT INTO deletion_requests (email_sha256, rows_deleted) VALUES (?, ?)", await sha256Hex(email), rows);
   return { rows, activeMember };
@@ -96,6 +98,7 @@ export async function retentionSweep(env: Env) {
   out.mailBodies = changes(await run(env, `UPDATE outbox SET body_text = '', body_html = NULL WHERE status = 'sent'
     AND sent_at BETWEEN datetime('now', ?) AND datetime('now', ?) AND body_text != ''`, `-${RETENTION.sentMailBodyDays + 14} days`, `-${RETENTION.sentMailBodyDays} days`));
   out.quotaRows = changes(await run(env, "DELETE FROM quota_daily WHERE day < date('now','-400 days')"));
+  out.staleInvites = changes(await run(env, "DELETE FROM workspace_invites WHERE accepted_at IS NULL AND created_at < datetime('now','-30 days')"));
   out.webhookPayloads = changes(await run(env, "UPDATE events SET payload_json = NULL WHERE payload_json IS NOT NULL AND received_at < datetime('now', ?)", `-${RETENTION.webhookPayloadDays} days`));
   return out;
 }

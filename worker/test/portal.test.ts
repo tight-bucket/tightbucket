@@ -43,6 +43,11 @@ const lastLink = () => {
   const row = q("SELECT body_text FROM outbox WHERE subject LIKE '%sign-in link%' ORDER BY id DESC LIMIT 1")[0];
   return row ? decodeURIComponent(row.body_text.match(/\/app\/auth\/link\?t=(\S+)/)?.[1] || "") : "";
 };
+/** /app/ for a signed-in member, following the redirect into their workspace (paid members land there). */
+async function dashOf(cookie: string): Promise<Res> {
+  const r = await call("/app/", { cookie });
+  return r.status === 303 && r.location.startsWith("/app/w/") ? call(r.location, { cookie }) : r;
+}
 async function signIn(): Promise<string> {
   await call("/app/auth/email", { form: { email: "pat@example.com" } });
   return sessionOf(await call("/app/auth/link", { form: { t: lastLink() } }));
@@ -84,10 +89,10 @@ describe("portal sign-in", () => {
     expect(cookie).toMatch(/^tb_member=/);
     expect(ok.cookies.join(" ")).toMatch(/HttpOnly; Secure; SameSite=Lax/);
     expect((await call("/app/auth/link", { form: { t } })).location).toContain("err=");
-    const dash = await call("/app/", { cookie });
+    const dash = await dashOf(cookie);
     expect(dash.status).toBe(200);
     expect(dash.body).toContain("Signed in as");
-    expect(dash.body).toContain('action="/app/api/audit"');
+    expect(dash.body).toMatch(/action="\/app\/w\/[a-z0-9-]+\/api\/audit"/); // a Pro member lands in their workspace
   });
 
   it("email links are capped at 5 per address per day", async () => {
@@ -105,13 +110,13 @@ describe("portal sign-in", () => {
 
   it("password: set from the dashboard, then sign in; wrong ones fail generically and pause the account after 10", async () => {
     const cookie = await signIn();
-    const dash = await call("/app/", { cookie });
+    const dash = await dashOf(cookie);
     const set = await call("/app/api/account/password", { cookie, form: { csrf: csrfOf(dash.body), password: "a-long-password-1", confirm: "a-long-password-1" } });
     expect(set.location).toContain("ok=1");
     const fresh = sessionOf(set);
     expect(fresh).toMatch(/^tb_member=/);
     expect((await call("/app/", { cookie })).location).toBe("/app/login"); // other sessions signed out
-    expect((await call("/app/", { cookie: fresh })).status).toBe(200);     // this browser stays in
+    expect((await dashOf(fresh)).status).toBe(200);     // this browser stays in
 
     const good = await call("/app/auth/password", { form: { email: "PAT@example.com", password: "a-long-password-1" } });
     expect(good.location).toBe("/app/");
@@ -129,7 +134,7 @@ describe("portal sign-in", () => {
   it("password change needs the current password, matching confirmation and 10+ characters", async () => {
     q("UPDATE members SET password_hash = ? WHERE id = 1", await hashPassword("old-password-11", 20_000));
     const cookie = await signIn();
-    const csrf = csrfOf((await call("/app/", { cookie })).body);
+    const csrf = csrfOf((await dashOf(cookie)).body);
     const tryPw = async (form: Record<string, string>) => msg((await call("/app/api/account/password", { cookie, form: { csrf, ...form } })).location);
     expect(await tryPw({ password: "short", confirm: "short", current: "old-password-11" })).toMatch(/at least 10/);
     expect(await tryPw({ password: "new-password-11", confirm: "new-password-12", current: "old-password-11" })).toMatch(/don't match/);
@@ -154,7 +159,7 @@ describe("portal actions", () => {
 
   it("shares the dashboard actions: add a monitor, refuse a duplicate, export CSV on Pro", async () => {
     const cookie = await signIn();
-    const csrf = csrfOf((await call("/app/", { cookie })).body);
+    const csrf = csrfOf((await dashOf(cookie)).body);
     expect((await call("/app/api/monitors", { cookie, form: { csrf, url: "acme.io", module: "saas" } })).location).toBe("/app/?ok=1");
     const dup = await call("/app/api/monitors", { cookie, form: { csrf, url: "https://acme.io/", module: "saas" } });
     expect(msg(dup.location)).toContain("already monitoring acme.io");
@@ -166,7 +171,7 @@ describe("portal actions", () => {
 
   it("sign out everywhere and data deletion end every session", async () => {
     const cookie = await signIn();
-    const csrf = csrfOf((await call("/app/", { cookie })).body);
+    const csrf = csrfOf((await dashOf(cookie)).body);
     expect((await call("/app/api/account/signout-all", { cookie, form: { csrf } })).location).toContain("login");
     expect((await call("/app/", { cookie })).location).toBe("/app/login");
     q("UPDATE members SET plan = 'free' WHERE id = 1");
@@ -179,7 +184,7 @@ describe("portal actions", () => {
     q("INSERT INTO members (id, whop_user_id, email, name, plan, status, comped) VALUES (2, NULL, 'owner@example.org', 'Owner', 'agency', 'active', 1)");
     q("UPDATE members SET password_hash = ? WHERE id = 2", await hashPassword("owner-password-1", 20_000));
     const r = await call("/app/auth/password", { form: { email: "owner@example.org", password: "owner-password-1" } });
-    const dash = await call("/app/", { cookie: sessionOf(r) });
+    const dash = await dashOf(sessionOf(r));
     expect(dash.body).toContain("Complimentary plan");
     expect(dash.body).toContain("White-label branding");
     expect(dash.body).not.toContain("Upgrade to");

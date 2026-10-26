@@ -10,6 +10,8 @@ import { hashPassword, readCookie, verifyPassword } from "../admin/owner-auth";
 import { ensureMember, type Member } from "../whop/entitlements";
 import { dashboard, exportCsv, handleAction, readForm } from "../whop/view";
 import { sendTransactional } from "../mail/sequences";
+import { acceptInvite, ensureWorkspace, inviteTeammate, openWorkspace, qualifies, removeTeammate, renameWorkspace, revokeInvite, teamOf, workspaceActive, workspacesFor, type WorkspaceRow } from "./workspaces";
+import { TEAM_STYLE, pickerBody, sprintCard, teamCard } from "./team";
 
 /** Customer portal at /app: the same dashboard as the in-Whop app, on our own site, with its own sign-in.
  *  Separate from the owner cockpit (/admin) and the public site.
@@ -103,6 +105,8 @@ export async function portalApp(req: Request, env: Env, ctx: ExecutionContext, p
   if (route === "auth/whop" && req.method === "GET") return whopStart(req, env);
   if (route === "auth/whop/callback" && req.method === "GET") return whopCallback(req, env, ctx);
   if (route === "logout" && post) return go(loginWith({ ok: "Signed out." }), [cookie(COOKIE, "", 0)]);
+  if (route === "invite" && get) return inviteConfirm(env, new URL(req.url).searchParams.get("t") || "");
+  if (route === "invite" && post) return inviteAccept(req, env);
 
   const m = await currentMember(req, env);
   if (!m) return go(route ? loginWith({ next: "1" }) : "/app/login");
@@ -126,7 +130,8 @@ export async function portalApp(req: Request, env: Env, ctx: ExecutionContext, p
     }
   }
   if (route === "api/export.csv" && get) return exportCsv(env, m);
-  if (route === "" && get) return portalDashboard(env, m, new URL(req.url).searchParams);
+  if (seg[0] === "w" && seg[1]) return workspaceRoute(req, env, m, seg[1], seg.slice(2));
+  if (route === "" && get) return home(env, m, new URL(req.url).searchParams);
   throw new HttpError(404, "Not found");
 }
 
@@ -182,9 +187,26 @@ function linkConfirm(env: Env, t: string) {
 <form method="post" action="/app/auth/link" data-once><input type="hidden" name="t" value="${escapeHtml(t.slice(0, 2000))}"><button class="btn" type="submit">Sign in</button></form></div>`);
 }
 
-async function portalDashboard(env: Env, m: PortalMember, qs: URLSearchParams) {
+async function formHidden(env: Env, m: PortalMember) {
   const csrf = await signToken(env.APP_SECRET, { k: "app-form", m: m.id, v: m.session_ver ?? 0 }, 60 * 60 * 12);
-  const hidden = `<input type="hidden" name="csrf" value="${escapeHtml(csrf)}">`;
+  return `<input type="hidden" name="csrf" value="${escapeHtml(csrf)}">`;
+}
+
+/** "Signed in as … [· workspace links] · Sign out" strip. */
+function topBar(m: PortalMember, middle = "") {
+  const who = escapeHtml(m.email || m.name || "your account");
+  return `${STYLE}<div class="tbp-bar"><span class="muted">Signed in as <b style="color:var(--ink)">${who}</b>${middle}</span>
+<form method="post" action="/app/logout"><button class="btn alt sm" type="submit">Sign out</button></form></div>`;
+}
+
+async function portalDashboard(env: Env, m: PortalMember, qs: URLSearchParams, workspaces: WorkspaceRow[] = []) {
+  const hidden = await formHidden(env, m);
+  const top = topBar(m, workspaces.length ? ` · <a href="/app/?pick=1">Your workspaces</a>` : "");
+  return dashboard(env, m, qs, { action: (a) => `/app/api/${a}`, hidden, src: "app", account: accountCard(m, hidden), top, nav: [["account", "Account"]] });
+}
+
+/** Sign-in settings: always about the person signed in, whichever workspace they're looking at. */
+function accountCard(m: PortalMember, hidden: string) {
   const methods = [
     m.whop_user_id ? "Sign in with Whop (linked)" : null,
     m.email ? `Email link to <b>${escapeHtml(m.email)}</b>` : null,
@@ -202,10 +224,97 @@ ${m.password_hash ? `<input type="password" name="current" placeholder="Current 
 <input type="password" name="confirm" placeholder="Repeat new password" autocomplete="new-password" required minlength="${MIN_PASSWORD}" maxlength="256" aria-label="Repeat new password">
 <div><button class="btn sm" type="submit">Save password</button></div></form>` : `<p class="small muted">Your account has no email address, so you sign in with Whop.</p>`}
 </div></div>`;
-  const who = escapeHtml(m.email || m.name || "your account");
-  const top = `${STYLE}<div class="tbp-bar"><span class="muted">Signed in as <b style="color:var(--ink)">${who}</b></span>
-<form method="post" action="/app/logout"><button class="btn alt sm" type="submit">Sign out</button></form></div>`;
-  return dashboard(env, m, qs, { action: (a) => `/app/api/${a}`, hidden, src: "app", account, top, nav: [["account", "Account"]] });
+  return account;
+}
+
+// ---------- workspaces ----------
+
+const keepMsg = (qs: URLSearchParams) => {
+  const out = new URLSearchParams();
+  for (const k of ["ok", "err"]) { const v = qs.get(k); if (v) out.set(k, v.slice(0, 300)); }
+  return out.toString() ? `?${out}` : "";
+};
+
+/** /app/: paid owners land in their workspace (created here if the purchase webhook was missed); people in several
+ *  workspaces pick one; members without any keep the personal dashboard. */
+async function home(env: Env, m: PortalMember, qs: URLSearchParams) {
+  if (qualifies(m)) await ensureWorkspace(env, m.id);
+  const list = await workspacesFor(env, m.id);
+  const ownsOne = list.some((w) => w.role === "owner");
+  if (!list.length || (qs.get("personal") && !ownsOne)) return portalDashboard(env, m, qs, list);
+  if (list.length === 1 && !qs.get("pick")) return go(`/app/w/${list[0].slug}/${keepMsg(qs)}`);
+  return page(env, "Your workspaces", topBar(m) + note(qs) + pickerBody(list, !ownsOne));
+}
+
+async function workspaceRoute(req: Request, env: Env, m: PortalMember, slug: string, rest: string[]): Promise<Response> {
+  const o = await openWorkspace<PortalMember>(env, slug, m.id);
+  if (!o) return go(`/app/?err=${encodeURIComponent("You're not a member of that workspace.")}`);
+  const { ws, owner } = o;
+  const isOwner = ws.role === "owner";
+  const base = `/app/w/${ws.slug}/`;
+  if (!isOwner && !workspaceActive(owner, ws)) {
+    return page(env, "Workspace paused", `${topBar(m)}<div class="card tbp-auth"><h1>${escapeHtml(ws.name)} is paused</h1>
+<p class="muted">The workspace's plan has ended, so it's closed to teammates for now. Nothing is deleted: it reopens as soon as the owner renews.</p>
+<p><a class="btn alt" href="/app/?pick=1">Your other workspaces</a></p></div>`, 403);
+  }
+  const route = rest.join("/");
+  if (rest[0] === "api" && req.method === "POST") {
+    const f = await readForm(req);
+    const tok = await verifyToken<{ k: string; m: number; v: number }>(env.APP_SECRET, f.get("csrf"));
+    if (!tok || tok.k !== "app-form" || tok.m !== m.id || tok.v !== (m.session_ver ?? 0)) return go(`${base}?err=${encodeURIComponent("That form expired. Please try again.")}`);
+    const action = rest.slice(1).join("/");
+    const ownerOnly = () => { if (!isOwner) throw new HttpError(403, "Only the workspace owner can do that."); };
+    try {
+      switch (action) {
+        case "team/invite": ownerOnly(); await inviteTeammate(env, ws, owner, f.get("email") || ""); return go(`${base}?ok=1#team`);
+        case "team/revoke": ownerOnly(); await revokeInvite(env, ws, Number(f.get("id")) || 0); return go(`${base}?ok=1#team`);
+        case "team/remove": ownerOnly(); await removeTeammate(env, ws, Number(f.get("id")) || 0); return go(`${base}?ok=1#team`);
+        case "workspace/rename": ownerOnly(); await renameWorkspace(env, ws, f.get("name") || ""); return go(`${base}?ok=1#team`);
+        case "team/leave":
+          if (isOwner) throw new HttpError(400, "The owner can't leave their own workspace.");
+          await removeTeammate(env, ws, m.id);
+          return go(`/app/?pick=1&ok=${encodeURIComponent(`You left ${ws.name}.`)}`);
+        default:
+          await handleAction(env, owner, rest.slice(1), f, ws.role);
+          return go(`${base}?ok=1`);
+      }
+    } catch (e) {
+      if (!(e instanceof HttpError)) await logError(env, `portal:ws:${action}`, e);
+      return go(`${base}?err=${encodeURIComponent(e instanceof HttpError ? e.message : "Something went wrong")}`);
+    }
+  }
+  const get = req.method === "GET" || req.method === "HEAD";
+  if (route === "api/export.csv" && get) return exportCsv(env, owner);
+  if (route === "" && get) {
+    const hidden = await formHidden(env, m);
+    const team = await teamOf(env, ws, owner);
+    const others = (await workspacesFor(env, m.id)).length > 1;
+    const top = topBar(m, ` · <b style="color:var(--ink)">${escapeHtml(ws.name)}</b>${others ? ` · <a href="/app/?pick=1">Switch</a>` : ""}`);
+    return dashboard(env, owner, new URL(req.url).searchParams, {
+      action: (a) => `${base}api/${a}`, hidden, src: "app", top, account: accountCard(m, hidden), role: ws.role,
+      viewerName: m.id === owner.id ? undefined : m.name || "", title: ws.name,
+      nav: [...(ws.sprint_status ? [["sprint", "Fix Sprint"]] : []), ["team", "Team"], ["account", "Account"]],
+      extra: TEAM_STYLE + sprintCard(ws) + teamCard({ ws, team, viewerId: m.id, action: (a) => `${base}api/${a}`, hidden }),
+    });
+  }
+  throw new HttpError(404, "Not found");
+}
+
+function inviteConfirm(env: Env, t: string) {
+  return page(env, "Join workspace", `<div class="card tbp-auth"><h1>Join the workspace</h1>
+<p class="muted small">You were invited to a ${BRAND.name} workspace. Joining signs this browser in with the invited email address.</p>
+<form method="post" action="/app/invite" data-once><input type="hidden" name="t" value="${escapeHtml(t.slice(0, 2000))}"><button class="btn" type="submit">Join</button></form></div>`);
+}
+
+async function inviteAccept(req: Request, env: Env): Promise<Response> {
+  const f = await readForm(req);
+  const p = await verifyToken<{ k: string; i: number; w: number }>(env.APP_SECRET, f.get("t"));
+  if (!p || p.k !== "invite" || !Number.isInteger(p.i) || !Number.isInteger(p.w)) return go(loginWith({ err: "That invite link isn't valid any more. Ask the workspace owner for a new one." }));
+  const r = await acceptInvite(env, p.i, p.w);
+  if ("error" in r) return go(loginWith({ err: r.error }));
+  const m = await first<PortalMember>(env, "SELECT * FROM members WHERE id = ?", r.memberId);
+  if (!m) return go(loginWith({ err: "Something went wrong. Please try the link again." }));
+  return go(`/app/w/${r.ws.slug}/?ok=${encodeURIComponent(`Welcome to ${r.ws.name}.`)}`, [await sessionCookie(env, m)]);
 }
 
 // ---------- sign-in handlers ----------

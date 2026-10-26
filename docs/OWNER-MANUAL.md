@@ -201,6 +201,38 @@ link there.
   a bigger plan they get it, and when that ends they drop back to the comped plan, never to free. Re-run it to reset
   the password (or change the comped plan).
 
+### Client workspaces (Clients tab)
+
+Every **Pro, Agency or Fix Sprint buyer gets their own team workspace automatically**. The moment Whop reports the
+purchase, the system creates it, names it after their company's email domain ("rudo@northwind.co" becomes
+"Northwind"; Gmail-type addresses become "Rudo's workspace"), and hands it over:
+
+- **Welcome email:** a one-time claim link (it works once and lasts 7 days) plus the workspace's permanent address,
+  `/app/w/<name>-<code>/`.
+- **Inside Whop:** the TightBucket app shows an **Open workspace** button that signs them straight in.
+- Accounts that existed before this feature (and comped accounts) get their workspace the first time they open
+  `/app/` or the Whop app. You don't need to do anything.
+
+**Seats** count the owner: Pro 3, Agency 10, Fix Sprint 3 (or the plan's number if it's bigger). The owner invites
+people by email from the **Team** section. An invite link lasts 7 days, and unaccepted invites are deleted after 30.
+Teammates can run audits, manage monitored sites and export reports. **Billing, branding (white-label), the API key and
+the team itself stay with the owner.** When the owner's plan ends, teammates see a "paused" page until it's renewed.
+The owner keeps their own (free) dashboard.
+
+The cockpit's **Clients** tab lists every workspace: owner, plan, seats used, and Fix Sprint status. Two things you
+can do there:
+
+- **Resend sign-in link:** sends a fresh welcome-and-claim email to the owner, for "I never got the email" or "the link
+  expired".
+- **Fix Sprint status:** *Intake → Scheduled → In progress → Delivered*, with an optional note. Saving a new status
+  emails the client an update (with your note) and shows it on the Fix Sprint card in their workspace. A sprint-only
+  buyer (no Pro or Agency plan) keeps their workspace while the sprint is open and for 30 days after you mark it
+  **Delivered**.
+
+> **Claim links are single-use, and only the newest one works.** If the client clicks **Open workspace** in Whop
+> (which issues a fresh 15-minute link), the claim link in their welcome email stops working. That's expected. From
+> then on they sign in with Whop or with "Email me a sign-in link". If they're stuck, use **Resend sign-in link**.
+
 Point them to these:
 
 | They ask about | Send them to |

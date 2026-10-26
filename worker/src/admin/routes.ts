@@ -22,6 +22,7 @@ import { ImapSession } from "../mail/imap";
 import { buildMime } from "../mail/mime";
 import { coldBlocker } from "../outreach";
 import { ownerNameMissing } from "../lib/identity";
+import { sendHandover, updateSprint, type Workspace } from "../portal/workspaces";
 
 /** Cockpit API (/admin/api/*). Static cockpit UI is served from /admin/ (apps/cockpit → dist/admin). */
 const r = new Router<Env>();
@@ -168,6 +169,26 @@ r.post("/admin/api/content/:id", async (q, env, _c, p) => {
   await run(env, "UPDATE content_items SET status = COALESCE(?, status), body = ?, scheduled_for = COALESCE(?, scheduled_for) WHERE id = ?",
     b.status ?? (when ? "scheduled" : null), body, when, cid);
   return json({ ok: true });
+});
+
+// Clients: every tenant workspace, its owner, seats and Fix Sprint state. Sprint status changes email the client.
+r.get("/admin/api/clients", async (_q, env) => json(await all(env, `SELECT w.id, w.slug, w.name, w.sprint_status, w.sprint_notes, w.sprint_updated_at,
+    w.handed_over_at, w.created_at, m.email AS owner_email, m.name AS owner_name, m.plan, m.status, m.comped,
+    (SELECT COUNT(*) FROM workspace_members wm WHERE wm.workspace_id = w.id) AS seats_used,
+    (SELECT COUNT(*) FROM workspace_invites wi WHERE wi.workspace_id = w.id AND wi.accepted_at IS NULL AND wi.created_at > datetime('now','-7 days')) AS invites_pending
+  FROM workspaces w JOIN members m ON m.id = w.owner_member_id
+  ORDER BY CASE WHEN w.sprint_status IN ('intake','scheduled','in_progress') THEN 0 ELSE 1 END, w.id DESC LIMIT 200`)));
+r.post("/admin/api/clients/:id", async (q, env, _c, p) => {
+  const b = await readJson<{ sprintStatus?: string | null; sprintNotes?: string | null; resend?: boolean }>(q);
+  const wid = id(p);
+  if (b.resend) {
+    const ws = await first<Workspace>(env, "SELECT * FROM workspaces WHERE id = ?", wid);
+    if (!ws) throw new HttpError(404, "Workspace not found");
+    if (!(await sendHandover(env, ws, "workspace_ready"))) throw new HttpError(409, "The owner has no email address on file (they sign in with Whop).");
+    return json({ ok: true, resent: true });
+  }
+  const notes = b.sprintNotes === undefined ? undefined : text(b.sprintNotes, 4000, "sprintNotes");
+  return json({ ok: true, ...(await updateSprint(env, wid, { status: b.sprintStatus, notes })) });
 });
 
 r.get("/admin/api/gates", async (_q, env) => json({ gates: await evaluateGates(env), variants: await variantStats(env) }));

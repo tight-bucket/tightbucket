@@ -107,6 +107,24 @@ if (want("whop")) {
     if (name === "whop-agency") {
       await page.locator("#branding").scrollIntoViewIfNeeded(); await page.evaluate(() => scrollBy(0, -80)); await shot("whop-agency-branding");
       await page.locator("#tools").scrollIntoViewIfNeeded(); await page.evaluate(() => scrollBy(0, -80)); await shot("whop-tools");
+      // The team workspace: open it from the Whop app's button, invite two teammates, shoot the Team card.
+      if (want("portal-team")) {
+        const href = await page.locator("a:has-text('Open workspace')").first().getAttribute("href").catch(() => null);
+        if (!href) console.log("  (skipped portal-team: no Open workspace button)");
+        else {
+          const p = await ctx.newPage();
+          await p.goto(href.replace(/^https?:\/\/[^/]+/, BASE)); await p.click("form[action='/app/auth/link'] button"); await p.waitForLoadState("networkidle");
+          const base = new URL(p.url()).pathname;
+          for (const email of ["sam@brightlane.example", "priya@brightlane.example"]) {
+            const f = p.locator(`form[action='${base}api/team/invite']:has(input[type=email])`);
+            if (!(await f.count()) || (await p.locator("#team").innerText()).includes(email)) continue;
+            await f.locator("[name=email]").fill(email); await f.locator("button").click(); await p.waitForLoadState("networkidle");
+          }
+          await p.addStyleTag({ content: ".nav{position:static!important}" }); // keep the sticky bar off the element shot
+          await shot("portal-team", { page: p, el: "#team" });
+          await p.close();
+        }
+      }
     }
   }
 }

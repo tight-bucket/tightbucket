@@ -8,6 +8,7 @@ import { planMap } from "../whop/entitlements";
 import { sendTransactional, startOnboarding } from "../mail/sequences";
 import { activateReferral, bonusMonitors, recordReferral } from "../growth/referrals";
 import { PLAN_LIMITS } from "../lib/usage";
+import { ensureWorkspace, sendHandover } from "../portal/workspaces";
 
 /** POST /webhooks/whop — verify, dedupe on webhook-id, process fast (DB only), mail goes via outbox. */
 export async function whopWebhook(req: Request, env: Env): Promise<Response> {
@@ -173,21 +174,32 @@ export async function handleEvent(env: Env, evt: any) {
     case "membership.went_valid": {
       if (mapped === "sprint") { // one-time service purchase: never changes the subscription plan or status
         const m = await touchMember(env, x);
-        if (m.email) await sendTransactional(env, "sprint_intake", m.email, { name: x.name || "there" }, { memberId: m.id });
+        // The sprint gets a project workspace (the member's own one, if they already have it), handed over in the intake email.
+        const { ws } = await ensureWorkspace(env, m.id, { sprint: true });
+        await sendHandover(env, ws, "sprint_intake", { name: x.name || "there" });
         return;
       }
       const plan = mapped && RANK[mapped] !== undefined ? mapped : "free";
       const { after, changed } = await grant(env, x, plan);
-      if (changed && after.email) {
-        if (plan === "free") await startOnboarding(env, (after.audience as Module) || "saas", after.email, { name: x.name || "there" }, after.id);
-        else await sendTransactional(env, "welcome_paid", after.email, { name: x.name || "there", plan: plan === "pro" ? "Pro" : "Agency", perks: perks(plan) }, { memberId: after.id });
+      if (RANK[after.plan] > 0 && LIVE.includes(after.status)) {
+        // Paid: the tenant workspace is created now, and handed over in the welcome email.
+        const { ws, created } = await ensureWorkspace(env, after.id);
+        if (changed || created) await sendHandover(env, ws, "welcome_paid", { name: x.name || "there", plan: after.plan === "pro" ? "Pro" : "Agency", perks: perks(after.plan) });
+      } else if (changed && after.email && plan === "free") {
+        await startOnboarding(env, (after.audience as Module) || "saas", after.email, { name: x.name || "there" }, after.id);
       }
       return;
     }
     case "membership.updated": {
       if (!mapped || mapped === "sprint" || RANK[mapped] === undefined) return;
       if (x.status === "canceled" || x.status === "expired" || x.status === "completed") await revoke(env, x, mapped);
-      else if (!x.status || LIVE.includes(x.status)) await grant(env, x, mapped);
+      else if (!x.status || LIVE.includes(x.status)) {
+        const { after } = await grant(env, x, mapped);
+        if (RANK[after.plan] > 0 && LIVE.includes(after.status)) {
+          const { ws, created } = await ensureWorkspace(env, after.id);
+          if (created) await sendHandover(env, ws, "welcome_paid", { name: x.name || "there", plan: after.plan === "pro" ? "Pro" : "Agency", perks: perks(after.plan) });
+        }
+      }
       return;
     }
     case "membership.deactivated":
