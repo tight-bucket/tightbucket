@@ -74,6 +74,26 @@ const views = {
         <textarea id="sn${w.id}" rows="3" placeholder="Notes the client sees in their workspace (links are clickable)">${esc(w.sprint_notes || "")}</textarea>
         <button class="primary" data-action="saveSprint" data-id="${w.id}">Save sprint</button></div>`).join("")}`;
   },
+  async mesh() {
+    const d = await api("press");
+    const ov = d.overrides || {};
+    const lr = d.lastRun || {};
+    const ctl = d.controls.specs.map((c) => `<label class="small" style="width:auto">${esc(c.label || c.key)}
+      <input id="pc_${esc(c.key)}" type="number" min="${c.min ?? ""}" max="${c.max ?? ""}" value="${esc(d.controls.values[c.key])}" style="width:6em"></label>
+      <button data-action="pressCtl" data-arg="${esc(c.key)}">Save</button>`).join("<br>");
+    const rails = d.rails.map((r) => { const o = ov[r.rail] || {}; return `<tr><td>${esc(r.rail)}</td><td>${r.per_day}</td>
+      <td><input id="pd_${esc(r.rail)}" type="number" min="0" max="10" placeholder="–" value="${o.per_day ?? ""}" style="width:4em"> <button data-action="pressPerDay" data-arg="${esc(r.rail)}">Set</button></td>
+      <td>${o.parked ? `<span class="tag">parked</span> <button data-action="pressPark" data-arg="${esc(r.rail)}" data-id="0">Resume</button>` : `<button data-action="pressPark" data-arg="${esc(r.rail)}" data-id="1">Park</button>`}</td></tr>`; }).join("");
+    return `<div class="card"><b>Distribution mesh</b> <span class="small muted">(the press: GitHub Actions 4×/day, Buffer A/B/C + direct rails, company + seller sets. A rail posts only once its keys exist; setup checklist in docs/MESH-SETUP.md)</span>
+      <p class="small">${d.configured ? "Press link: <b>on</b> (TB_PRESS_TOKEN set)" : "<b>Press link off:</b> set the TB_PRESS_TOKEN secret on the Worker and in GitHub."}
+      ${lr.at ? ` · last run ${esc(String(lr.at).slice(0, 16).replace("T", " "))} UTC, ${esc(lr.value)} author calls` : " · no run reported yet"}</p></div>
+      <div class="card"><b>Controls</b><p class="small muted">Autopilot 0 pauses every run (nothing authored or posted). Ceilings cap AI calls per run.</p>${ctl}</div>
+      <div class="card"><b>Rail keys</b> <span class="small muted">(encrypted, write-only: values are never shown again. GitHub secrets with the same name take priority.)</span>
+        <p class="small">${d.keys.length ? d.keys.map((k) => `<span class="tag">${esc(k.name)}</span>`).join(" ") : "None stored here yet."}</p>
+        <div class="row"><input id="pk_name" placeholder="TB_BUFFER_TOKEN_A_CO" style="width:16em"><input id="pk_val" type="password" autocomplete="off" placeholder="value (empty = delete)" style="width:18em">
+        <button class="primary" data-action="pressKey">Save key</button></div></div>
+      <div class="card"><b>Rails</b><table><tr><th>Rail</th><th>Per day</th><th>Override</th><th></th></tr>${rails}</table></div>`;
+  },
   async today() {
     const d = await api("today");
     const k = d.kpi || {};
@@ -221,6 +241,12 @@ const actions = {
   },
   resendWs: async (id) => { if (!confirm("Email the owner a fresh one-time sign-in link to their workspace?")) return; await api(`clients/${id}`, { resend: true }); toast("Sent"); route(); },
   saveSprint: async (id) => { const r = await api(`clients/${id}`, { sprintStatus: $(`#ss${id}`).value || null, sprintNotes: $(`#sn${id}`).value }); toast(r.changed ? "Saved, client emailed" : "Saved"); route(); },
+  pressCtl: async (_id, key) => { await api("press/control", { key, value: Number($(`#pc_${key}`).value) }); toast("Saved"); route(); },
+  pressPerDay: async (_id, rail) => { const v = $(`#pd_${rail}`).value.trim(); await api("press/mesh", { rail, per_day: v === "" ? null : Number(v) }); toast("Saved"); route(); },
+  pressPark: async (on, rail) => { await api("press/mesh", { rail, parked: on === "1" }); toast(on === "1" ? "Parked" : "Resumed"); route(); },
+  pressKey: async () => { const name = $("#pk_name").value.trim(); const value = $("#pk_val").value;
+    if (!name) return toast("Key name first"); if (!value && !confirm(`Delete ${name}?`)) return;
+    const r = await api("press/key", { name, value }); toast(r.removed ? "Deleted" : "Stored"); route(); },
   comm: async (id, status) => { await api(`community/${id}`, { status }); route(); },
   newPost: async () => { await api("content", { channel: $("#nc").value, body: $("#nb").value }); route(); },
   sched: async (id) => { const v = $(`#s${id}`).value; if (!v) return toast("Pick a time"); await api(`content/${id}`, { body: $(`#c${id}`).value, scheduledFor: new Date(v).toISOString().replace("T", " ").slice(0, 19) }); toast("Scheduled"); route(); },

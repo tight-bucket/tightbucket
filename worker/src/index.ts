@@ -1,4 +1,5 @@
 import type { Env } from "./env";
+import { pressHook } from "./press/hooks";
 import { isDev } from "./env";
 import { CORS_HEADERS, HttpError, html, json, Router, svg } from "./lib/http";
 import { first, logError, meter } from "./lib/db";
@@ -106,6 +107,10 @@ async function handle(req: Request, env: Env, ctx: ExecutionContext, path: strin
     try {
       if (req.method !== "GET" && req.method !== "HEAD") assertBodySize(req);
       if (req.method === "OPTIONS" && path.startsWith("/api/")) return new Response(null, { status: 204, headers: CORS_HEADERS });
+      // Press mesh hooks: bearer-authed machine traffic (one card upload per post), so they sit before the shared
+      // per-IP limiter; the token check runs before any D1 access.
+      const press = await pressHook(req, env, path);
+      if (press) { const h = new Headers(press.headers); for (const [k, v] of Object.entries(CORS_HEADERS)) if (!h.has(k)) h.set(k, v); return new Response(press.body, { status: press.status, headers: h }); }
       // Abuse backstop before any D1 read/write: API writes, tool calls (PSI/DNS fetches) and tracked redirects.
       const limited = (req.method === "POST" && path.startsWith("/api/")) || path.startsWith("/api/tools/") || path.startsWith("/go/");
       if (limited && (await edgeLimited(env, req, path.startsWith("/go/") ? "go" : "api"))) throw new HttpError(429, "Too many requests. Please wait a minute and try again.");

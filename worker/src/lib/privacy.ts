@@ -1,4 +1,5 @@
 import type { Env } from "../env";
+import { IMG_KEEP_DAYS } from "../press/hooks";
 import { all, first, run } from "./db";
 import { HttpError } from "./http";
 
@@ -98,6 +99,8 @@ export async function retentionSweep(env: Env) {
   out.mailBodies = changes(await run(env, `UPDATE outbox SET body_text = '', body_html = NULL WHERE status = 'sent'
     AND sent_at BETWEEN datetime('now', ?) AND datetime('now', ?) AND body_text != ''`, `-${RETENTION.sentMailBodyDays + 14} days`, `-${RETENTION.sentMailBodyDays} days`));
   out.quotaRows = changes(await run(env, "DELETE FROM quota_daily WHERE day < date('now','-400 days')"));
+  // Press cards: Buffer/Pinterest fetch them within hours of scheduling; 21 days covers queue delays and re-tries.
+  out.pressImages = changes(await run(env, "DELETE FROM press_img WHERE created_at < datetime('now', ?)", `-${IMG_KEEP_DAYS} days`));
   out.staleInvites = changes(await run(env, "DELETE FROM workspace_invites WHERE accepted_at IS NULL AND created_at < datetime('now','-30 days')"));
   out.webhookPayloads = changes(await run(env, "UPDATE events SET payload_json = NULL WHERE payload_json IS NOT NULL AND received_at < datetime('now', ?)", `-${RETENTION.webhookPayloadDays} days`));
   return out;

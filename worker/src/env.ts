@@ -64,6 +64,8 @@ export interface Env {
   LINKEDIN_CLIENT_ID?: string;
   LINKEDIN_CLIENT_SECRET?: string;
   NTFY_TOPIC?: string;
+  /** Bearer secret shared with the GitHub press workflow (press/auto.py); unset = /api/press/* is off. */
+  TB_PRESS_TOKEN?: string;
   CF_ANALYTICS_TOKEN?: string; // read-only "Account Analytics: Read" API token
   INTERNAL_API_KEY?: string;   // shared with the Shopify app Worker (ENGINE_INTERNAL_KEY)
   /** Workers Rate Limiting binding ([[ratelimits]] EDGE_RL). In-memory at the edge, costs no D1 writes.

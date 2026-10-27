@@ -23,6 +23,7 @@ import { buildMime } from "../mail/mime";
 import { coldBlocker } from "../outreach";
 import { ownerNameMissing } from "../lib/identity";
 import { sendHandover, updateSprint, type Workspace } from "../portal/workspaces";
+import { pressOverview, setMeshOverride, setPressControl, setPressKey } from "../press/hooks";
 
 /** Cockpit API (/admin/api/*). Static cockpit UI is served from /admin/ (apps/cockpit → dist/admin). */
 const r = new Router<Env>();
@@ -360,6 +361,21 @@ r.post("/admin/api/privacy/delete", async (q, env) => {
 
 r.get("/admin/api/oauth/google/start", async (_q, env) => googleStart(env));
 r.get("/admin/api/oauth/linkedin/start", async (_q, env) => linkedinStart(env));
+
+// ---- Press mesh (cockpit Mesh tab): rail park/resume/per_day, press controls, rail keys (write-only) ----
+r.get("/admin/api/press", async (_q, env) => json(await pressOverview(env)));
+r.post("/admin/api/press/mesh", async (q, env) => {
+  const b = await readJson<{ rail: string; parked?: boolean; per_day?: number | null }>(q);
+  return json({ ok: true, overrides: await setMeshOverride(env, String(b.rail || ""), b) });
+});
+r.post("/admin/api/press/control", async (q, env) => {
+  const b = await readJson<{ key: string; value: unknown }>(q);
+  return json({ ok: true, values: await setPressControl(env, String(b.key || ""), b.value) });
+});
+r.post("/admin/api/press/key", async (q, env) => {
+  const b = await readJson<{ name: string; value?: string }>(q);
+  return json({ ok: true, ...(await setPressKey(env, String(b.name || "").trim(), b.value)) });
+});
 
 export async function adminApi(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   assertSameOrigin(req, env);

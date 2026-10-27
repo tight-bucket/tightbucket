@@ -8,3 +8,9 @@ worker/wrangler.dev.toml
 release/
 worker/.wrangler/
 .owner-login/
+press/auto/
+press/videos-repo/
+press/replies/
+__pycache__/
+.press-sessions/
+.press-state/

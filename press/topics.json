@@ -1,0 +1,878 @@
+[
+ {
+  "id": "shipping-shown-late",
+  "kind": "value",
+  "format": "short",
+  "audience": "ecom",
+  "title": "Shipping cost shown late stalls the cart",
+  "angle": "The first time a shopper sees delivery cost should not be the payment step.",
+  "beats": [
+   "Where delivery cost and time first appear on a typical product page",
+   "Why a surprise at checkout reads as a trick even when the price is fair",
+   "The one line under the price that answers it early"
+  ]
+ },
+ {
+  "id": "mobile-first-screen",
+  "kind": "value",
+  "format": "short",
+  "audience": "ecom",
+  "title": "The first mobile screen does the selling",
+  "angle": "Most shoppers judge the product page before they scroll once.",
+  "beats": [
+   "What must be visible before the first scroll: photo, price, delivery, add to cart",
+   "Banners and pop-ups that push the button below the fold",
+   "A two-minute phone check anyone can run on their own store"
+  ]
+ },
+ {
+  "id": "reviews-near-button",
+  "kind": "value",
+  "format": "short",
+  "audience": "ecom",
+  "title": "Proof belongs next to the button",
+  "angle": "Reviews at the bottom of the page arrive after the decision.",
+  "beats": [
+   "The moment of doubt is at the add-to-cart button",
+   "A star summary and one real quote beside it",
+   "Why a wall of reviews below the fold does less"
+  ]
+ },
+ {
+  "id": "returns-policy-clarity",
+  "kind": "value",
+  "format": "short",
+  "audience": "ecom",
+  "title": "A returns policy is a sales page",
+  "angle": "Shoppers read the returns line to decide whether trying is safe.",
+  "beats": [
+   "Where to show the returns window without a click",
+   "Plain words beat legal phrasing for this one line",
+   "Matching the policy page to what the product page promises"
+  ]
+ },
+ {
+  "id": "express-checkout",
+  "kind": "value",
+  "format": "short",
+  "audience": "ecom",
+  "title": "Express checkout removes the typing",
+  "angle": "Every field a phone user types is a chance to leave.",
+  "beats": [
+   "Wallet buttons on the product page and cart, not only at the end",
+   "Guest checkout as the default path",
+   "Auditing your checkout field count once a quarter"
+  ]
+ },
+ {
+  "id": "slow-apps-weight",
+  "kind": "value",
+  "format": "short",
+  "audience": "ecom",
+  "title": "Every installed app adds weight",
+  "angle": "Store apps keep loading scripts long after anyone remembers why they were installed.",
+  "beats": [
+   "How to list what loads on a product page",
+   "Removing an app does not always remove its script",
+   "A quarterly app review with one question: does this still earn its weight"
+  ]
+ },
+ {
+  "id": "product-schema",
+  "kind": "value",
+  "format": "short",
+  "audience": "ecom",
+  "title": "Search results can show price and stock",
+  "angle": "Structured data lets search engines show price, availability and rating under your link.",
+  "beats": [
+   "What product schema is in one sentence",
+   "How to check whether your pages carry it",
+   "Why mismatched schema and page price hurts more than none"
+  ]
+ },
+ {
+  "id": "size-guide-placement",
+  "kind": "value",
+  "format": "short",
+  "audience": "ecom",
+  "title": "The size guide answers the real question",
+  "angle": "Uncertainty about fit is a returns problem that starts as a conversion problem.",
+  "beats": [
+   "Put the size guide link next to the size selector",
+   "One sentence on how the item fits beats a chart alone",
+   "Track which products get the most fit questions"
+  ]
+ },
+ {
+  "id": "store-leak-map",
+  "kind": "value",
+  "format": "longform",
+  "audience": "ecom",
+  "title": "A leak map for an online store",
+  "angle": "Walk the path from ad click to paid order and mark every place a shopper can drain out.",
+  "beats": [
+   "Landing: speed, first screen, relevance to the ad",
+   "Product page: price, delivery, proof, fit, returns",
+   "Cart: surprises, coupon field, trust",
+   "Checkout: fields, payment options, errors",
+   "After the order: confirmation emails that land"
+  ],
+  "tags": "ecommerce,shopify,conversion,webperf"
+ },
+ {
+  "id": "weekly-store-check",
+  "kind": "value",
+  "format": "longform",
+  "audience": "ecom",
+  "title": "A 15-minute weekly store check",
+  "angle": "Leaks come back after every theme update, app install and promotion; a short weekly routine catches them.",
+  "beats": [
+   "Phone check of the top three product pages",
+   "Test order with a real card on the cheapest item",
+   "Read the last week's abandoned-cart reasons if you collect them",
+   "Look at page weight after any app change"
+  ],
+  "tags": "ecommerce,shopify,productivity,conversion"
+ },
+ {
+  "id": "promo-store-audit",
+  "kind": "promo",
+  "format": "short",
+  "audience": "ecom",
+  "title": "Run the store leak audit on your own shop",
+  "angle": "Point store owners at the free audit: one URL, the leaks ranked, evidence and a fix for each.",
+  "beats": [
+   "Name one leak it checks that owners rarely look at (delivery cost visibility)",
+   "Free, no signup, about {{audit_seconds}} seconds",
+   "Link once, plainly"
+  ],
+  "asset": "{{ecom_url}}"
+ },
+ {
+  "id": "promo-shopify-app",
+  "kind": "promo",
+  "format": "short",
+  "audience": "ecom",
+  "title": "The leak check inside Shopify",
+  "angle": "For Shopify owners: the free app checks speed, shipping clarity, reviews, express checkout and schema in the admin.",
+  "beats": [
+   "What it checks, in one line",
+   "Leaks ranked by impact",
+   "Free to install; weekly monitoring is a paid add-on"
+  ],
+  "asset": "{{ecom_url}}"
+ },
+ {
+  "id": "promo-store-monitor",
+  "kind": "promo",
+  "format": "short",
+  "audience": "ecom",
+  "title": "Leaks come back after updates",
+  "angle": "Monthly monitoring on the free plan, weekly on Pro, so a theme update cannot quietly undo a fix.",
+  "beats": [
+   "Why a one-time audit decays",
+   "Free: monthly re-check of 1 site",
+   "Pro {{pro_price}}: {{pro_sites}} sites weekly, alerts only when something breaks"
+  ],
+  "asset": "{{ecom_url}}"
+ },
+ {
+  "id": "promo-store-sprint",
+  "kind": "promo",
+  "format": "short",
+  "audience": "ecom",
+  "title": "Have the top store leaks fixed for a fixed price",
+  "angle": "The Fix Sprint: scoped in writing before paying, re-audited after, refund for anything undelivered.",
+  "beats": [
+   "For owners who would rather not touch the theme",
+   "Fix Sprint {{sprint_price}}",
+   "Start with the free audit so the scope is concrete"
+  ],
+  "asset": "{{ecom_url}}"
+ },
+ {
+  "id": "promo-chrome-store",
+  "kind": "promo",
+  "format": "short",
+  "audience": "ecom",
+  "title": "See the score of any store page you open",
+  "angle": "The free Chrome extension shows the score and top leaks of the page you are on, including competitors' pages.",
+  "beats": [
+   "Useful when comparing your product page with a rival's",
+   "One click from the toolbar",
+   "Free"
+  ],
+  "asset": "{{tools_url}}"
+ },
+ {
+  "id": "promo-plans-store",
+  "kind": "promo",
+  "format": "short",
+  "audience": "ecom",
+  "title": "Free, Pro and Agency, side by side",
+  "angle": "A plain summary of the plans for store owners deciding whether monitoring is worth it.",
+  "beats": [
+   "Free covers instant audits and 1 site monthly",
+   "Pro {{pro_price}} for {{pro_sites}} sites weekly",
+   "Checkout on Whop"
+  ],
+  "asset": "{{ecom_url}}"
+ },
+ {
+  "id": "pricing-page-one-question",
+  "kind": "value",
+  "format": "short",
+  "audience": "saas",
+  "title": "A pricing page answers one question",
+  "angle": "Visitors arrive at pricing asking which plan is for them, not what every plan contains.",
+  "beats": [
+   "Lead each plan with who it is for",
+   "Move the feature matrix below the plan cards",
+   "Make the recommended plan obvious without dark patterns"
+  ]
+ },
+ {
+  "id": "signup-field-count",
+  "kind": "value",
+  "format": "short",
+  "audience": "saas",
+  "title": "Every signup field needs a reason",
+  "angle": "Fields you collect at signup are fields you could ask for after the first win.",
+  "beats": [
+   "List each field and what breaks if it is removed",
+   "Company size and phone usually wait",
+   "Progressive profiling inside the product"
+  ]
+ },
+ {
+  "id": "onboarding-email-spam",
+  "kind": "value",
+  "format": "short",
+  "audience": "saas",
+  "title": "Onboarding email in spam is a silent churn",
+  "angle": "If the welcome email lands in spam, the trial starts with a dead end nobody reports.",
+  "beats": [
+   "SPF, DKIM and DMARC on the sending domain, in one sentence each",
+   "Send a test to a fresh mailbox on the major providers",
+   "Watch for a sudden drop in verify-email clicks"
+  ]
+ },
+ {
+  "id": "proof-near-cta",
+  "kind": "value",
+  "format": "short",
+  "audience": "saas",
+  "title": "Put proof next to the signup button",
+  "angle": "Logos in the footer do not help the visitor hesitating at the call to action.",
+  "beats": [
+   "One short customer line beside the button",
+   "Specific beats famous",
+   "Rotate it to match the page the visitor came from"
+  ]
+ },
+ {
+  "id": "first-session-value",
+  "kind": "value",
+  "format": "short",
+  "audience": "saas",
+  "title": "The first session sets the trial",
+  "angle": "A trial that starts with configuration starts with homework.",
+  "beats": [
+   "Find the smallest useful result a new account can reach",
+   "Sample data or a template to get there faster",
+   "Measure time to that result, not signups"
+  ]
+ },
+ {
+  "id": "demo-vs-trial-cta",
+  "kind": "value",
+  "format": "short",
+  "audience": "saas",
+  "title": "Two buttons, two buyers",
+  "angle": "Self-serve visitors and committee buyers need different next steps on the same page.",
+  "beats": [
+   "Trial for the person who wants to try now",
+   "Demo or call for the buyer who must convince others",
+   "Label each so visitors pick themselves"
+  ]
+ },
+ {
+  "id": "slow-marketing-site",
+  "kind": "value",
+  "format": "short",
+  "audience": "saas",
+  "title": "The marketing site is part of the product",
+  "angle": "A slow homepage tells a technical buyer something about the product before they sign up.",
+  "beats": [
+   "Check the homepage on a phone over mobile data",
+   "Third-party scripts are the usual weight",
+   "Load chat and analytics after the main content"
+  ]
+ },
+ {
+  "id": "changelog-trust",
+  "kind": "value",
+  "format": "short",
+  "audience": "saas",
+  "title": "A visible changelog is quiet proof",
+  "angle": "Evaluators look for signs the product is alive.",
+  "beats": [
+   "Date the entries",
+   "Link it from the footer and the pricing page",
+   "Short, plain entries beat marketing copy"
+  ]
+ },
+ {
+  "id": "saas-signup-leak-map",
+  "kind": "value",
+  "format": "longform",
+  "audience": "saas",
+  "title": "Where SaaS signups leak before activation",
+  "angle": "Trace the path from homepage to activated account and list the leaks at each step.",
+  "beats": [
+   "Homepage: clarity of who it is for, speed",
+   "Pricing: plan fit, hidden costs",
+   "Signup: fields, SSO options, error messages",
+   "Verification: email deliverability",
+   "First session: time to first result"
+  ],
+  "tags": "saas,startup,conversion,growth"
+ },
+ {
+  "id": "saas-email-auth-plain",
+  "kind": "value",
+  "format": "longform",
+  "audience": "saas",
+  "title": "SPF, DKIM and DMARC for founders",
+  "angle": "A plain explanation of email authentication for founders whose product emails must land.",
+  "beats": [
+   "What each record proves",
+   "How to read your current records with a free checker",
+   "A safe order to roll out DMARC",
+   "Monitoring after changes"
+  ],
+  "tags": "saas,email,deliverability,devops"
+ },
+ {
+  "id": "promo-saas-audit",
+  "kind": "promo",
+  "format": "short",
+  "audience": "saas",
+  "title": "Audit your signup flow in {{audit_seconds}} seconds",
+  "angle": "Point founders at the free SaaS signup audit: pricing clarity, form length, email authentication, proof placement.",
+  "beats": [
+   "Name one check founders rarely run (welcome email authentication)",
+   "Free, no signup",
+   "Link once"
+  ],
+  "asset": "{{saas_url}}"
+ },
+ {
+  "id": "promo-dmarc-checker",
+  "kind": "promo",
+  "format": "short",
+  "audience": "saas",
+  "title": "Check your sending domain for free",
+  "angle": "The free DMARC/SPF/DKIM checker shows what your domain publishes and what is missing.",
+  "beats": [
+   "Runs in the browser",
+   "Plain explanations next to each record",
+   "Link once"
+  ],
+  "asset": "{{tools_url}}"
+ },
+ {
+  "id": "promo-saas-monitor",
+  "kind": "promo",
+  "format": "short",
+  "audience": "saas",
+  "title": "Catch a broken signup before users do",
+  "angle": "Pro re-checks {{pro_sites}} sites weekly and alerts only when something breaks.",
+  "beats": [
+   "Why releases quietly break marketing pages",
+   "Pro {{pro_price}} with API and exports",
+   "Free plan covers 1 site monthly"
+  ],
+  "asset": "{{saas_url}}"
+ },
+ {
+  "id": "promo-saas-graders",
+  "kind": "promo",
+  "format": "short",
+  "audience": "saas",
+  "title": "Free graders for pricing and demo pages",
+  "angle": "Paste a pricing page or demo form and get a plain checklist back.",
+  "beats": [
+   "Most run privately in the browser",
+   "No signup",
+   "Link once"
+  ],
+  "asset": "{{tools_url}}"
+ },
+ {
+  "id": "promo-saas-sprint",
+  "kind": "promo",
+  "format": "short",
+  "audience": "saas",
+  "title": "Fixed-price fixes for your signup flow",
+  "angle": "The Fix Sprint for founders short on time: scoped before paying, re-audited after.",
+  "beats": [
+   "Start from the free audit",
+   "Fix Sprint {{sprint_price}}",
+   "Refund for anything undelivered"
+  ],
+  "asset": "{{saas_url}}"
+ },
+ {
+  "id": "promo-plans-saas",
+  "kind": "promo",
+  "format": "short",
+  "audience": "saas",
+  "title": "What each TightBucket plan covers",
+  "angle": "A plain plan summary for founders.",
+  "beats": [
+   "Free: instant audits, 1 site monthly",
+   "Pro {{pro_price}}: {{pro_sites}} sites weekly, API",
+   "Checkout on Whop"
+  ],
+  "asset": "{{saas_url}}"
+ },
+ {
+  "id": "dmarc-before-volume",
+  "kind": "value",
+  "format": "short",
+  "audience": "sales",
+  "title": "Authenticate before you add volume",
+  "angle": "More cold email from an unauthenticated domain buys more spam-folder placement.",
+  "beats": [
+   "SPF, DKIM, DMARC as the floor",
+   "A separate sending domain for outbound",
+   "Check records after every tool change"
+  ]
+ },
+ {
+  "id": "demo-form-friction",
+  "kind": "value",
+  "format": "short",
+  "audience": "sales",
+  "title": "The demo form is the last objection",
+  "angle": "A prospect who reaches the demo form has already decided; the form can still talk them out of it.",
+  "beats": [
+   "Cut to the fields the first call needs",
+   "Show what happens after submit",
+   "Offer a calendar link instead of a callback promise"
+  ]
+ },
+ {
+  "id": "speed-to-lead",
+  "kind": "value",
+  "format": "short",
+  "audience": "sales",
+  "title": "Follow-up speed is part of the pipeline",
+  "angle": "An inbound request answered tomorrow competes with whoever answered today.",
+  "beats": [
+   "Route form submissions to a person, not a shared inbox",
+   "An instant confirmation that sets the next step",
+   "Measure response time weekly"
+  ]
+ },
+ {
+  "id": "prospect-checks-site",
+  "kind": "value",
+  "format": "short",
+  "audience": "sales",
+  "title": "Prospects check your site before replying",
+  "angle": "Before answering a cold email, many prospects look at the sender's website.",
+  "beats": [
+   "Does the homepage match the claim in the email",
+   "Proof a stranger can verify",
+   "A clear way to book or reply"
+  ]
+ },
+ {
+  "id": "reply-rate-is-deliverability",
+  "kind": "value",
+  "format": "short",
+  "audience": "sales",
+  "title": "Low reply rates often start in the spam folder",
+  "angle": "Copy gets blamed for problems that are really placement.",
+  "beats": [
+   "Seed tests across providers",
+   "Watch bounces and complaints, not only replies",
+   "Warm new domains slowly"
+  ]
+ },
+ {
+  "id": "booking-page-clarity",
+  "kind": "value",
+  "format": "short",
+  "audience": "sales",
+  "title": "A booking page should answer three things",
+  "angle": "Who the call is with, how long it takes, and what the prospect gets from it.",
+  "beats": [
+   "Put a face and a name on the page",
+   "State the length",
+   "One line on what they leave with"
+  ]
+ },
+ {
+  "id": "case-study-format",
+  "kind": "value",
+  "format": "short",
+  "audience": "sales",
+  "title": "Case studies prospects actually read",
+  "angle": "A wall of narrative loses to a before, a change and an after.",
+  "beats": [
+   "Lead with the problem in the customer's words",
+   "One concrete change",
+   "A result stated only as the customer stated it"
+  ]
+ },
+ {
+  "id": "signature-links",
+  "kind": "value",
+  "format": "short",
+  "audience": "sales",
+  "title": "Your email signature is a landing page",
+  "angle": "The links under every email get clicked more than most campaigns.",
+  "beats": [
+   "One link, the most useful page",
+   "Check it loads fast on a phone",
+   "Remove trackers that trip spam filters"
+  ]
+ },
+ {
+  "id": "pipeline-leak-map",
+  "kind": "value",
+  "format": "longform",
+  "audience": "sales",
+  "title": "Where a B2B pipeline leaks before the first call",
+  "angle": "Follow a prospect from cold email to booked meeting and mark each leak.",
+  "beats": [
+   "Sending domain: authentication and reputation",
+   "The email: claims the site must back up",
+   "The website: proof and clarity",
+   "The form or calendar: friction",
+   "Follow-up: speed and routing"
+  ],
+  "tags": "sales,b2b,email,leadgen"
+ },
+ {
+  "id": "cold-email-deliverability-routine",
+  "kind": "value",
+  "format": "longform",
+  "audience": "sales",
+  "title": "A monthly deliverability routine for sales teams",
+  "angle": "Placement drifts as tools, volumes and domains change; a monthly routine catches it.",
+  "beats": [
+   "Record check on every sending domain",
+   "Seed test and spam-folder review",
+   "Bounce and complaint review",
+   "Pausing a domain before it burns"
+  ],
+  "tags": "sales,email,deliverability,b2b"
+ },
+ {
+  "id": "promo-pipeline-audit",
+  "kind": "promo",
+  "format": "short",
+  "audience": "sales",
+  "title": "Run the pipeline leak audit on your domain",
+  "angle": "Point sales leaders at the free pipeline audit: email authentication, demo form, proof and booking path.",
+  "beats": [
+   "Name one check most teams skip (DMARC on the sending domain)",
+   "Free, about {{audit_seconds}} seconds",
+   "Link once"
+  ],
+  "asset": "{{sales_url}}"
+ },
+ {
+  "id": "promo-cold-email-grader",
+  "kind": "promo",
+  "format": "short",
+  "audience": "sales",
+  "title": "Grade a cold email before it sends",
+  "angle": "The free cold-email grader flags claims, length and spam-trigger patterns.",
+  "beats": [
+   "Runs in the browser",
+   "No signup",
+   "Link once"
+  ],
+  "asset": "{{tools_url}}"
+ },
+ {
+  "id": "promo-sales-dmarc",
+  "kind": "promo",
+  "format": "short",
+  "audience": "sales",
+  "title": "Is your sending domain authenticated",
+  "angle": "The free checker reads SPF, DKIM and DMARC for any domain in seconds.",
+  "beats": [
+   "Plain explanation per record",
+   "Free",
+   "Link once"
+  ],
+  "asset": "{{tools_url}}"
+ },
+ {
+  "id": "promo-sales-monitor",
+  "kind": "promo",
+  "format": "short",
+  "audience": "sales",
+  "title": "Know when the demo page breaks",
+  "angle": "Pro watches {{pro_sites}} sites weekly and alerts only when something breaks.",
+  "beats": [
+   "Forms break silently after site updates",
+   "Pro {{pro_price}}",
+   "Free covers 1 site monthly"
+  ],
+  "asset": "{{sales_url}}"
+ },
+ {
+  "id": "promo-sales-sprint",
+  "kind": "promo",
+  "format": "short",
+  "audience": "sales",
+  "title": "Fixed-price fixes for the pipeline leaks",
+  "angle": "The Fix Sprint: forms, authentication records and proof pages fixed for a price agreed up front.",
+  "beats": [
+   "Scoped in writing before paying",
+   "Fix Sprint {{sprint_price}}",
+   "Refund for anything undelivered"
+  ],
+  "asset": "{{sales_url}}"
+ },
+ {
+  "id": "promo-plans-sales",
+  "kind": "promo",
+  "format": "short",
+  "audience": "sales",
+  "title": "Plans for sales teams",
+  "angle": "Plain summary of Free, Pro and Agency for sales leaders.",
+  "beats": [
+   "Free audits, no signup",
+   "Pro {{pro_price}}, Agency {{agency_price}}",
+   "Checkout on Whop"
+  ],
+  "asset": "{{sales_url}}"
+ },
+ {
+  "id": "prospect-audit-opener",
+  "kind": "value",
+  "format": "short",
+  "audience": "agency",
+  "title": "Open with evidence, not a pitch",
+  "angle": "A prospect reads a specific finding about their own site; they skim a capabilities deck.",
+  "beats": [
+   "One finding, the evidence, the fix",
+   "Send it before asking for a call",
+   "Let the prospect verify it themselves"
+  ]
+ },
+ {
+  "id": "reports-clients-read",
+  "kind": "value",
+  "format": "short",
+  "audience": "agency",
+  "title": "Reports clients actually read",
+  "angle": "A client report is read in the first screen or not at all.",
+  "beats": [
+   "Lead with what changed and what it means",
+   "Three items, not thirty",
+   "Charts only where they answer a question"
+  ]
+ },
+ {
+  "id": "prove-the-work",
+  "kind": "value",
+  "format": "short",
+  "audience": "agency",
+  "title": "Prove the work moved something",
+  "angle": "Clients renew when they can see before and after on their own site.",
+  "beats": [
+   "Capture the before state at kickoff",
+   "Re-check the same points after delivery",
+   "Show the comparison in the report"
+  ]
+ },
+ {
+  "id": "fixed-price-scoping",
+  "kind": "value",
+  "format": "short",
+  "audience": "agency",
+  "title": "Fixed-price work needs a written scope",
+  "angle": "Scope creep is cheaper to prevent in the proposal than to argue about in week three.",
+  "beats": [
+   "List exactly what is in and out",
+   "Define done as a check anyone can run",
+   "Price changes need a new line item"
+  ]
+ },
+ {
+  "id": "white-label-consistency",
+  "kind": "value",
+  "format": "short",
+  "audience": "agency",
+  "title": "White-label means every touchpoint",
+  "angle": "A report under your brand with someone else's footer link undoes the point.",
+  "beats": [
+   "Logo, colours and sender name match",
+   "Links point to your domain",
+   "Check the email the client receives"
+  ]
+ },
+ {
+  "id": "retainer-monitoring",
+  "kind": "value",
+  "format": "short",
+  "audience": "agency",
+  "title": "Monitoring turns projects into retainers",
+  "angle": "A site that was fixed once drifts; watching it is a service clients understand.",
+  "beats": [
+   "Offer a monthly check after every project",
+   "Alert the client only when something breaks",
+   "Bundle a small fix allowance"
+  ]
+ },
+ {
+  "id": "niche-audit-offer",
+  "kind": "value",
+  "format": "short",
+  "audience": "agency",
+  "title": "A niche audit offer beats a general one",
+  "angle": "An audit built for one kind of site speaks the prospect's language.",
+  "beats": [
+   "Pick one vertical you already serve",
+   "Name the three leaks that vertical always has",
+   "Use their words in the outreach"
+  ]
+ },
+ {
+  "id": "client-onboarding-checklist",
+  "kind": "value",
+  "format": "short",
+  "audience": "agency",
+  "title": "Onboard clients with a site baseline",
+  "angle": "The first week is the only time you can record how things were before you touched them.",
+  "beats": [
+   "Speed, forms, email records, tracking",
+   "Save it with dates",
+   "Share it with the client on day one"
+  ]
+ },
+ {
+  "id": "agency-evidence-pipeline",
+  "kind": "value",
+  "format": "longform",
+  "audience": "agency",
+  "title": "An evidence-first pipeline for small agencies",
+  "angle": "How a small agency can win work with prospect audits instead of pitch decks.",
+  "beats": [
+   "Picking prospects whose sites show fixable leaks",
+   "Writing the first message around one finding",
+   "The call: walk the evidence together",
+   "Scoping fixed-price work from the audit",
+   "Monitoring as the retainer"
+  ],
+  "tags": "agency,marketing,sales,freelance"
+ },
+ {
+  "id": "agency-reporting-system",
+  "kind": "value",
+  "format": "longform",
+  "audience": "agency",
+  "title": "A reporting system clients renew for",
+  "angle": "Reporting as a product: baseline, change, proof, next step.",
+  "beats": [
+   "Baseline at kickoff",
+   "Monthly change log",
+   "Before-and-after evidence",
+   "Recommending the next piece of work"
+  ],
+  "tags": "agency,reporting,clients,marketing"
+ },
+ {
+  "id": "promo-agency-audit",
+  "kind": "promo",
+  "format": "short",
+  "audience": "agency",
+  "title": "Audit a prospect's site before the first message",
+  "angle": "Point agency owners at the free agency audit: findings with evidence, ready to open a conversation.",
+  "beats": [
+   "One finding beats a deck",
+   "Free, about {{audit_seconds}} seconds",
+   "Link once"
+  ],
+  "asset": "{{agency_url}}"
+ },
+ {
+  "id": "promo-agency-whitelabel",
+  "kind": "promo",
+  "format": "short",
+  "audience": "agency",
+  "title": "White-label leak reports for client sites",
+  "angle": "Agency plan: {{agency_sites}} monitored client sites, reports under your logo and colours, prospect audits.",
+  "beats": [
+   "Your brand on every report",
+   "Agency {{agency_price}}",
+   "Checkout on Whop"
+  ],
+  "asset": "{{agency_url}}"
+ },
+ {
+  "id": "promo-agency-monitor",
+  "kind": "promo",
+  "format": "short",
+  "audience": "agency",
+  "title": "Watch client sites without logging in to each",
+  "angle": "Weekly checks across client sites, alerts only when something breaks.",
+  "beats": [
+   "Agency covers {{agency_sites}} client sites",
+   "Exports and API",
+   "Agency {{agency_price}}"
+  ],
+  "asset": "{{agency_url}}"
+ },
+ {
+  "id": "promo-agency-chrome",
+  "kind": "promo",
+  "format": "short",
+  "audience": "agency",
+  "title": "Score any prospect page from the toolbar",
+  "angle": "The free Chrome extension shows the score and top leaks of the page you are on.",
+  "beats": [
+   "Useful during prospect research",
+   "Free",
+   "Link once"
+  ],
+  "asset": "{{tools_url}}"
+ },
+ {
+  "id": "promo-agency-wordpress",
+  "kind": "promo",
+  "format": "short",
+  "audience": "agency",
+  "title": "A leak monitor inside wp-admin",
+  "angle": "The free WordPress plugin runs an audit in the dashboard and re-checks weekly.",
+  "beats": [
+   "Handy for client sites on WordPress",
+   "Dashboard widget with the score",
+   "Free"
+  ],
+  "asset": "{{tools_url}}"
+ },
+ {
+  "id": "promo-plans-agency",
+  "kind": "promo",
+  "format": "short",
+  "audience": "agency",
+  "title": "Plans for agencies",
+  "angle": "Plain summary for agency owners comparing Pro and Agency.",
+  "beats": [
+   "Pro {{pro_price}}: {{pro_sites}} sites",
+   "Agency {{agency_price}}: {{agency_sites}} client sites, white-label",
+   "Checkout on Whop"
+  ],
+  "asset": "{{agency_url}}"
+ }
+]
