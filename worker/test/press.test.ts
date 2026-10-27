@@ -77,6 +77,14 @@ describe("card hosting", () => {
     expect(new Uint8Array(await g.res!.arrayBuffer())).toEqual(PNG);
     expect((await hit(path.replace(/[a-f0-9]{8}\.png$/, "00000000.png"), { auth: null })).status).toBe(404);
   });
+  it("serves the bytes when D1 hands the BLOB back as a number[] (production D1 shape)", async () => {
+    const hash = "a".repeat(64);
+    const real = env.DB;
+    env.DB = { prepare: () => ({ bind: () => ({ all: async () => ({ results: [{ png: Array.from(PNG) }], meta: {} }) }) }) };
+    const g = await hit(`/api/press/img/${hash}.png`, { auth: null });
+    env.DB = real;
+    expect(new Uint8Array(await g.res!.arrayBuffer())).toEqual(PNG);
+  });
   it("rejects non-PNG and oversize uploads, and needs the token to upload", async () => {
     expect((await hit("/api/press/img", { method: "POST", body: "GIF89a....", type: "image/png" })).status).toBe(415);
     expect((await hit("/api/press/img", { method: "POST", body: new Uint8Array(1_600_000), type: "image/png" })).status).toBe(413);

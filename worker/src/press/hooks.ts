@@ -62,9 +62,12 @@ export async function pressHook(req: Request, env: Env, path: string): Promise<R
   if (!path.startsWith("/api/press/")) return null;
   const m = path.match(/^\/api\/press\/img\/([a-f0-9]{64})\.png$/);
   if (m && (req.method === "GET" || req.method === "HEAD")) {
-    const row = await first<{ png: ArrayBuffer }>(env, "SELECT png FROM press_img WHERE hash = ?", m[1]);
+    const row = await first<{ png: ArrayBuffer | Uint8Array | number[] }>(env, "SELECT png FROM press_img WHERE hash = ?", m[1]);
     if (!row) throw new HttpError(404, "Not found");
-    return new Response(req.method === "HEAD" ? null : row.png, { headers: {
+    // D1 returns BLOB columns as a plain number[] (not an ArrayBuffer): handing that to Response would serialise
+    // "137,80,78,…" as text. Normalise every shape to bytes.
+    const bytes = new Uint8Array(row.png as ArrayLike<number>);
+    return new Response(req.method === "HEAD" ? null : bytes, { headers: {
       "content-type": "image/png", "cache-control": "public, max-age=31536000, immutable", "access-control-allow-origin": "*" } });
   }
   authed(req, env);

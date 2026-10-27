@@ -183,3 +183,16 @@ def test_planner_promo_skips_rails_removed_from_cadence_without_keyerror(monkeyp
     jobs = auto._plan_promo(st, cad, day, lambda tid: 3, "2026-10-08", [promo])
     assert all("pinterest_a" not in j["channels"] for j in jobs)
     assert any(j["channels"] for j in jobs), "enabled rails still carry the promo"
+
+
+def test_send_bsky_reply_uses_the_handle_as_repo(monkeypatch):
+    """2026-10-27: send_bsky read sess["did"] from another function's scope, so every Bluesky
+    reply died with NameError. createRecord accepts the handle as repo."""
+    import reply as rp
+    seen = {}
+    monkeypatch.setenv("TB_BSKY_ID", "me.bsky.social")
+    monkeypatch.setenv("TB_BSKY_PASS", "pw")
+    monkeypatch.setattr(rp, "_bsky_jwt", lambda i, p: "jwt")
+    monkeypatch.setattr(rp, "_post", lambda url, payload, hdr=None, form=False: seen.update(payload) or (200, {"uri": "at://x"}))
+    ok, uri = rp.send_bsky({"id": "at://did:x/app.bsky.feed.post/1", "cid": "c"}, "a reply")
+    assert ok and uri == "at://x" and seen["repo"] == "me.bsky.social"
