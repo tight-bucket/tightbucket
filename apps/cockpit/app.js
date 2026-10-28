@@ -81,9 +81,15 @@ const views = {
     const ctl = d.controls.specs.map((c) => `<label class="small" style="width:auto">${esc(c.label || c.key)}
       <input id="pc_${esc(c.key)}" type="number" min="${c.min ?? ""}" max="${c.max ?? ""}" value="${esc(d.controls.values[c.key])}" style="width:6em"></label>
       <button data-action="pressCtl" data-arg="${esc(c.key)}">Save</button>`).join("<br>");
-    const rails = d.rails.map((r) => { const o = ov[r.rail] || {}; return `<tr><td>${esc(r.rail)}</td><td>${r.per_day}</td>
+    // armed = rails whose credentials the last press run found (older runs did not report it)
+    const armed = Array.isArray(lr.armed) ? lr.armed : null;
+    const state = (o, rail) => o.parked ? `<span class="tag">parked</span>`
+      : armed === null ? `<span class="tag wait" title="The next press run reports which accounts exist">on (status after next run)</span>`
+      : armed.includes(rail) ? `<span class="tag ok">active</span>`
+      : `<span class="tag wait" title="No credentials for this rail at the last run. Add its keys: docs/MESH-SETUP.md">on (waiting for account)</span>`;
+    const rails = d.rails.map((r) => { const o = ov[r.rail] || {}; return `<tr><td>${esc(r.rail)}</td><td>${r.per_day}</td><td>${state(o, r.rail)}</td>
       <td><input id="pd_${esc(r.rail)}" type="number" min="0" max="10" placeholder="–" value="${o.per_day ?? ""}" style="width:4em"> <button data-action="pressPerDay" data-arg="${esc(r.rail)}">Set</button></td>
-      <td>${o.parked ? `<span class="tag">parked</span> <button data-action="pressPark" data-arg="${esc(r.rail)}" data-id="0">Resume</button>` : `<button data-action="pressPark" data-arg="${esc(r.rail)}" data-id="1">Park</button>`}</td></tr>`; }).join("");
+      <td>${o.parked ? `<button data-action="pressPark" data-arg="${esc(r.rail)}" data-id="0">Resume</button>` : `<button data-action="pressPark" data-arg="${esc(r.rail)}" data-id="1">Park</button>`}</td></tr>`; }).join("");
     return `<div class="card"><b>Distribution mesh</b> <span class="small muted">(the press: GitHub Actions 4×/day, Buffer A/B/C + direct rails, company + seller sets. A rail posts only once its keys exist; setup checklist in docs/MESH-SETUP.md)</span>
       <p class="small">${d.configured ? "Press link: <b>on</b> (TB_PRESS_TOKEN set)" : "<b>Press link off:</b> set the TB_PRESS_TOKEN secret on the Worker and in GitHub."}
       ${lr.at ? ` · last run ${esc(String(lr.at).slice(0, 16).replace("T", " "))} UTC, ${esc(lr.value)} author calls` : " · no run reported yet"}</p></div>
@@ -92,7 +98,7 @@ const views = {
         <p class="small">${d.keys.length ? d.keys.map((k) => `<span class="tag">${esc(k.name)}</span>`).join(" ") : "None stored here yet."}</p>
         <div class="row"><input id="pk_name" placeholder="TB_BUFFER_TOKEN_A_CO" style="width:16em"><input id="pk_val" type="password" autocomplete="off" placeholder="value (empty = delete)" style="width:18em">
         <button class="primary" data-action="pressKey">Save key</button></div></div>
-      <div class="card"><b>Rails</b><table><tr><th>Rail</th><th>Per day</th><th>Override</th><th></th></tr>${rails}</table></div>`;
+      <div class="card"><b>Rails</b><p class="small muted"><b>active</b> = the last press run found this rail's account · <b>on (waiting for account)</b> = switched on, nothing posts until its keys exist</p><table><tr><th>Rail</th><th>Per day</th><th>State</th><th>Override</th><th></th></tr>${rails}</table></div>`;
   },
   async today() {
     const d = await api("today");
