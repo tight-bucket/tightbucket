@@ -46,7 +46,7 @@ Every product has a cover, an OG image and a square in `apps/web/static/covers/`
 ```bash
 npm install
 npm run dev          # http://localhost:8787 · cockpit /admin/ · no Cloudflare login needed
-npm run check        # typecheck + 114 tests + methodology drift
+npm run check        # typecheck + 233 tests + methodology drift
 node scripts/smoke.mjs http://localhost:8787 --browser   # HTTP checks + headless crawl for JS/CSP errors
 npm run package      # store-ready zips + art + listing copy → release/
 npm run deploy       # build → preflight → migrations → deploy (or push to main)
@@ -64,7 +64,7 @@ Going live: **[docs/SETUP.md](docs/SETUP.md)**. Daily and weekly loops and incid
 | `worker/src/growth/` | Share cards, badges, compare, programmatic pages, data report, referrals, content drafts |
 | `worker/src/whop/`, `webhooks/` | Whop app iframe (ES256 JWT via JWKS), entitlements, Standard-Webhooks verification and dedupe |
 | `worker/src/lib/` | Security headers/CSP, SSRF guard, body limits, privacy (deletion, opt-outs, retention), crypto |
-| `worker/src/admin/` | Cockpit API behind the built-in owner login (password + TOTP, lockout, session cookie). Cloudflare Access is optional on top. |
+| `worker/src/admin/` | Cockpit API behind the built-in owner login (password only by default; an authenticator code is required only if `OWNER_TOTP_SECRET` is set; lockout, session cookie). Cloudflare Access is optional on top. |
 | `worker/migrations/` | D1 schema 0001–0003 |
 | `apps/web/` | Static site: hub, 4 audit landers, 7 tools, 3 calculators, products, downloads (Chrome/WP zips built at deploy), guides help centre, pricing, partners, benchmarks, methodology, privacy, terms, bot. `static/` holds shots, covers, promo and guide PDFs |
 | `apps/cockpit/` | PWA at `/admin/`: Today, Outreach, Inbox, Community, Content, Gates, Seeds, Privacy, Health |
