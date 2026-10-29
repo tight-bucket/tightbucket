@@ -42,7 +42,7 @@ const footer = `<footer class="site"><div class="wrap"><div class="cols">
 <div><b>Calculators</b>${CALCS.map((c) => `<a href="/${c.slug}">${c.title}</a>`).join("")}</div>
 <div><b>Products</b><a href="/products">All products</a><a href="/downloads">Free downloads</a><a href="/guides">Guides &amp; manuals</a><a href="/go/whop?src=footer">Store on Whop</a></div>
 <div><b>Company</b><a href="/pricing">Pricing</a><a href="/partners">Partners</a><a href="/benchmarks">Benchmarks</a><a href="/methodology">Methodology</a><a href="mailto:${SITE.contact}">Contact</a></div>
-</div><div class="legal"><span>© ${new Date().getUTCFullYear()} ${brand.legal.entity}</span><span><a style="display:inline" href="/privacy">Privacy</a> · <a style="display:inline" href="/terms">Terms</a> · <a style="display:inline" href="/bot">${brand.botName}</a></span></div></div></footer>`;
+</div><div class="legal"><span>© ${new Date().getUTCFullYear()} ${brand.legal.entity} · A <a style="display:inline" href="https://jacarandalabs.pages.dev/">Jacaranda Labs</a> venture</span><span><a style="display:inline" href="/privacy">Privacy</a> · <a style="display:inline" href="/terms">Terms</a> · <a style="display:inline" href="/bot">${brand.botName}</a></span></div></div></footer>`;
 
 function render(page) {
   const url = `${SITE_URL}/${page.slug || ""}`; // clean URLs: /pricing (served from pricing.html)
