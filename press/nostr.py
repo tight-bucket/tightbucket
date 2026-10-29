@@ -21,11 +21,13 @@ import os
 import time
 from pathlib import Path
 
+from tbsite import site_url
+
 RELAYS = ["wss://relay.damus.io", "wss://nos.lol", "wss://relay.nostr.band",
           "wss://purplepag.es", "wss://relay.snort.social"]
 ARTICLE_KIND = 30023
-BRAND = "https://tightbucket.attestos.workers.dev"
-LANDING = "https://tightbucket.attestos.workers.dev/"
+BRAND = site_url()
+LANDING = f"{BRAND}/"
 
 # ---------- identity ----------
 

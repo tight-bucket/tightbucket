@@ -50,7 +50,7 @@ Extra keys for some channels:
 | Channel | Extra secret | Notes |
 |---|---|---|
 | **Pinterest** | `PRESS_PINBOARD` (company), `PRESS_PINBOARD_A` / `PRESS_PINBOARD_B` (sellers) | Each needs a board ID. Without one the Pinterest rail stays off. |
-| **YouTube and TikTok** | repo variable `TB_VIDEOS_REPO` (e.g. `AttestOS/tightbucket-videos`) | Points at a public repo of MP4s with a `manifest.json`. Until it is set, those two rails stay off; Instagram still posts cards. |
+| **YouTube and TikTok** | repo variable `TB_VIDEOS_REPO` (e.g. `tight-bucket/tightbucket-videos`) | Points at a public repo of MP4s with a `manifest.json`. Until it is set, those two rails stay off; Instagram still posts cards. |
 
 ## 2. Direct rails (company)
 

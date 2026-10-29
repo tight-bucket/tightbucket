@@ -62,7 +62,7 @@ const sql = [
 const wranglerArgs = ["wrangler", "d1", "execute", "tightbucket", remote ? "--remote" : "--local", ...(remote ? [] : ["-c", "wrangler.dev.toml"]), "--command", sql];
 execFileSync("npx", wranglerArgs, { cwd: join(ROOT, "worker"), stdio: ["ignore", "ignore", "inherit"] });
 
-const site = (process.env.SITE_URL || (remote ? "https://tightbucket.attestos.workers.dev" : "http://localhost:8787")).replace(/\/$/, "");
+const site = (process.env.SITE_URL || (remote ? "https://0x.tightbucket.workers.dev" : "http://localhost:8787")).replace(/\/$/, "");
 const text = `${plan[0].toUpperCase() + plan.slice(1)} customer account (complimentary)
 Sign in:  ${site}/app/
 Email:    ${email}

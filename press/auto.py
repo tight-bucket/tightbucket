@@ -44,9 +44,11 @@ import urllib.request
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
+
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import facts  # noqa: E402  (product facts generated from brand/brand.json)
+from tbsite import site_url  # noqa: E402  (TightBucket's public address: TB_SITE_URL)
 ADIR = Path(os.environ.get("PRESS_AUTO_DIR", str(HERE / "auto")))
 STATE_F = ADIR / "state.json"
 LOG_F = ADIR / "run.log"
@@ -359,7 +361,7 @@ def fetch_runtime_settings(st: dict) -> None:
     fill any env var that is unset OR empty (a real GitHub secret keeps priority), cadence:
     keys become _CAD_OVERRIDE knobs merged by load_cadence. Never fatal: unreachable
     settings leave the environment exactly as it was."""
-    base_url = os.environ.get("TB_SITE_URL", "https://tightbucket.attestos.workers.dev")
+    base_url = site_url()
     tok = os.environ.get("TB_PRESS_TOKEN", "").strip()
     if not tok:
         return
@@ -503,7 +505,7 @@ def take_kit(st: dict, ch: str) -> dict | None:
 
 # ---------- video subrepo (TB_VIDEOS_REPO) for Buffer Account C & Reels ----------
 
-VIDEOS_REPO = os.environ.get("TB_VIDEOS_REPO", "").strip()   # e.g. AttestOS/tightbucket-videos; unset = video rails skip
+VIDEOS_REPO = os.environ.get("TB_VIDEOS_REPO", "").strip()   # e.g. tight-bucket/tightbucket-videos; unset = video rails skip
 VIDEOS_RAW_BASE = f"https://raw.githubusercontent.com/{VIDEOS_REPO}/main/"
 _VIDEO_CACHE: list[dict] | None = None
 
@@ -1151,7 +1153,7 @@ def mint_base() -> str:
 # link-graph correlation is how paired accounts get banned together). A seller persona's host
 # is set with TB_SITE_URL_A / _B (the same Worker on another route or workers.dev name); until
 # then its rails keep the company host rather than emit dead links.
-MINT_HOSTS = {"": "https://tightbucket.attestos.workers.dev"}
+MINT_HOSTS = {"": site_url()}
 
 
 def mint_base_for(rail: str) -> str:
@@ -1239,7 +1241,7 @@ _MINT_URLS: dict[str, str] = {}
 
 def _mint_img(png: bytes) -> str:
     """Park the card on mint (D1) and return its public URL; '' when mint is unreachable."""
-    base = (os.environ.get("TB_SITE_URL", "") or "https://tightbucket.attestos.workers.dev").rstrip("/")
+    base = site_url()
     tok = os.environ.get("TB_PRESS_TOKEN", "").strip()
     key = hashlib.sha256(png).hexdigest()
     if key in _MINT_URLS:

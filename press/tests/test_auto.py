@@ -689,7 +689,7 @@ def test_pinboard_for_resolves_names_and_fallback(auto, monkeypatch):
 def test_mint_hosts_per_persona(auto, monkeypatch):
     for k in ("TB_SITE_URL", "TB_SITE_URL_A", "TB_SITE_URL_B"):
         monkeypatch.delenv(k, raising=False)
-    host = "https://tightbucket.attestos.workers.dev"
+    host = "https://0x.tightbucket.workers.dev"
     assert auto.mint_base_for("x") == host and auto.mint_base_for("x_a") == host == auto.mint_base_for("x_b")
     link = auto.go_link("pinterest_a", "landing", "promo-x")
     assert link.startswith(host + "/go/") and "src=pa-promo-x" in link    # seller code rides in src
@@ -780,7 +780,7 @@ def test_three_buffer_accounts_company_and_sellers_routing(auto, monkeypatch):
     assert auto.buffer_creds("x_a")[0] == "tok-selA-A"
     assert auto.buffer_creds("threads_a") == ("tok-selA-B", "ch-selA-threads")
     assert auto.buffer_creds("tiktok_a") == ("tok-selA-C", "ch-selA-tt")
-    monkeypatch.setattr(auto, "VIDEOS_REPO", "AttestOS/tightbucket-videos")
+    monkeypatch.setattr(auto, "VIDEOS_REPO", "tight-bucket/tightbucket-videos")
     assert auto._rail_armed("tiktok_a") is True
 
     monkeypatch.setenv("TB_BUFFER_TOKEN_B", "tok-selB-A")
@@ -794,7 +794,7 @@ def test_three_buffer_accounts_company_and_sellers_routing(auto, monkeypatch):
     monkeypatch.setattr(auto, "VIDEOS_REPO", "")
     assert auto._rail_armed("youtube") is False
     inp = push.build_create_post_input({
-        "channel_id": "ch-co-yt", "text": "Find the leak.\nhttps://tightbucket.attestos.workers.dev",
+        "channel_id": "ch-co-yt", "text": "Find the leak.\nhttps://0x.tightbucket.workers.dev",
         "due": "2026-10-18T12:00:00Z", "video_url": "https://example.com/v.mp4", "youtube_title": "T" * 120})
     assert inp["assets"][0]["video"]["url"] == "https://example.com/v.mp4"
     assert inp["metadata"]["youtube"]["title"] == "T" * 100

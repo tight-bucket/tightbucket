@@ -29,11 +29,13 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
+from tbsite import site_url
+
 ROOT = Path(__file__).resolve().parent
 QUEUE_F = ROOT / "queue.json"
 SENT_F = ROOT / "sent.json"
-IMG_BASE = "https://tightbucket.attestos.workers.dev/covers/"
-VID_BASE = f"https://raw.githubusercontent.com/{os.environ.get('TB_VIDEOS_REPO', 'AttestOS/tightbucket-videos')}/main/"
+IMG_BASE = f"{site_url()}/covers/"
+VID_BASE = f"https://raw.githubusercontent.com/{os.environ.get('TB_VIDEOS_REPO', 'tight-bucket/tightbucket-videos')}/main/"
 BUFFER_GQL = "https://api.buffer.com/graphql"
 DEVTO_API = "https://dev.to/api"
 UA = "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0"   # dev.to sits behind CF bot checks

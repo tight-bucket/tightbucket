@@ -19,8 +19,12 @@ GitHub Actions is held to 20% of the free private-repo minutes the same way.
 
 ## How it's enforced (`worker/src/lib/quota.ts`)
 1. **Measure.** Every D1 call reports the rows Cloudflare bills (`meta.rows_read` / `rows_written`, index writes
-   included). Every Workers AI call reports its neurons. Counts are flushed to the one-row-per-day `quota_daily` table.
-   Each flush is a single row write.
+   included). Every Workers AI call reports its neurons. Counts are saved to the one-row-per-day `quota_daily` table,
+   and each save is one row write, so saves are kept rare:
+   - big deltas (≥ 25 writes, ≥ 10 neurons or ≥ 20k reads) are saved at once;
+   - smaller pending writes are saved after 10 minutes, and reads-only deltas (idle cron ticks) after 30 minutes;
+   - every 30 minutes the cron saves the meter, Cloudflare's numbers and the cron heartbeat in **one** statement;
+   - a save pre-counts its own write (+1) instead of queueing it for the next save, so an idle meter goes idle.
 2. **Cross-check.** Every 30 minutes the cron reads Cloudflare's GraphQL analytics for this Worker, this database
    and the account's AI usage, using the read-only `CF_ANALYTICS_TOKEN`. The governor always uses the **higher** of
    the two numbers.
@@ -43,7 +47,7 @@ The cockpit's **Health** tab shows today's usage for each metric against the bud
 | Anonymous instant audit | ~11 | ~10 |
 | Report view | 1 | 2 |
 | Idle cron minute | 0 | ~2 |
-| Quota flush | 1 | 0 |
+| Quota save (meter + Cloudflare numbers + heartbeat) | 1 per 30 min idle | 0 |
 
 Confirmed in production (2026-10-26):
 - A live audit wrote 11 rows.
@@ -58,6 +62,17 @@ TCP sockets are subrequests, not D1 work. Per mailbox: one IMAP session per 5 mi
 each, a settings write only when new mail arrives or once an hour for liveness) and one SMTP session per outbox
 tick that has mail for it. Sending a message costs the same row writes as a Gmail send (outbox row + touch). No new
 indexes were added (migration 0006 only adds columns), so outbox writes cost what they did before.
+
+## Account move (2026-10-29)
+TightBucket now runs alone on its own Cloudflare account (Worker `0x`, `https://0x.tightbucket.workers.dev`) and its own
+GitHub account (`tight-bucket/tightbucket`). The 20% budgets above are unchanged; nothing else shares the account's
+remaining 80% or the GitHub minutes any more.
+
+Measured in production before the move (Cloudflare `d1QueriesAdaptiveGroups`, 2026-10-28): **1,436 of 1,883 row writes
+(76%) were the quota meter saving itself**. Every idle cron tick has a few reads and every save added a write that the
+next save had to record, so the meter never went idle and saved about once a minute. With the policy above the meter
+and the cron heartbeat cost ~48 writes/day, and LinkedIn polling (~580 queries/day while LinkedIn isn't connected) is
+skipped until its secrets exist. Expected idle-day total: ~400–500 writes instead of ~1,900.
 
 ## What changed to get here
 - Findings moved onto the audit row (migration 0005). Unused/ineffective indexes were replaced by expression indexes

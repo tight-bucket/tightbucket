@@ -4,7 +4,7 @@ import { first, meter, run } from "./db";
 /** Quota governor: keeps TightBucket at ≤ 20% of every Cloudflare free-plan daily quota while running flat out.
  *
  *  - Measures: every D1 call reports its billed rows (lib/db.ts meter); every Workers AI call reports neurons (llm.ts).
- *    Deltas are flushed to the one-row-per-day `quota_daily` table in batches (one billed write per flush).
+ *    Deltas are flushed to the one-row-per-day `quota_daily` table rarely (see the flush policy below).
  *  - Cross-checks: every 30 min the cron reads Cloudflare's own analytics (read-only token) for this Worker, this
  *    database and the account's AI usage. The governor always uses the HIGHER of "measured" and "reported".
  *  - Paces: background work (prospect audits, enrichment, outreach building, content) may use 70% of each budget,
@@ -27,29 +27,64 @@ const pace = (t = Date.now()) => Math.min(1, (t - Date.parse(`${utcDay(t)}T00:00
 let cache: { day: string; at: number; own: Partial<Record<Metric, number>>; cf: Partial<Record<Metric, number>> } = { day: "", at: 0, own: {}, cf: {} };
 let lastFlush = Date.now();
 
-/** Persist the isolate's unflushed usage: one upsert of one row. Skipped unless worth it (or forced). */
-export async function flushMeter(env: Env, force = false): Promise<void> {
-  const d = { d1r: meter.reads, d1w: meter.writes, ai: Math.round(meter.neurons * 100) / 100 };
-  if (!d.d1r && !d.d1w && !d.ai) return;
-  if (!force && d.d1w < 100 && d.d1r < 20_000 && d.ai < 25 && Date.now() - lastFlush < 120_000) return;
-  meter.reads -= d.d1r; meter.writes -= d.d1w; meter.neurons -= d.ai; // claim before awaiting (no double count)
+/** Flush policy. The flush is itself a billed write, so it must stay rare: a counter that was saved every minute
+ *  (because idle cron ticks always have a few reads, and each save added a write to be saved next time) used to
+ *  cost ~1,440 writes/day: three quarters of all of TightBucket's writes. Now:
+ *    - big deltas (≥ 25 writes, ≥ 10 neurons, ≥ 20k reads) are saved at once, so isolate eviction can't lose them;
+ *    - pending writes/neurons are saved after 10 minutes; reads-only (idle ticks) after 30 minutes;
+ *    - every 30 minutes the cron saves the meter and Cloudflare's numbers and the heartbeat in ONE statement;
+ *    - the save pre-counts its own row write (+1) instead of re-queueing it, so an idle meter really goes idle. */
+const FLUSH_WRITES_MS = 10 * 60_000;
+const FLUSH_READS_MS = 30 * 60_000;
+type Delta = { d1r: number; d1w: number; ai: number };
+const pending = (): Delta => ({ d1r: meter.reads, d1w: meter.writes, ai: Math.round(meter.neurons * 100) / 100 });
+const empty = (d: Delta) => !d.d1r && !d.d1w && !d.ai;
+const worthFlushing = (d: Delta, now = Date.now()) =>
+  d.d1w >= 25 || d.d1r >= 20_000 || d.ai >= 10 || now - lastFlush >= (d.d1w > 0 || d.ai > 0 ? FLUSH_WRITES_MS : FLUSH_READS_MS);
+
+/** One upsert of today's row: own deltas (+1 for this write), optionally Cloudflare's absolute numbers and the
+ *  cron heartbeat. Deltas are claimed before awaiting (no double count) and given back if the write fails. */
+async function persist(env: Env, d: Delta, extra: { cf?: Partial<Record<Metric, number>>; beat?: boolean } = {}): Promise<boolean> {
+  meter.reads -= d.d1r; meter.writes -= d.d1w; meter.neurons -= d.ai;
   lastFlush = Date.now();
   const day = utcDay();
+  const own = { d1r: d.d1r, d1w: d.d1w + 1, ai: d.ai };
+  const cf = extra.cf;
   try {
-    await run(env, `INSERT INTO quota_daily (day, d1r, d1w, ai) VALUES (?, ?, ?, ?)
-      ON CONFLICT(day) DO UPDATE SET d1r = d1r + excluded.d1r, d1w = d1w + excluded.d1w, ai = ai + excluded.ai`, day, d.d1r, d.d1w, d.ai);
-    if (cache.day === day) for (const [m, v] of Object.entries(d) as [Metric, number][]) cache.own[m] = (cache.own[m] ?? 0) + v;
+    const r = await run(env, `INSERT INTO quota_daily (day, d1r, d1w, ai${cf ? ", cf_d1r, cf_d1w, cf_ai, cf_req, cf_at" : ""}${extra.beat ? ", beat" : ""})
+      VALUES (?, ?, ?, ?${cf ? ", ?, ?, ?, ?, datetime('now')" : ""}${extra.beat ? ", datetime('now')" : ""})
+      ON CONFLICT(day) DO UPDATE SET d1r = d1r + excluded.d1r, d1w = d1w + excluded.d1w, ai = ai + excluded.ai${cf
+        ? ", cf_d1r = excluded.cf_d1r, cf_d1w = excluded.cf_d1w, cf_ai = excluded.cf_ai, cf_req = excluded.cf_req, cf_at = excluded.cf_at" : ""}${
+        extra.beat ? ", beat = excluded.beat" : ""}`,
+      day, own.d1r, own.d1w, own.ai, ...(cf ? [cf.d1r ?? 0, cf.d1w ?? 0, cf.ai ?? 0, cf.req ?? 0] : []));
+    // run() metered this statement; it is already in `own` (+1), so take it back out of the live meter.
+    meter.writes -= Number(r.meta?.rows_written ?? 0) || 0;
+    meter.reads -= Number(r.meta?.rows_read ?? 0) || 0;
+    if (cache.day === day) {
+      for (const [m, v] of Object.entries(own) as [Metric, number][]) cache.own[m] = (cache.own[m] ?? 0) + v;
+      if (cf) cache.cf = { ...cf };
+    } else cache.at = 0;
+    return true;
   } catch (e) {
     meter.reads += d.d1r; meter.writes += d.d1w; meter.neurons += d.ai; // keep it for the next try
     console.warn("quota flush failed", String(e));
+    return false;
   }
+}
+
+/** Persist the isolate's unflushed usage when it's worth a billed write (or when forced). */
+export async function flushMeter(env: Env, force = false, opts: { beat?: boolean } = {}): Promise<void> {
+  const d = pending();
+  if (!opts.beat && empty(d)) return;
+  if (!force && !worthFlushing(d)) return;
+  await persist(env, d, opts);
 }
 
 /** Today's usage per metric: max(measured, Cloudflare-reported), including unflushed deltas. */
 export async function usage(env: Env): Promise<Record<Metric, number>> {
   const day = utcDay();
   if (cache.day !== day || Date.now() - cache.at > 30_000) {
-    const r = await first<any>(env, "SELECT * FROM quota_daily WHERE day = ?", day);
+    const r = await first<any>(env, "SELECT d1r, d1w, ai, cf_d1r, cf_d1w, cf_ai, cf_req FROM quota_daily WHERE day = ?", day);
     cache = {
       day, at: Date.now(),
       own: { d1r: r?.d1r ?? 0, d1w: r?.d1w ?? 0, ai: r?.ai ?? 0 },
@@ -99,7 +134,7 @@ export async function reconcileWithCloudflare(env: Env): Promise<Partial<Record<
   const res = await fetch("https://api.cloudflare.com/client/v4/graphql", {
     method: "POST",
     headers: { authorization: `Bearer ${env.CF_ANALYTICS_TOKEN}`, "content-type": "application/json" },
-    body: JSON.stringify({ query, variables: { a: env.CF_ACCOUNT_ID, d: day, s: env.WORKER_NAME || "tightbucket", db: env.D1_DATABASE_ID || "" } }),
+    body: JSON.stringify({ query, variables: { a: env.CF_ACCOUNT_ID, d: day, s: env.WORKER_NAME || "0x", db: env.D1_DATABASE_ID || "" } }),
     signal: AbortSignal.timeout(10_000),
   });
   const j: any = await res.json().catch(() => null);
@@ -111,10 +146,8 @@ export async function reconcileWithCloudflare(env: Env): Promise<Partial<Record<
     d1w: Number(acct.d?.[0]?.sum?.rowsWritten ?? 0),
     ai: Number(acct.ai?.[0]?.sum?.totalNeurons ?? 0),
   };
-  await run(env, `INSERT INTO quota_daily (day, cf_d1r, cf_d1w, cf_ai, cf_req, cf_at) VALUES (?, ?, ?, ?, ?, datetime('now'))
-    ON CONFLICT(day) DO UPDATE SET cf_d1r = excluded.cf_d1r, cf_d1w = excluded.cf_d1w, cf_ai = excluded.cf_ai, cf_req = excluded.cf_req, cf_at = excluded.cf_at`,
-    day, vals.d1r, vals.d1w, vals.ai, vals.req);
-  cache.at = 0; // re-read on next check
+  // One statement: Cloudflare's numbers + the meter's pending deltas + the cron heartbeat.
+  await persist(env, pending(), { cf: vals, beat: true });
   return vals;
 }
 

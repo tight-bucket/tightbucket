@@ -1,5 +1,5 @@
 import type { Env } from "./env";
-import { logError, meter, setSetting } from "./lib/db";
+import { logError, setSetting } from "./lib/db";
 import { canBackground, flushMeter, reconcileWithCloudflare } from "./lib/quota";
 import { pruneJobs, runJobs } from "./jobs";
 import { processOutbox } from "./mail/outbox";
@@ -36,7 +36,7 @@ const step = async (env: Env, name: string, fn: () => Promise<unknown>) => {
  *    04:00–04:09   → daily pipeline, one phase per minute (see dailyPhase)
  *  Capacity: 1,728 audits/day and 4,320 sends/day, far above what the 20% budget and Gmail allow, so the
  *  pipeline always runs at the governor's limit ("full tilt") and never above it.
- *  An idle minute costs ~6 billed row reads and 0 writes. */
+ *  An idle minute costs ~6 billed row reads and 0 writes; the meter + heartbeat cost one write per 30 minutes. */
 export async function scheduled(controller: ScheduledController, env: Env): Promise<void> {
   const minute = Math.floor(controller.scheduledTime / 60_000);
   if (controller.cron === "0 4 * * *") {
@@ -61,12 +61,15 @@ export async function scheduled(controller: ScheduledController, env: Env): Prom
     await step(env, "inbox", () => pollInbox(env, 6));
     await step(env, "mailboxes", () => pollMailboxes(env, 8));
     if (minute % 30 === 3) {
-      await step(env, "quota", () => reconcileWithCloudflare(env));
-      await setSetting(env, "last_cron_10", new Date(Math.floor(controller.scheduledTime / 1800_000) * 1800_000).toISOString());
+      // Saves Cloudflare's numbers, the meter and the cron heartbeat (quota_daily.beat) in one billed write.
+      // Without an analytics token it returns null and the heartbeat goes out with a plain meter flush instead.
+      const rec = await step(env, "quota", () => reconcileWithCloudflare(env));
+      if (!rec) await flushMeter(env, true, { beat: true });
+      return;
     }
   }
-  // Persist measured usage: right away when there's something worth recording, otherwise every 10 minutes.
-  await flushMeter(env, meter.writes >= 50 || meter.neurons >= 10 || minute % 10 === 0);
+  // Measured usage is saved only when it's worth a billed write (lib/quota.ts flush policy).
+  await flushMeter(env);
 }
 
 /** Daily pipeline, phase by phase (phase 0 at 04:00 from the daily trigger, phases 1–9 on the next minute ticks). */

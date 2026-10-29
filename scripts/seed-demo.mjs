@@ -26,7 +26,7 @@ const s = (v) => (v == null ? "NULL" : `'${String(v).replace(/'/g, "''")}'`);
 // Public demo/test sites only, plus our own: no third-party business is scored in our marketing.
 const SITES = [
   { domain: "hydrogen.shop", module: "ecom", name: "Hydrogen demo store (Shopify)" },
-  { domain: "tightbucket.attestos.workers.dev", module: "saas", name: "TightBucket" },
+  { domain: "0x.tightbucket.workers.dev", module: "saas", name: "TightBucket" },
   { domain: "example.com", module: "sales", name: "Example Corp" },
   { domain: "example.org", module: "agency", name: "Example Agency" },
 ];
@@ -89,7 +89,7 @@ for (const [who, list] of [["user_demo_agency", SITES], ["user_demo_pro", SITES.
 // The members' recent reports: the same real audits, attributed to them.
 // Pro member owns the store + SaaS reports (TightBucket-branded); the Agency member owns the white-labelled ones.
 const own = (who, domains) => `UPDATE audits SET member_id = (SELECT id FROM members WHERE whop_user_id = '${who}'), source = 'member' WHERE slug IN (${domains.map((d) => s(slugs[d] || "")).join(",")});\n`;
-q += own("user_demo_pro", ["hydrogen.shop", "tightbucket.attestos.workers.dev"]) + own("user_demo_agency", ["example.com", "example.org"]);
+q += own("user_demo_pro", ["hydrogen.shop", "0x.tightbucket.workers.dev"]) + own("user_demo_agency", ["example.com", "example.org"]);
 sql(q);
 
 console.log("\nSeeded:", rows("SELECT (SELECT COUNT(*) FROM touches) t, (SELECT COUNT(*) FROM email_threads) e, (SELECT COUNT(*) FROM community_items) c, (SELECT COUNT(*) FROM content_items) ci, (SELECT COUNT(*) FROM members) m, (SELECT COUNT(*) FROM monitors) mo")[0]);

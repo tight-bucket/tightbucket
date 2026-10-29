@@ -23,7 +23,7 @@ concurrency:
 permissions: { contents: read, actions: read }
 
 env:
-  SITE_URL: ${{ vars.SITE_URL || 'https://tightbucket.attestos.workers.dev' }}
+  SITE_URL: ${{ vars.SITE_URL || 'https://0x.tightbucket.workers.dev' }}
   CF_BEACON_TOKEN: ${{ vars.CF_BEACON_TOKEN }}
   CONTACT_FALLBACK: ${{ vars.CONTACT_FALLBACK }}
   PREFLIGHT_PREVIEW: ${{ vars.PREFLIGHT_PREVIEW || '0' }}

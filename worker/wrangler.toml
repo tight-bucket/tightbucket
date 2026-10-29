@@ -2,11 +2,11 @@
 # report pages, the Whop app view, the admin cockpit API, webhooks and cron jobs.
 # This file holds PRODUCTION values. `npm run dev` (scripts/dev.mjs) swaps in local overrides.
 # `node scripts/preflight.mjs` refuses to deploy while any REPLACE_ placeholder is left.
-name = "tightbucket"
+name = "0x"
 main = "src/index.ts"
 compatibility_date = "2025-09-01"
 compatibility_flags = ["nodejs_compat"]
-# Live now on workers.dev: https://tightbucket.attestos.workers.dev
+# Live now on workers.dev: https://0x.tightbucket.workers.dev (Cloudflare account Tightbucket@atomicmail.io)
 workers_dev = true
 preview_urls = false
 
@@ -50,7 +50,7 @@ namespace_id = "1002"
 [[d1_databases]]
 binding = "DB"
 database_name = "tightbucket"
-database_id = "e7f36b89-4c51-4a81-9390-857ab410f05a"
+database_id = "4b6ffce6-6623-429b-8f15-e10d34855b3b"
 migrations_dir = "migrations"
 
 # Workers AI (10k neurons/day free; TightBucket's governor caps itself at 2k). Falls back to Gemini, then templates.
@@ -61,9 +61,9 @@ binding = "AI"
 enabled = true
 
 [vars]
-SITE_URL = "https://tightbucket.attestos.workers.dev"   # → "https://tightbucket.com" once the domain is live
-OWNER_NAME = "REPLACE_WITH_YOUR_FIRST_NAME"   # signs outreach + replies ("Tendai from TightBucket")
-OWNER_EMAIL = "REPLACE_WITH_YOUR_GMAIL"       # the Gmail you connect in the cockpit; daily digest goes here
+SITE_URL = "https://0x.tightbucket.workers.dev"   # → "https://tightbucket.com" once the domain is live
+OWNER_NAME = "Courage"                # signs outreach + replies ("Courage from TightBucket")
+OWNER_EMAIL = "tafadzwamchikanya@gmail.com"   # daily digest + owner alerts (the gm1 lane box until TightBucket has its own Gmail)
 CONTACT_EMAIL = "hello@tightbucket.com"       # public address (Cloudflare Email Routing → your Gmail)
 GMAIL_MODE = "modify"                # "send" (gmail.send only) | "modify" (triage + drafts)
 EMAIL_DAILY_CAP = "400"              # personal Gmail ~500/day shared with manual sending
@@ -97,9 +97,9 @@ COMMUNITY_FEEDS = '[{"source":"reddit","url":"https://www.reddit.com/r/shopify/s
 FUNDING_FEEDS = '[]'
 # Quota governor: cross-checks its own meter against Cloudflare analytics every 30 min (secret CF_ANALYTICS_TOKEN,
 # a read-only "Account Analytics: Read" token). Without the token it relies on its own meter.
-CF_ACCOUNT_ID = "ad5b6ab933ddf4c5ea9a2c49cc3c2c30"
-WORKER_NAME = "tightbucket"
-D1_DATABASE_ID = "e7f36b89-4c51-4a81-9390-857ab410f05a"
+CF_ACCOUNT_ID = "5080f055655ba1fc4491e0cab9702036"
+WORKER_NAME = "0x"
+D1_DATABASE_ID = "4b6ffce6-6623-429b-8f15-e10d34855b3b"
 # Optional: fill in once each listing is live; the site then links to it (partners page, Whop view, emails).
 # WHOP_APP_URL = "https://whop.com/tightbucket/"
 # CHROME_STORE_URL = "https://chromewebstore.google.com/detail/REPLACE_EXTENSION_ID"

@@ -13,6 +13,8 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
+from tbsite import site_url as _tb_site_url
+
 ROOT = Path(__file__).resolve().parents[1]
 BRAND = ROOT / "brand" / "brand.json"
 PH = re.compile(r"\{\{\s*([a-z_]+)\s*\}\}")
@@ -33,7 +35,7 @@ PRICE_SHAPE = re.compile(r"\$\s?\d|\bUSD\s?\d|\d\s?USD\b", re.IGNORECASE)
 
 def site_url() -> str:
     """Public host for every link we hand out (never tightbucket.com until the domain is live)."""
-    return (os.environ.get("TB_SITE_URL", "") or "https://tightbucket.attestos.workers.dev").rstrip("/")
+    return _tb_site_url()
 
 
 @lru_cache(maxsize=1)

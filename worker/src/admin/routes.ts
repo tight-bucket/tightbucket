@@ -197,6 +197,9 @@ r.get("/admin/api/gates", async (_q, env) => json({ gates: await evaluateGates(e
 r.get("/admin/api/health", async (_q, env) => {
   const settings = Object.fromEntries((await all<{ key: string; value: string }>(env,
     "SELECT key, value FROM settings WHERE key IN ('google_status','google_email','google_scopes','linkedin_expires','kill_email','kill_cold','postal_address','linkedin_daily_cap','last_cron_10','last_cron_daily')")).map((r) => [r.key, r.value]));
+  // Frequent-cron heartbeat lives in quota_daily.beat (written with the 30-minute quota save, no extra write).
+  const beat = await first<{ beat: string | null }>(env, "SELECT beat FROM quota_daily WHERE beat IS NOT NULL ORDER BY day DESC LIMIT 1");
+  if (beat?.beat && (!settings.last_cron_10 || beat.beat.replace(" ", "T") > settings.last_cron_10)) settings.last_cron_10 = `${beat.beat.replace(" ", "T")}Z`;
   return json({
     settings,
     email: await (async () => {

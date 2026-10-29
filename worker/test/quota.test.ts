@@ -11,7 +11,7 @@ import { generate, neuronsFor } from "../src/llm";
 import type { Finding } from "../src/audit/types";
 
 let env: any, q: (sql: string, ...b: unknown[]) => any[];
-const base = { SITE_URL: "https://tightbucket.attestos.workers.dev", OWNER_NAME: "Sam", OWNER_EMAIL: "sam@x.com", APP_SECRET: "x".repeat(32), DEV_MODE: "false", EMAIL_DAILY_CAP: "400", LLM_MODEL: "@cf/meta/llama-3.1-8b-instruct-fp8-fast" };
+const base = { SITE_URL: "https://0x.tightbucket.workers.dev", OWNER_NAME: "Sam", OWNER_EMAIL: "sam@x.com", APP_SECRET: "x".repeat(32), DEV_MODE: "false", EMAIL_DAILY_CAP: "400", LLM_MODEL: "@cf/meta/llama-3.1-8b-instruct-fp8-fast" };
 beforeEach(async () => { const d = await makeD1(); q = d.q; env = { DB: d.DB, ...base }; _resetQuotaState(); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
@@ -63,17 +63,61 @@ describe("findings on the audit row", () => {
 
 describe("quota governor", () => {
   it("flushes measured usage as ONE row per day, adding up", async () => {
-    meter.reads = 1200; meter.writes = 30; meter.neurons = 4.5;
-    await flushMeter(env); // not worth a write yet
+    meter.reads = 1200; meter.writes = 20; meter.neurons = 4.5;
+    await flushMeter(env); // not worth a write yet (< 25 writes, < 10 neurons, < 10 minutes)
     expect(q("SELECT * FROM quota_daily")).toHaveLength(0);
     await flushMeter(env, true);
     meter.writes += 10;
     await flushMeter(env, true);
     const rows = q("SELECT * FROM quota_daily");
     expect(rows).toHaveLength(1);
-    expect(rows[0].d1w).toBeGreaterThanOrEqual(40);
+    expect(rows[0].d1w).toBeGreaterThanOrEqual(30);
     expect(rows[0].d1r).toBeGreaterThanOrEqual(1200);
     expect(rows[0].ai).toBe(4.5);
+  });
+
+  it("an idle meter goes idle: no flush loop, the save counts its own write once", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const t0 = Date.now(); vi.setSystemTime(t0); _resetQuotaState();
+    meter.reads = 6; // one idle cron tick
+    await flushMeter(env); // reads only, < 30 min since the last save → nothing written
+    expect(q("SELECT * FROM quota_daily")).toHaveLength(0);
+    vi.setSystemTime(t0 + 31 * 60_000);
+    await flushMeter(env);
+    expect(q("SELECT d1r, d1w FROM quota_daily")[0]).toMatchObject({ d1r: 6, d1w: 1 }); // +1 = this upsert
+    expect(meter.writes).toBe(0); // the save did NOT re-queue its own write
+    vi.setSystemTime(t0 + 32 * 60_000);
+    await flushMeter(env); // nothing pending at all → no write
+    vi.setSystemTime(t0 + 120 * 60_000);
+    await flushMeter(env);
+    expect(q("SELECT d1w FROM quota_daily")[0].d1w).toBe(1);
+  });
+
+  it("pending writes are saved within 10 minutes; big deltas at once", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const t0 = Date.now(); vi.setSystemTime(t0); _resetQuotaState();
+    meter.writes = 3;
+    await flushMeter(env);
+    expect(q("SELECT * FROM quota_daily")).toHaveLength(0);
+    vi.setSystemTime(t0 + 11 * 60_000);
+    await flushMeter(env);
+    expect(q("SELECT d1w FROM quota_daily")[0].d1w).toBe(4);
+    meter.writes = 25;
+    await flushMeter(env);
+    expect(q("SELECT d1w FROM quota_daily")[0].d1w).toBe(30);
+  });
+
+  it("the 30-minute reconcile saves Cloudflare's numbers, the meter and the heartbeat in ONE write", async () => {
+    _resetQuotaState();
+    meter.reads = 40; meter.writes = 2;
+    vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ data: { viewer: { accounts: [{
+      w: [{ sum: { requests: 10 } }], d: [{ sum: { rowsRead: 5, rowsWritten: 3 } }], ai: [{ sum: { totalNeurons: 0 } }] }] } } })));
+    await reconcileWithCloudflare({ ...env, CF_ANALYTICS_TOKEN: "t", CF_ACCOUNT_ID: "acc", D1_DATABASE_ID: "db" });
+    const row = q("SELECT * FROM quota_daily")[0];
+    expect(row).toMatchObject({ d1w: 3, cf_d1w: 3, cf_req: 10 });
+    expect(row.d1r).toBeGreaterThanOrEqual(40);
+    expect(row.beat).toBeTruthy();
+    expect(meter.writes).toBe(0);
   });
 
   it("paces background work across the UTC day; visitors get the full 20%", async () => {

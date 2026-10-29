@@ -8,7 +8,7 @@ import { goRedirect } from "../src/api/public";
 import { pressHook, pressOverview, setMeshOverride, setPressControl, setPressKey, PRESS_CONTROLS, pressRails } from "../src/press/hooks";
 import { retentionSweep } from "../src/lib/privacy";
 
-const SITE = "https://tightbucket.attestos.workers.dev";
+const SITE = "https://0x.tightbucket.workers.dev";
 const TOKEN = "press-secret-token-123";
 let env: any, q: (sql: string, ...b: unknown[]) => any[];
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);

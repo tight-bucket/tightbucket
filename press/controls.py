@@ -13,6 +13,8 @@ import urllib.request
 from datetime import UTC, datetime
 from pathlib import Path
 
+from tbsite import site_url
+
 CATALOG = json.loads(Path(__file__).with_name("control_catalog.json").read_text())
 SPECS = {s["key"]: s for s in CATALOG}
 
@@ -32,7 +34,7 @@ def validate(key, value):
 
 
 def _request(path, body=None):
-    base = os.environ.get("TB_SITE_URL", "https://tightbucket.attestos.workers.dev").rstrip("/")
+    base = site_url()
     token = os.environ.get("TB_PRESS_TOKEN", "").strip()
     if not token or not base.startswith("https://"):
         raise RuntimeError("Authenticated HTTPS owner controls are not configured")

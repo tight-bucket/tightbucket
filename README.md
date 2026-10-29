@@ -11,7 +11,7 @@ TightBucket finds where a website leaks revenue (speed, pricing clarity, forms, 
 | Sales directors | `/pipeline-audit` | DMARC checker, cold-email grader, demo-form grader, lead-list prioritiser, pipeline-velocity calculator |
 | Agencies | `/agency-audit` | Cold-email grader, lead-list prioritiser, plus white-label reports and a 30% recurring partner programme |
 
-Everything runs on **one Cloudflare Worker on the free tier**: static site, API, report pages, Whop member app, admin cockpit, webhooks and cron. A built-in **quota governor** keeps it at ≤ 20% of every free quota (D1, Workers AI, requests; no KV), and CI at ≤ 20% of GitHub's free Actions minutes; see [docs/QUOTAS.md](docs/QUOTAS.md). Live (pre-launch): https://tightbucket.attestos.workers.dev Checkout is on **Whop**, and email goes through the **Gmail API**. A human is needed for about 25 minutes a day, through a phone-installable cockpit.
+Everything runs on **one Cloudflare Worker on the free tier**: static site, API, report pages, Whop member app, admin cockpit, webhooks and cron. A built-in **quota governor** keeps it at ≤ 20% of every free quota (D1, Workers AI, requests; no KV), and CI at ≤ 20% of GitHub's free Actions minutes; see [docs/QUOTAS.md](docs/QUOTAS.md). Live (pre-launch): https://0x.tightbucket.workers.dev (its own Cloudflare account and GitHub account, `tight-bucket`). Checkout is on **Whop**, and email goes through **Gmail with an app password** (SMTP/IMAP; no Google Cloud project, see [docs/GMAIL.md](docs/GMAIL.md)). A human is needed for about 25 minutes a day, through a phone-installable cockpit.
 
 ```
                 ┌──────────────────── inbound "flower" ─────────────────────┐

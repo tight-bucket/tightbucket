@@ -16,7 +16,7 @@ import { exchangeToken, isFresh, verifyIdToken } from "./session";
 
 export interface Env {
   DB: D1Database;
-  ENGINE: Fetcher;                 // service binding → main "tightbucket" Worker
+  ENGINE: Fetcher;                 // service binding → main TightBucket Worker ("0x")
   SHOPIFY_API_KEY: string;         // client id (public; also in the page <meta>)
   SHOPIFY_API_SECRET: string;      // client secret (verifies ID tokens + webhooks)
   TOKEN_ENC_KEY: string;           // secret used to encrypt stored access tokens

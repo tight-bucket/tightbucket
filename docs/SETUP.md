@@ -66,13 +66,13 @@ Set each one with `npx wrangler secret put NAME` (from `worker/`):
 - **From GitHub:** push to `main` and `.github/workflows/deploy.yml` runs typecheck, tests, PHP lint, a full build, remote migrations, deploy and a production smoke test. It's one job of about 3 minutes, held under 400 Actions minutes a month. The headless-browser crawl runs weekly or on demand (Actions → Run workflow → e2e). Set these in the repo:
   - Secrets: `CLOUDFLARE_API_TOKEN` (template *Edit Cloudflare Workers*, plus D1:Edit) and `CLOUDFLARE_ACCOUNT_ID`.
   - Variables:
-    - `SITE_URL`: currently `https://tightbucket.attestos.workers.dev`; `https://tightbucket.com` once the domain is live.
+    - `SITE_URL`: currently `https://0x.tightbucket.workers.dev`; `https://tightbucket.com` once the domain is live.
     - `CF_BEACON_TOKEN`.
     - `PREFLIGHT_PREVIEW=1` while Whop and Gmail are still being set up. Delete it at launch so preflight enforces everything.
     - `DEPLOY_SHOPIFY=true` once step 10 is done.
     - Optional `ACTIONS_MINUTES_CAP` (default 400).
 - Check `$SITE_URL/api/health`, which should return `{"ok":true}`.
-- **Pre-launch on workers.dev:** the site is live at `https://tightbucket.attestos.workers.dev` today.
+- **Pre-launch on workers.dev:** the site is live at `https://0x.tightbucket.workers.dev` today.
   - Pricing buttons go to `/pricing?checkout=soon` until the Whop links are filled in.
   - The cockpit (`/admin/`) answers 503 until the owner login is set (step 3), then asks for your owner password (plus an authenticator code only if you enabled one). Walkthrough: [OWNER-MANUAL.md](OWNER-MANUAL.md).
   - To move to the domain: uncomment `routes` in `worker/wrangler.toml`, set `SITE_URL` there and in the repo variable, then push.

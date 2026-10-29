@@ -67,6 +67,8 @@ export async function postToLinkedIn(env: Env, text: string): Promise<string> {
 
 /** Publish approved (status=scheduled) LinkedIn items whose time has come. Max 2/run. */
 export async function processScheduledPosts(env: Env): Promise<number> {
+  // Not configured → nothing can post: skip the two claim queries this cron would otherwise run 288×/day.
+  if (!env.LINKEDIN_CLIENT_ID || !env.LINKEDIN_CLIENT_SECRET) return 0;
   // Claim atomically (scheduled → posting) so a cockpit "Post now" tap and this run can't both publish it.
   // A run that died mid-post leaves 'posting'; after 30 minutes it's surfaced as failed for a human to check.
   await run(env, "UPDATE content_items SET status = 'failed', error = 'Interrupted while posting: check LinkedIn before retrying' WHERE status = 'posting' AND scheduled_for < datetime('now','-30 minutes')");

@@ -13,7 +13,7 @@ database_id = "REPLACE_WITH_D1_ID"   # same DB as the main worker (migrations 00
 # Calls the main engine Worker directly (no public-internet hop, no shared-IP rate limit).
 [[services]]
 binding = "ENGINE"
-service = "tightbucket"
+service = "0x"   # the main TightBucket Worker (renamed from "tightbucket" in the account move)
 
 [observability]
 enabled = true

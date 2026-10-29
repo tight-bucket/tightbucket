@@ -4,8 +4,8 @@ Your cockpit is the command centre for the whole pipeline. It's a private page o
 
 | What | Where |
 |---|---|
-| **Cockpit (you)** | `https://tightbucket.attestos.workers.dev/admin/` (moves to `https://tightbucket.com/admin/` when the domain is connected) |
-| Public site (visitors) | `https://tightbucket.attestos.workers.dev/`: free audits, tools, [products](https://tightbucket.attestos.workers.dev/products), [downloads](https://tightbucket.attestos.workers.dev/downloads), [guides](https://tightbucket.attestos.workers.dev/guides) |
+| **Cockpit (you)** | `https://0x.tightbucket.workers.dev/admin/` (moves to `https://tightbucket.com/admin/` when the domain is connected) |
+| Public site (visitors) | `https://0x.tightbucket.workers.dev/`: free audits, tools, [products](https://0x.tightbucket.workers.dev/products), [downloads](https://0x.tightbucket.workers.dev/downloads), [guides](https://0x.tightbucket.workers.dev/guides) |
 | Paying customers | Inside **Whop** only: checkout, billing, and the TightBucket app (member dashboard) |
 | Incidents and procedures | [RUNBOOKS.md](RUNBOOKS.md) |
 | Quotas (≤ 20% of every free tier) | [QUOTAS.md](QUOTAS.md) |
@@ -188,7 +188,7 @@ Most people self-serve through the link in every email; use this tab for request
 ## 13. What customers see (for support questions)
 
 Customers never see this cockpit. They have their own **customer portal at `/app/`**
-(`https://tightbucket.attestos.workers.dev/app/`): the same dashboard as the Whop app (audits, monitored sites, reports,
+(`https://0x.tightbucket.workers.dev/app/`): the same dashboard as the Whop app (audits, monitored sites, reports,
 CSV, white-label, API key), on our own site. They sign in with the email on their account (a one-time link, or a
 password they set in the dashboard), or with Whop once the Whop OAuth app is set up (SETUP.md step 6). Welcome emails
 link there.
@@ -237,12 +237,12 @@ Point them to these:
 
 | They ask about | Send them to |
 |---|---|
-| Getting started | [/guides/getting-started](https://tightbucket.attestos.workers.dev/guides/getting-started) |
-| Their dashboard, monitoring, exports, API key | [/guides/member-dashboard](https://tightbucket.attestos.workers.dev/guides/member-dashboard) (the portal at /app/ or the TightBucket app inside Whop) |
-| White-label | [/guides/white-label](https://tightbucket.attestos.workers.dev/guides/white-label) |
-| Chrome / WordPress / Shopify | [/downloads](https://tightbucket.attestos.workers.dev/downloads) and the matching guide |
+| Getting started | [/guides/getting-started](https://0x.tightbucket.workers.dev/guides/getting-started) |
+| Their dashboard, monitoring, exports, API key | [/guides/member-dashboard](https://0x.tightbucket.workers.dev/guides/member-dashboard) (the portal at /app/ or the TightBucket app inside Whop) |
+| White-label | [/guides/white-label](https://0x.tightbucket.workers.dev/guides/white-label) |
+| Chrome / WordPress / Shopify | [/downloads](https://0x.tightbucket.workers.dev/downloads) and the matching guide |
 | Billing, receipts, cancel | Whop → Settings → Memberships (`https://whop.com/@me/settings/memberships`) |
-| Everything, as one PDF | [/downloads/guides/manual.pdf](https://tightbucket.attestos.workers.dev/downloads/guides/manual.pdf) |
+| Everything, as one PDF | [/downloads/guides/manual.pdf](https://0x.tightbucket.workers.dev/downloads/guides/manual.pdf) |
 
 ## 14. Updating the site's images and guides
 

@@ -36,7 +36,7 @@ jobs:
     timeout-minutes: 12
     env:
       TB_BSKY_SESSIONS_FILE: ${{ github.workspace }}/.press-sessions/bsky.json
-      TB_SITE_URL: ${{ vars.TB_SITE_URL || 'https://tightbucket.attestos.workers.dev' }}
+      TB_SITE_URL: ${{ vars.TB_SITE_URL || 'https://0x.tightbucket.workers.dev' }}
       TB_VIDEOS_REPO: ${{ vars.TB_VIDEOS_REPO || '' }}
     steps:
       - name: Actions minutes guard (shared 20% cap; deploys keep priority)

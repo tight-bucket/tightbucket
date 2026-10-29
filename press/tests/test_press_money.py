@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-MINT = "https://tightbucket.attestos.workers.dev"
+MINT = "https://0x.tightbucket.workers.dev"
 
 
 @pytest.fixture()
