@@ -9,7 +9,7 @@ import { enqueueJob } from "./jobs";
 import { ownerNameMissing, signature, signer, siteHost } from "./mail/sequences";
 import { coldCapFor, getState, smtpMailboxes, usable } from "./mail/mailboxes";
 
-/** Proof-first outbound. Gmail lane: the touch carries the report link. Mailbox lanes (inbox.lv…): a link-free
+/** Proof-first outbound. Gmail lane: the touch carries the report link. Mailbox lanes (personal Gmail over SMTP…): a link-free
  *  permission ask, and the report goes out the moment they say yes. LinkedIn steps are executed by the human
  *  (no automation: LinkedIn User Agreement §8.2). Every email lane has its own caps (outbox + mailboxes.ts). */
 export const TARGET_ROLES: Record<Module, string> = {
@@ -33,7 +33,7 @@ export const FOLLOWUPS = [
   "Hi {firstName}, bumping this in case it got buried. The {leak} fix is the quickest win in the report: {reportUrl}\n\n{sig}",
   "Last note from me. I'll stay quiet from here. If you ever want a fresh check of {domain}, it's free at {site}. Reply 'no' and I won't email again.\n\n{sig}",
 ];
-/** Link-free permission ask for mailbox lanes (inbox.lv etc.): plain text, ~60 words, no URL, no tracking.
+/** Link-free permission ask for mailbox lanes (personal Gmail etc.): plain text, ~60 words, no URL, no tracking.
  *  A "yes" is answered automatically with the report link, in-thread (triage.ts → link_request). */
 export const COLD_P: Record<"P1" | "P2", { subject: string; text: string }> = {
   P1: {

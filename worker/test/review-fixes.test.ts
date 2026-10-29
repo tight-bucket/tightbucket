@@ -69,15 +69,15 @@ describe("request bodies", () => {
 
 describe("identity while placeholders are still set", () => {
   const base: any = { OWNER_NAME: "REPLACE_WITH_YOUR_FIRST_NAME", OWNER_EMAIL: "REPLACE_WITH_YOUR_GMAIL", SITE_URL: "https://tightbucket.attestos.workers.dev",
-    CONTACT_EMAIL: "hello@tightbucket.com", MAILBOXES: '[{"id":"lv1","host":"mail.inbox.lv"}]', MAILBOX_LV1_USER: "box@inbox.lv", MAILBOX_LV1_PASS: "p" };
+    CONTACT_EMAIL: "hello@tightbucket.com", MAILBOXES: '[{"id":"gm1","host":"smtp.gmail.com"}]', MAILBOX_GM1_USER: "box@gmail.com", MAILBOX_GM1_PASS: "p" };
   it("never signs as the placeholder, never shows a dead @tightbucket.com contact before the domain is live", () => {
     expect(signer(base)).toBe("The TightBucket team");
-    expect(contactEmail(base)).toBe("box@inbox.lv");
+    expect(contactEmail(base)).toBe("box@gmail.com");
     expect(contactEmail({ ...base, SITE_URL: "https://tightbucket.com" })).toBe("hello@tightbucket.com");
     expect(smtpMailboxes(base)[0].fromName).toBe("TightBucket");
   });
   it("mailbox classes: typos are dropped, an all-typo list falls back to the defaults", () => {
-    const mk = (classes: unknown) => smtpMailboxes({ ...base, MAILBOXES: JSON.stringify([{ id: "lv1", host: "h", classes }]) })[0].classes;
+    const mk = (classes: unknown) => smtpMailboxes({ ...base, MAILBOXES: JSON.stringify([{ id: "gm1", host: "h", classes }]) })[0].classes;
     expect(mk(["cold", "replys"])).toEqual(["cold"]);
     expect(mk(["nope"])).toEqual(["cold", "reply", "transactional", "digest"]);
   });

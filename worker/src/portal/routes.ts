@@ -39,7 +39,7 @@ const IP_FAIL_MAX = 20;
 const ACCOUNT_FAIL_MAX = 10;
 const LINKS_PER_DAY = 5;
 // All addresses together: sign-in links go out on the transactional lane, whose hourly cap is shared with replies
-// and receipts (inbox.lv: 15/h). Generous for real members, but a script cycling many member addresses can't
+// and receipts (a Gmail lane: ≤18/h). Generous for real members, but a script cycling many member addresses can't
 // crowd out everything else.
 const LINKS_GLOBAL_PER_DAY = 60;
 const MIN_PASSWORD = 10;

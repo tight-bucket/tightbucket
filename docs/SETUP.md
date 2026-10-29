@@ -78,7 +78,26 @@ Set each one with `npx wrangler secret put NAME` (from `worker/`):
   - To move to the domain: uncomment `routes` in `worker/wrangler.toml`, set `SITE_URL` there and in the repo variable, then push.
 - **Rollback:** `cd worker && npx wrangler rollback` restores the previous version in seconds. D1 migrations are additive, so older code keeps working.
 
-## 5. Gmail API (30 min)
+## 5. Email: personal Gmail with an app password (10 min, no Google Cloud account)
+
+This is the default sending route for everything: account mail, receipts, replies, digest and cold email.
+Full guide: [docs/GMAIL.md](GMAIL.md).
+
+1. Use a Gmail account for TightBucket only (a fresh free one is fine). Turn on **2-Step Verification**
+   (myaccount.google.com/security).
+2. Open **myaccount.google.com/apppasswords**, name it "TightBucket worker", and copy the 16-character password.
+3. From `worker/`: `npx wrangler secret put MAILBOX_GM1_USER` (the full Gmail address) and
+   `npx wrangler secret put MAILBOX_GM1_PASS` (the app password; spaces are fine). `MAILBOXES` in wrangler.toml
+   already describes lane `gm1` (display name "TightBucket", 15 cold/day → 40 after 14 clean days, ≤8/hour).
+4. Deploy, open the cockpit → Health → Sending lanes → **Test** (send one test to the mailbox itself).
+5. Cold email needs a **postal address** (Health) and a real **OWNER_NAME** in wrangler.toml; the cockpit shows
+   "Cold email is on hold: …" until both are set.
+6. Optional phone push: `npx wrangler secret put NTFY_TOPIC` (see RUNBOOKS → Mailboxes).
+
+Limits: personal Gmail allows about 500 recipients per rolling 24 hours, shared with anything you send by hand.
+A gmail lane is clamped to 18/hour, so no 24-hour window can pass 432.
+
+## 5b. Optional: Gmail API lane (needs a Google Cloud project; skip unless you want label-based triage)
 1. In Google Cloud Console, create a project called "TightBucket" and **enable the Gmail API**.
 2. Set up the OAuth consent screen:
    - External. App name **TightBucket**, logo `release/art/whop-icon-512.png`, support email your Gmail.
@@ -90,17 +109,6 @@ Set each one with `npx wrangler secret put NAME` (from `worker/`):
 6. Cockpit → Health → set your **postal address**. CAN-SPAM requires it in every marketing email, and the outbox refuses nurture and cold mail without it. A PO box or registered-agent address is fine.
 
 Limits: personal Gmail allows about 500 recipients/day, shared with your manual sending, and `EMAIL_DAILY_CAP=400` leaves headroom. Mail goes out in priority order: transactional, then replies, then digest and nurture, then cold (capped at `EMAIL_CAP_COLD`).
-
-## 5b. Extra cold lanes: inbox.lv mailbox (10 min, optional but recommended)
-
-1. Create a free inbox.lv account. In its settings, enable IMAP/SMTP access and create an **app password**.
-2. From `worker/`: `npx wrangler secret put MAILBOX_LV1_USER` (the full address) and
-   `npx wrangler secret put MAILBOX_LV1_PASS` (the app password). `MAILBOXES` in wrangler.toml already describes
-   lane `lv1` (display name "TightBucket", 20 cold/day → 40 after 14 clean days, ≤8/hour).
-3. Deploy, open the cockpit → Health → Sending lanes → **Test** (send one test to the mailbox itself).
-4. Cold email needs a **postal address** (Health) and a real **OWNER_NAME** in wrangler.toml; the cockpit shows
-   "Cold email is on hold: …" until both are set.
-5. Optional phone push: `npx wrangler secret put NTFY_TOPIC` (see RUNBOOKS → Mailboxes).
 
 ## 6. Whop (45 min)
 1. Create the company **TightBucket**. Use the art from `npm run package`: `release/art/whop-icon-512.png`, the store banner `release/art/whop-store-banner-1920x1080.jpg` and one cover per product (`release/art/whop-{free,pro,agency,sprint}-1920x1080.jpg`). When the store is live, put its URL in `WHOP_STORE_URL`. Until then every "Visit the store" link falls back to `/pricing`. Copy-paste listing text is in `release/LISTINGS.md`.

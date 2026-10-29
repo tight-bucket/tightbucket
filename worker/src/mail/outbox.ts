@@ -115,7 +115,7 @@ export async function processOutbox(env: Env, max = 25): Promise<{ sent: number;
       const bulk = m.class === "cold" || m.class === "nurture";
       if (bulk && !postal) { blocked.add(`${lane.id}:${m.class}`); stats.deferred++; continue; } // CAN-SPAM: physical address required
       if (lane.kind === "smtp") {
-        // Provider limit is per minute too (inbox.lv free: 5/min, 15/h): at most 4 per tick, cold paced with jitter.
+        // Providers also limit bursts: at most 4 per tick, cold paced with jitter (Gmail lanes are capped at 18/hour).
         if ((perTick.get(lane.id) ?? 0) >= 4) { blocked.add(`${lane.id}:*`); stats.deferred++; continue; }
         if (bulk && Date.now() - budget.lastSent(lane.id, ["cold", "nurture"]) < coldGapSec(lane.cfg) * 1000) { blocked.add(`${lane.id}:${m.class}`); stats.deferred++; continue; }
       }

@@ -69,11 +69,12 @@ GMAIL_MODE = "modify"                # "send" (gmail.send only) | "modify" (tria
 EMAIL_DAILY_CAP = "400"              # personal Gmail ~500/day shared with manual sending
 EMAIL_CAP_COLD = "40"
 EMAIL_CAP_NURTURE = "300"
-# Extra sending lanes (SMTP + IMAP). Each needs two secrets: MAILBOX_<ID>_USER and MAILBOX_<ID>_PASS
-# (wrangler secret put). A mailbox without its secrets is ignored. inbox.lv free: 15/hour, 5/minute, inbox checks
-# at most every 5 minutes; "daily" = cold/day while warming up, "rampTo" after rampAfterDays clean days.
-# See docs/RUNBOOKS.md → Mailboxes.
-MAILBOXES = '[{"id":"lv1","host":"mail.inbox.lv","fromName":"TightBucket","daily":20,"rampTo":40,"rampAfterDays":14,"hourly":8,"spamFolder":"INBOX/spam"}]'
+# Sending lanes (SMTP 465 + IMAP 993): personal Gmail with an app password (docs/GMAIL.md; no Google Cloud account).
+# Secrets MAILBOX_GM1_USER (Gmail address) and MAILBOX_GM1_PASS (16-character app password); a lane without both
+# is ignored. A gmail lane is clamped to 18/hour (no rolling 24 h can reach Google's ~500). "daily" = cold/day while
+# warming up, "rampTo" after rampAfterDays clean days. Kept low while the test Gmail is shared with other
+# businesses; raise once TightBucket has its own box. See docs/RUNBOOKS.md → Mailboxes.
+MAILBOXES = '[{"id":"gm1","provider":"gmail","fromName":"TightBucket","daily":15,"rampTo":40,"rampAfterDays":14,"hourly":8}]'
 # NTFY_TOPIC (secret, optional): phone push for hot replies and lane problems via the free ntfy app.
 LLM_MODEL = "@cf/meta/llama-3.1-8b-instruct-fp8-fast"   # ~6× fewer neurons than the non-fast 8B, same model family
 GEMINI_MODEL = "gemini-2.5-flash-lite"

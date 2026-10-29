@@ -63,10 +63,11 @@ To see what's spending, open Cloudflare → D1 → tightbucket → Metrics, or r
 ### Rotating secrets
 `APP_SECRET` rotation invalidates **all API keys, unsubscribe links, and the stored Gmail and LinkedIn tokens**. Avoid it unless the secret leaked. If you do rotate: reconnect Gmail and LinkedIn in Health (the outbox pauses safely and Health shows *reauth_needed* until you do), then email Pro/Agency members to get new keys from the Whop app. All other secrets can be rotated freely with `wrangler secret put`.
 
-## Mailboxes (extra cold lanes: inbox.lv and friends)
+## Mailboxes (sending lanes: personal Gmail over SMTP/IMAP)
 
-Every mailbox in `MAILBOXES` (worker/wrangler.toml) is a separate sending lane next to Gmail, with its own caps,
-reputation and auto-pause. Code: `worker/src/mail/{mailboxes,smtp,imap,parse,placement}.ts`.
+Every mailbox in `MAILBOXES` (worker/wrangler.toml) is a separate sending lane with its own caps, reputation and
+auto-pause. The default lane `gm1` is a personal Gmail with an app password (docs/GMAIL.md); the optional Gmail API
+lane only exists if you connected it in Health. Code: `worker/src/mail/{mailboxes,smtp,imap,parse,placement}.ts`.
 
 **What runs on its own**
 - Daily queue (04:06 UTC, weekdays): each prospect with a published address goes to the lane with the most room
@@ -75,21 +76,22 @@ reputation and auto-pause. Code: `worker/src/mail/{mailboxes,smtp,imap,parse,pla
   DE/AT domains are never cold-emailed (consent law) and go to the LinkedIn list instead.
 - Outbox (every 5 min): one SMTP session per mailbox, at most 4 messages per tick, cold spaced 3600/hourly s ±25%.
   Follow-ups (+4 and +9 days) leave from the same mailbox, threaded on our Message-ID.
-- Inbox (every 5 min, inbox.lv's limit): IMAP reads INBOX **and the spam folder** (only new UIDs, read-only, so
+- Inbox (every 5 min): IMAP reads INBOX **and the spam folder** (`[Gmail]/Spam`) (only new UIDs, read-only, so
   your webmail still shows mail as unread). Bounces suppress the address. "no"/"stop"/"delete" replies opt out
   (and erase). A short "yes"/"sure"/"send it" gets the report link automatically, in-thread, from the same mailbox.
   Everything else lands in cockpit **Inbox** with a suggested reply; your reply leaves from the same mailbox.
-- While Gmail isn't connected, mailboxes also carry transactional mail, replies and the digest (fallback).
+- While the Gmail API lane isn't connected (the default), mailboxes carry transactional mail, replies and the digest too.
 
 **Warm-up:** `daily` cold/day (20) until the lane has `rampAfterDays` (14) days of history with no pause, then
-`rampTo` (40). A pause restarts the clock. inbox.lv free allows 15/hour and 5/minute; we use ≤8/hour, ≤4 per tick.
+`rampTo` (40). A pause restarts the clock. Personal Gmail allows ~500 recipients per rolling 24 h; a gmail lane is
+clamped to 18/hour (≤432 in any 24 h), and we use ≤8/hour, ≤4 per tick.
 
 **Auto-pause (Health → Sending lanes shows the reason)**
 
 | Reason | What to do |
 |---|---|
-| SMTP/IMAP login rejected | Password changed or app password revoked. `npx wrangler secret put MAILBOX_LV1_PASS`, then Resume. |
-| Provider refused mail (lock/spam/abuse) | Log in to the webmail and read the provider's notice. Don't resume until it's cleared. Lower `daily`/`hourly` before resuming. |
+| SMTP/IMAP login rejected | Password changed or app password revoked. Make a new app password at myaccount.google.com/apppasswords, `npx wrangler secret put MAILBOX_GM1_PASS`, then Resume. |
+| Provider refused mail (lock/spam/abuse, or `550 5.4.5` daily quota) | Log in to Gmail and read Google's notice; a quota block clears within 24 h. Don't resume until it's cleared. Lower `daily`/`hourly` before resuming. |
 | Bounce rate (≥3 bounces and >5%, or >3% over 40+) | Contact source is bad. Check Seeds/contacts from that day, then Resume. |
 | Opt-out rate (≥3 and >8%) | Message or targeting is off. Change the copy or audience first. |
 | Placement test: mail landed in Gmail spam | Stop cold on this lane for a week; send only replies. Then resume at a lower `daily`. |
@@ -99,17 +101,18 @@ A provider "slow down" (rate-limit reply) is not a pause: the lane cools down fo
 **Test a mailbox:** Health → Sending lanes → Test. It logs in over SMTP and IMAP; give an address to also send one
 real test message (send it to the mailbox itself).
 
-**Add a mailbox** (another inbox.lv account, inbox.lv PREMIUM, a custom-domain box): add an entry to `MAILBOXES`
-(`id` = 2–16 lowercase letters/digits), then `npx wrangler secret put MAILBOX_<ID>_USER` and `..._PASS`, deploy.
-Optional keys: `smtpPort` (465), `imapPort` (993), `hourly`, `daily`, `rampTo`, `rampAfterDays`, `spamFolder`,
-`noLinks` (default true), `classes` (default cold, reply, transactional, digest). Implicit TLS only (465/993).
+**Add a mailbox** (another Gmail, or any provider with SMTP/IMAP and app passwords): add an entry to `MAILBOXES`
+(`id` = 2–16 lowercase letters/digits, `"provider":"gmail"` fills in the hosts), then
+`npx wrangler secret put MAILBOX_<ID>_USER` and `..._PASS`, deploy. Optional keys: `host`/`imapHost` (for non-Gmail),
+`smtpPort` (465), `imapPort` (993), `hourly`, `daily`, `rampTo`, `rampAfterDays`, `spamFolder`, `noLinks`
+(default true), `classes` (default cold, reply, transactional, digest). Implicit TLS only (465/993).
 
 **Phone push for hot replies:** install the ntfy app, subscribe to a long random topic name, then
 `npx wrangler secret put NTFY_TOPIC` with that name. You get a push for "interested"/"pricing" replies (priority
 high), any reply that needs you, every automatic "yes → report sent", and every lane pause.
 
 **Weekly placement test** (needs Gmail connected): Monday each side mails the other; Tuesday the Worker checks
-where it landed (Gmail labels via API, inbox.lv folders via IMAP) and shows the result on Health.
+where it landed (Gmail labels via API, mailbox folders via IMAP) and shows the result on Health.
 
 ## Owner login: lost authenticator or password
 The cockpit uses its own sign-in (password, plus an authenticator code only if `OWNER_TOTP_SECRET` is set), so nothing depends on Cloudflare Access.

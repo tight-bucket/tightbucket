@@ -49,7 +49,7 @@ export async function placementCheck(env: Env): Promise<Record<string, unknown>>
         toGmail = labels.includes("SPAM") ? "spam" : labels.includes("CATEGORY_PROMOTIONS") ? "promotions" : labels.includes("INBOX") ? "inbox" : "other";
       }
       // Mailbox side
-      const imap = await ImapSession.open({ host: m.host, port: m.imapPort, user: m.user, pass: m.pass });
+      const imap = await ImapSession.open({ host: m.imapHost, port: m.imapPort, user: m.user, pass: m.pass });
       try {
         for (const [folder, label] of [["INBOX", "inbox"], [m.spamFolder, "spam"]] as const) {
           try { await imap.examine(folder); } catch { continue; }

@@ -83,8 +83,8 @@ describe("#36 SMTP: a dead socket during RSET doesn't hide the real rejection", 
         else if (s.startsWith("RSET")) { ctrl.close(); throw new Error("broken pipe"); } // server dropped the connection
       },
     });
-    const s = await SmtpSession.handshake(connFromStreams(readable, writable, 1000), { user: "a@inbox.lv", pass: "p" });
-    const err = await s.send("a@inbox.lv", "ghost@x.com", "Subject: hi\r\n\r\nhello").catch((e) => e);
+    const s = await SmtpSession.handshake(connFromStreams(readable, writable, 1000), { user: "a@gmail.com", pass: "p" });
+    const err = await s.send("a@gmail.com", "ghost@x.com", "Subject: hi\r\n\r\nhello").catch((e) => e);
     expect(err).toBeInstanceOf(SmtpError);
     expect((err as SmtpError).failure).toBe("recipient");
     expect((err as SmtpError).permanent).toBe(true);

@@ -5,15 +5,25 @@ import { notifyOwner } from "../lib/notify";
 import { CLASS_PRIORITY, type MailClass } from "./budget";
 import { BRAND } from "../brand";
 
-/** Sending lanes. "gmail" is the built-in Gmail API lane; every entry in MAILBOXES is an SMTP/IMAP mailbox
- *  (inbox.lv free, inbox.lv PREMIUM, a custom-domain box…). Adding a mailbox = one JSON entry + two secrets.
+/** Sending lanes. "gmail" is the optional Gmail API lane (needs a Google Cloud OAuth client, so it stays off by
+ *  default); every entry in MAILBOXES is an SMTP/IMAP mailbox. The default lane is a personal Gmail over
+ *  SMTP 465 / IMAP 993 with an app password (docs/GMAIL.md): no Google Cloud project, no OAuth, no billing.
  *
- *  MAILBOXES = '[{"id":"lv1","host":"mail.inbox.lv","fromName":"TightBucket","daily":25,"rampTo":40,"hourly":8}]'
- *  secrets:   MAILBOX_LV1_USER, MAILBOX_LV1_PASS
+ *  MAILBOXES = '[{"id":"gm1","provider":"gmail","fromName":"TightBucket","daily":20,"rampTo":60,"hourly":10}]'
+ *  secrets:   MAILBOX_GM1_USER (the Gmail address), MAILBOX_GM1_PASS (16-character Google app password)
+ *
+ *  Google allows ~500 recipients per rolling 24 h, so a gmail lane's `hourly` is clamped to 18 (18 x 24 = 432).
  */
+/** Provider presets: a lane names a provider instead of hosts; explicit fields still win. */
+export const PROVIDERS: Record<string, { host: string; imapHost: string; spamFolder: string; hourlyMax: number }> = {
+  gmail: { host: "smtp.gmail.com", imapHost: "imap.gmail.com", spamFolder: "[Gmail]/Spam", hourlyMax: 18 },
+};
+
 export interface MailboxConfig {
   id: string;
+  provider: string;
   host: string;
+  imapHost: string;
   smtpPort: number;
   imapPort: number;
   user: string;
@@ -58,19 +68,23 @@ export function smtpMailboxes(env: Env): MailboxConfig[] {
     const key = id.toUpperCase();
     const vars = env as unknown as Record<string, string | undefined>;
     const user = (vars[`MAILBOX_${key}_USER`] || m.user || "").trim();
-    const pass = vars[`MAILBOX_${key}_PASS`] || "";
-    if (!user || !pass || !m.host) continue; // not configured on this deployment
+    // Google shows app passwords as four groups of four; the spaces are display only.
+    const pass = (vars[`MAILBOX_${key}_PASS`] || "").replace(/\s+/g, "");
+    const provider = String(m.provider || (!m.host || m.host === PROVIDERS.gmail.host ? "gmail" : "custom")).toLowerCase();
+    const preset = PROVIDERS[provider];
+    const host = String(m.host || preset?.host || "");
+    if (!user || !pass || !host) continue; // not configured on this deployment
     const num = (v: unknown, d: number, max: number) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? Math.min(n, max) : d; };
-    const hourly = num(m.hourly, 8, 60);
+    const hourly = Math.min(num(m.hourly, 8, 60), preset?.hourlyMax ?? 60);
     const daily = num(m.daily, 25, 500);
     out.push({
-      id, host: String(m.host), smtpPort: num(m.smtpPort, 465, 65535), imapPort: num(m.imapPort, 993, 65535),
+      id, provider, host, imapHost: String(m.imapHost || preset?.imapHost || host), smtpPort: num(m.smtpPort, 465, 65535), imapPort: num(m.imapPort, 993, 65535),
       user: user.toLowerCase(), pass, fromName: String(m.fromName || (/REPLACE|YOUR_/i.test(env.OWNER_NAME || "") ? "" : env.OWNER_NAME) || BRAND.name).slice(0, 60),
       daily, rampTo: Math.max(daily, num(m.rampTo, daily, 500)), rampAfterDays: num(m.rampAfterDays, 14, 365),
       hourly,
       // Unknown class names (typos) would silently strand mail: keep only real classes, else the default set.
       classes: (() => { const c = Array.isArray(m.classes) ? m.classes.filter((x: unknown): x is MailClass => typeof x === "string" && x in CLASS_PRIORITY) : []; return c.length ? c : ["cold", "reply", "transactional", "digest"] as MailClass[]; })(),
-      spamFolder: String(m.spamFolder || "INBOX/spam"),
+      spamFolder: String(m.spamFolder || preset?.spamFolder || "INBOX/spam"),
       noLinks: m.noLinks !== false,
     });
   }

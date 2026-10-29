@@ -268,7 +268,7 @@ r.post("/admin/api/mailboxes/:mbx", async (q, env, _c, p) => {
     } finally { await s.quit(); }
   } catch (e) { out.smtp = `error: ${e instanceof Error ? e.message : e}`; }
   try {
-    const i = await ImapSession.open({ host: m.host, port: m.imapPort, user: m.user, pass: m.pass });
+    const i = await ImapSession.open({ host: m.imapHost, port: m.imapPort, user: m.user, pass: m.pass });
     try { const box = await i.examine("INBOX"); out.imap = "ok"; out.inbox = box.exists; } finally { await i.logout(); }
   } catch (e) { out.imap = `error: ${e instanceof Error ? e.message : e}`; }
   return json(out);

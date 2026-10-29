@@ -86,7 +86,7 @@ export async function pollInbox(env: Env, max = 15): Promise<number> {
 
 /** Poll every SMTP/IMAP mailbox: INBOX and the spam folder (a prospect's reply caught by the provider's filter is
  *  still a reply). Only UIDs above the stored high-water mark are fetched; first run just sets the mark.
- *  Called on the inbox cron slot = once per 5 minutes (inbox.lv allows mail apps one check per 5 minutes). */
+ *  Called on the inbox cron slot = once per 5 minutes (polite to any provider; Gmail IMAP allows far more). */
 export async function pollMailboxes(env: Env, maxPerFolder = 8): Promise<number> {
   let n = 0;
   for (const cfg of smtpMailboxes(env)) {
@@ -103,7 +103,7 @@ async function pollOne(env: Env, cfg: MailboxConfig, maxPerFolder: number): Prom
   const state = await getState(env, cfg.id);
   const marks = { ...(state.imap ?? {}) };
   const ours = [cfg.user, ...(await ownAddresses(env))];
-  const s = await ImapSession.open({ host: cfg.host, port: cfg.imapPort, user: cfg.user, pass: cfg.pass });
+  const s = await ImapSession.open({ host: cfg.imapHost, port: cfg.imapPort, user: cfg.user, pass: cfg.pass });
   let n = 0;
   try {
     for (const folder of ["INBOX", cfg.spamFolder]) {

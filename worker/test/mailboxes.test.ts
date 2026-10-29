@@ -1,4 +1,4 @@
-// Mailbox lanes (inbox.lv & co.): SMTP/IMAP protocol, MIME parsing, reply rules, contact discovery, lane routing.
+// Mailbox lanes (personal Gmail & co.): SMTP/IMAP protocol, MIME parsing, reply rules, contact discovery, lane routing.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeD1 } from "./helpers/d1";
 import { connFromStreams } from "../src/mail/wire";
@@ -33,8 +33,8 @@ function fakeServer(greeting: string, onWrite: (chunk: string) => string | null)
 }
 
 describe("SMTP client", () => {
-  const server = (opts: { auth?: string; rcpt?: (to: string) => string; body?: string } = {}) => fakeServer("220 mail.inbox.lv ESMTP ready\r\n", (c) => {
-    if (c.startsWith("EHLO")) return "250-mail.inbox.lv\r\n250-SIZE 60000000\r\n250-8BITMIME\r\n250 AUTH PLAIN LOGIN\r\n";
+  const server = (opts: { auth?: string; rcpt?: (to: string) => string; body?: string } = {}) => fakeServer("220 smtp.gmail.com ESMTP ready\r\n", (c) => {
+    if (c.startsWith("EHLO")) return "250-smtp.gmail.com\r\n250-SIZE 60000000\r\n250-8BITMIME\r\n250 AUTH PLAIN LOGIN\r\n";
     if (c.startsWith("AUTH PLAIN")) return opts.auth ?? "235 2.7.0 Authentication successful\r\n";
     if (c.startsWith("MAIL FROM")) return "250 2.1.0 Ok\r\n";
     if (c.startsWith("RCPT TO")) return opts.rcpt ? opts.rcpt(c) : "250 2.1.5 Ok\r\n";
@@ -47,12 +47,12 @@ describe("SMTP client", () => {
 
   it("logs in with AUTH PLAIN and sends a dot-stuffed message", async () => {
     const { conn, writes } = server();
-    const s = await SmtpSession.handshake(conn, { user: "a@inbox.lv", pass: "p@ss", helo: "tb.example" });
-    const r = await s.send("a@inbox.lv", "b@x.com", "Subject: hi\r\n\r\nline one\r\n.hidden dot\r\n");
+    const s = await SmtpSession.handshake(conn, { user: "a@gmail.com", pass: "p@ss", helo: "tb.example" });
+    const r = await s.send("a@gmail.com", "b@x.com", "Subject: hi\r\n\r\nline one\r\n.hidden dot\r\n");
     expect(r).toContain("queued as ABC123");
     expect(writes[0]).toBe("EHLO tb.example\r\n");
-    expect(atob(writes[1].replace("AUTH PLAIN ", "").trim())).toBe("\0a@inbox.lv\0p@ss");
-    expect(writes).toContain("MAIL FROM:<a@inbox.lv> BODY=8BITMIME\r\n");
+    expect(atob(writes[1].replace("AUTH PLAIN ", "").trim())).toBe("\0a@gmail.com\0p@ss");
+    expect(writes).toContain("MAIL FROM:<a@gmail.com> BODY=8BITMIME\r\n");
     const data = writes.find((w) => w.endsWith("\r\n.\r\n"))!;
     expect(data).toContain("\r\n..hidden dot\r\n");
     await s.quit();
@@ -64,8 +64,8 @@ describe("SMTP client", () => {
 
     const { conn } = server({ rcpt: (c) => (c.includes("ghost@") ? "550 5.1.1 User unknown\r\n" : "250 Ok\r\n") });
     const s = await SmtpSession.handshake(conn, { user: "a", pass: "b" });
-    await expect(s.send("a@inbox.lv", "ghost@x.com", "Subject: x\r\n\r\ny")).rejects.toMatchObject({ failure: "recipient" });
-    await expect(s.send("a@inbox.lv", "real@x.com", "Subject: x\r\n\r\ny")).resolves.toContain("queued");
+    await expect(s.send("a@gmail.com", "ghost@x.com", "Subject: x\r\n\r\ny")).rejects.toMatchObject({ failure: "recipient" });
+    await expect(s.send("a@gmail.com", "real@x.com", "Subject: x\r\n\r\ny")).resolves.toContain("queued");
 
     expect(classify("mail", { code: 451, lines: ["4.7.1 Sending limit exceeded, try later"] }).failure).toBe("policy");
     expect(classify("body", { code: 554, lines: ["5.7.1 Message rejected as spam"] }).failure).toBe("policy");
@@ -101,8 +101,8 @@ describe("IMAP client", () => {
       return `${tag} BAD\r\n`;
     });
     const s = ImapSession.over(conn);
-    await s.login("me@inbox.lv", 'pa"ss');
-    expect(writes[0]).toBe('t1 LOGIN "me@inbox.lv" "pa\\"ss"\r\n');
+    await s.login("me@gmail.com", 'pa"ss');
+    expect(writes[0]).toBe('t1 LOGIN "me@gmail.com" "pa\\"ss"\r\n');
     expect(await s.examine("INBOX")).toEqual({ uidValidity: 777, uidNext: 90, exists: 12 });
     expect(await s.uidSearch("UID 88:*")).toEqual([88, 89]);
   });
@@ -127,9 +127,9 @@ describe("inbound parsing", () => {
   });
 
   it("recognises bounces and finds the failed recipient", () => {
-    const h = parseHeaders("From: Mail Delivery System <MAILER-DAEMON@mx1.inbox.lv>\r\nSubject: Undelivered Mail Returned to Sender\r\nContent-Type: multipart/report; report-type=delivery-status; boundary=x\r\n");
+    const h = parseHeaders("From: Mail Delivery System <MAILER-DAEMON@mx.google.com>\r\nSubject: Undelivered Mail Returned to Sender\r\nContent-Type: multipart/report; report-type=delivery-status; boundary=x\r\n");
     expect(isBounce(h)).toBe(true);
-    expect(failedRecipient(h, "Reporting-MTA: dns; mx1\r\nFinal-Recipient: rfc822; ghost@acme.io\r\nAction: failed", ["me@inbox.lv"])).toBe("ghost@acme.io");
+    expect(failedRecipient(h, "Reporting-MTA: dns; mx1\r\nFinal-Recipient: rfc822; ghost@acme.io\r\nAction: failed", ["me@gmail.com"])).toBe("ghost@acme.io");
     expect(failedRecipient({ "x-failed-recipients": "a@b.co" }, "", [])).toBe("a@b.co");
     expect(isAutoReply(parseHeaders("Subject: Out of office until Monday\r\n"))).toBe(true);
     expect(isAutoReply(parseHeaders("Auto-Submitted: auto-replied\r\nSubject: Re: hi\r\n"))).toBe(true);
@@ -181,11 +181,11 @@ describe("published-address discovery", () => {
 });
 
 describe("lane config, warm-up and pacing", () => {
-  const env = { MAILBOXES: '[{"id":"lv1","host":"mail.inbox.lv","fromName":"TightBucket","daily":20,"rampTo":40,"rampAfterDays":14,"hourly":8},{"id":"nopass","host":"h"}]', MAILBOX_LV1_USER: "Me@Inbox.lv", MAILBOX_LV1_PASS: "x" } as any;
+  const env = { MAILBOXES: '[{"id":"gm1","host":"smtp.gmail.com","fromName":"TightBucket","daily":20,"rampTo":40,"rampAfterDays":14,"hourly":8},{"id":"nopass","host":"h"}]', MAILBOX_GM1_USER: "Me@Gmail.com", MAILBOX_GM1_PASS: "x" } as any;
   it("reads mailboxes from MAILBOXES + secrets and ignores unconfigured ones", () => {
     const boxes = smtpMailboxes(env);
     expect(boxes).toHaveLength(1);
-    expect(boxes[0]).toMatchObject({ id: "lv1", user: "me@inbox.lv", smtpPort: 465, imapPort: 993, daily: 20, rampTo: 40, hourly: 8, noLinks: true, spamFolder: "INBOX/spam" });
+    expect(boxes[0]).toMatchObject({ id: "gm1", user: "me@gmail.com", smtpPort: 465, imapPort: 993, daily: 20, rampTo: 40, hourly: 8, noLinks: true, spamFolder: "[Gmail]/Spam", imapHost: "imap.gmail.com" });
     expect(boxes[0].classes).toContain("cold");
     expect(smtpMailboxes({ MAILBOXES: "not json" } as any)).toEqual([]);
   });
@@ -229,7 +229,7 @@ let env: any, q: (sql: string, ...b: unknown[]) => any[];
 const base = {
   SITE_URL: "https://tightbucket.attestos.workers.dev", OWNER_NAME: "Sam", OWNER_EMAIL: "sam@x.com", APP_SECRET: "x".repeat(32), DEV_MODE: "false",
   EMAIL_DAILY_CAP: "400", EMAIL_CAP_COLD: "40", GMAIL_MODE: "modify", LLM_MODEL: "@cf/meta/llama-3.1-8b-instruct-fp8-fast",
-  MAILBOXES: '[{"id":"lv1","host":"mail.inbox.lv","fromName":"TightBucket","daily":20,"hourly":8}]', MAILBOX_LV1_USER: "tb@inbox.lv", MAILBOX_LV1_PASS: "pw",
+  MAILBOXES: '[{"id":"gm1","host":"smtp.gmail.com","fromName":"TightBucket","daily":20,"hourly":8}]', MAILBOX_GM1_USER: "tb@gmail.com", MAILBOX_GM1_PASS: "pw",
 };
 type Sent = { from: string; to: string; mime: string };
 let sent: Sent[];
@@ -244,18 +244,18 @@ beforeEach(async () => {
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
 const decodeBody = (mime: string) => new TextDecoder().decode(Uint8Array.from(atob(mime.split("\r\n\r\n")[1].replace(/\s/g, "")), (c) => c.charCodeAt(0)));
 
-describe("outbox lanes (Gmail not connected → inbox.lv carries the mail)", () => {
+describe("outbox lanes (Gmail API not connected → the Gmail SMTP lane carries the mail)", () => {
   it("sends transactional via fallback and paces cold with a gap; rows record lane + Message-ID", async () => {
     await enqueue(env, { to: "member@a.com", subject: "Welcome", text: "Hi", cls: "transactional" });
-    for (const to of ["p1@a.io", "p2@b.io", "p3@c.io"]) await enqueue(env, { to, subject: "quick question about a.io", text: "Hi there,\n\nWant me to send it?", cls: "cold", mailbox: "lv1" });
+    for (const to of ["p1@a.io", "p2@b.io", "p3@c.io"]) await enqueue(env, { to, subject: "quick question about a.io", text: "Hi there,\n\nWant me to send it?", cls: "cold", mailbox: "gm1" });
     const r = await processOutbox(env, 15);
     expect(r.sent).toBe(2); // transactional + ONE cold (the next cold waits ~6–9 minutes)
     expect(sent.map((s) => s.to)).toEqual(["member@a.com", "p1@a.io"]);
     const rows = q("SELECT to_email, status, mailbox, rfc_message_id FROM outbox ORDER BY id");
-    expect(rows.filter((x) => x.status === "sent").every((x) => x.mailbox === "lv1" && /^<[0-9a-f-]+@inbox\.lv>$/.test(x.rfc_message_id))).toBe(true);
+    expect(rows.filter((x) => x.status === "sent").every((x) => x.mailbox === "gm1" && /^<[0-9a-f-]+@gmail\.com>$/.test(x.rfc_message_id))).toBe(true);
     const cold = sent[1].mime;
-    expect(cold).toMatch(/^From: TightBucket <tb@inbox\.lv>/m);
-    expect(cold).toContain("List-Unsubscribe: <mailto:tb@inbox.lv?subject=unsubscribe>, <https://");
+    expect(cold).toMatch(/^From: TightBucket <tb@gmail\.com>/m);
+    expect(cold).toContain("List-Unsubscribe: <mailto:tb@gmail.com?subject=unsubscribe>, <https://");
     expect(cold).not.toContain("multipart");
     const body = decodeBody(cold);
     expect(body).not.toMatch(/https?:\/\//);
@@ -266,10 +266,10 @@ describe("outbox lanes (Gmail not connected → inbox.lv carries the mail)", () 
 
   it("holds cold without a postal address; respects the lane's daily cap", async () => {
     q("DELETE FROM settings WHERE key = 'postal_address'");
-    await enqueue(env, { to: "p1@a.io", subject: "s", text: "t", cls: "cold", mailbox: "lv1" });
+    await enqueue(env, { to: "p1@a.io", subject: "s", text: "t", cls: "cold", mailbox: "gm1" });
     expect((await processOutbox(env, 15)).sent).toBe(0);
     q("INSERT INTO settings (key, value) VALUES ('postal_address', 'P')");
-    for (let i = 0; i < 20; i++) q("INSERT INTO outbox (to_email, subject, body_text, class, status, sent_at, mailbox) VALUES (?, 's', 't', 'cold', 'sent', datetime('now','-3 hours'), 'lv1')", `x${i}@a.io`);
+    for (let i = 0; i < 20; i++) q("INSERT INTO outbox (to_email, subject, body_text, class, status, sent_at, mailbox) VALUES (?, 's', 't', 'cold', 'sent', datetime('now','-3 hours'), 'gm1')", `x${i}@a.io`);
     expect((await processOutbox(env, 15)).sent).toBe(0); // 20/20 today
   });
 
@@ -279,15 +279,15 @@ describe("outbox lanes (Gmail not connected → inbox.lv carries the mail)", () 
     const r = await processOutbox(env, 15);
     expect(r).toMatchObject({ sent: 1, failed: 1 });
     expect(sent.map((s) => s.to)).toEqual(["member@a.com"]);
-    expect((await getState(env, "lv1")).status).toBe("ok");
+    expect((await getState(env, "gm1")).status).toBe("ok");
   });
 
   it("an SMTP login failure pauses the lane and keeps the mail", async () => {
     vi.spyOn(SmtpSession, "open").mockRejectedValue(new SmtpError("auth", 535, "SMTP auth 535: authentication failed"));
-    await enqueue(env, { to: "p1@a.io", subject: "s", text: "t", cls: "cold", mailbox: "lv1" });
+    await enqueue(env, { to: "p1@a.io", subject: "s", text: "t", cls: "cold", mailbox: "gm1" });
     const r = await processOutbox(env, 15);
     expect(r).toMatchObject({ sent: 0, deferred: 1 });
-    expect((await getState(env, "lv1")).status).toBe("paused");
+    expect((await getState(env, "gm1")).status).toBe("paused");
     expect(q("SELECT status FROM outbox")[0].status).toBe("pending");
     expect((await processOutbox(env, 15)).sent).toBe(0); // paused lane: nothing leaves
   });
@@ -302,18 +302,18 @@ describe("replies on a mailbox lane", () => {
     vi.spyOn(ImapSession, "open").mockResolvedValue({
       examine: async () => ({ uidValidity: 5, uidNext: 11, exists: 3 }),
       uidSearch: async () => [10],
-      fetch: async () => [{ uid: 10, flags: [], header: "From: Sam <sam@acme.io>\r\nSubject: Re: quick question about acme.io\r\nMessage-ID: <r1@acme.io>\r\nReferences: <o1@inbox.lv>\r\nContent-Type: text/plain\r\n", text: enc.encode("Yes please!\r\n\r\nOn Mon, TightBucket wrote:\r\n> Want me to send it?\r\n") }],
+      fetch: async () => [{ uid: 10, flags: [], header: "From: Sam <sam@acme.io>\r\nSubject: Re: quick question about acme.io\r\nMessage-ID: <r1@acme.io>\r\nReferences: <o1@gmail.com>\r\nContent-Type: text/plain\r\n", text: enc.encode("Yes please!\r\n\r\nOn Mon, TightBucket wrote:\r\n> Want me to send it?\r\n") }],
       logout: async () => {},
     } as any);
-    q("INSERT INTO settings (key, value) VALUES ('mbx:lv1', ?)", JSON.stringify({ status: "ok", imap: { INBOX: { v: 5, u: 9 }, "INBOX/spam": { v: 5, u: 10 } } }));
+    q("INSERT INTO settings (key, value) VALUES ('mbx:gm1', ?)", JSON.stringify({ status: "ok", imap: { INBOX: { v: 5, u: 9 }, "[Gmail]/Spam": { v: 5, u: 10 } } }));
     expect(await pollMailboxes(env)).toBe(1);
     const th = q("SELECT intent, status, mailbox, rfc_message_id FROM email_threads")[0];
-    expect(th).toMatchObject({ intent: "link_request", status: "auto", mailbox: "lv1", rfc_message_id: "<r1@acme.io>" });
+    expect(th).toMatchObject({ intent: "link_request", status: "auto", mailbox: "gm1", rfc_message_id: "<r1@acme.io>" });
     const out = q("SELECT to_email, class, mailbox, in_reply_to, references_hdr, body_text FROM outbox")[0];
-    expect(out).toMatchObject({ to_email: "sam@acme.io", class: "reply", mailbox: "lv1", in_reply_to: "<r1@acme.io>", references_hdr: "<o1@inbox.lv> <r1@acme.io>" });
+    expect(out).toMatchObject({ to_email: "sam@acme.io", class: "reply", mailbox: "gm1", in_reply_to: "<r1@acme.io>", references_hdr: "<o1@gmail.com> <r1@acme.io>" });
     expect(out.body_text).toContain("/r/acme-1");
     expect(q("SELECT status FROM touches")[0].status).toBe("positive");
-    expect(JSON.parse(q("SELECT value FROM settings WHERE key = 'mbx:lv1'")[0].value).imap.INBOX.u).toBe(10);
+    expect(JSON.parse(q("SELECT value FROM settings WHERE key = 'mbx:gm1'")[0].value).imap.INBOX.u).toBe(10);
   });
 
   it("first poll only sets the high-water mark (no replay of old mail)", async () => {
@@ -321,13 +321,13 @@ describe("replies on a mailbox lane", () => {
     vi.spyOn(ImapSession, "open").mockResolvedValue({ examine: async () => ({ uidValidity: 9, uidNext: 6, exists: 5 }), uidSearch: async () => [1, 2, 3, 4, 5], fetch, logout: async () => {} } as any);
     expect(await pollMailboxes(env)).toBe(0);
     expect(fetch).not.toHaveBeenCalled();
-    expect(JSON.parse(q("SELECT value FROM settings WHERE key = 'mbx:lv1'")[0].value).imap.INBOX).toEqual({ v: 9, u: 5 });
+    expect(JSON.parse(q("SELECT value FROM settings WHERE key = 'mbx:gm1'")[0].value).imap.INBOX).toEqual({ v: 9, u: 5 });
   });
 
   it("a bounce suppresses the address and counts against the lane", async () => {
     q("INSERT INTO contacts (id, email) VALUES (1, 'ghost@acme.io')");
-    q("INSERT INTO outbox (to_email, subject, body_text, class, status, sent_at, mailbox) VALUES ('ghost@acme.io', 's', 't', 'cold', 'sent', datetime('now'), 'lv1')");
-    await ingest(env, { key: "lv1:i:1:1", mailbox: "lv1", threadId: null, from: "mailer-daemon@mx1.inbox.lv", subject: "Undelivered", snippet: "", bounce: true, failed: "ghost@acme.io", auto: false }, ["tb@inbox.lv"]);
+    q("INSERT INTO outbox (to_email, subject, body_text, class, status, sent_at, mailbox) VALUES ('ghost@acme.io', 's', 't', 'cold', 'sent', datetime('now'), 'gm1')");
+    await ingest(env, { key: "gm1:i:1:1", mailbox: "gm1", threadId: null, from: "mailer-daemon@mx.google.com", subject: "Undelivered", snippet: "", bounce: true, failed: "ghost@acme.io", auto: false }, ["tb@gmail.com"]);
     expect(q("SELECT verified FROM contacts")[0].verified).toBe(-1);
     expect(q("SELECT error FROM outbox")[0].error).toBe("bounced");
     expect(q("SELECT source FROM optouts")[0].source).toBe("bounce");
@@ -343,9 +343,9 @@ describe("daily queue with a mailbox lane", () => {
     }
     q("UPDATE companies SET status = 'new', audience = 'saas'");
     const r = await buildDailyQueue(env, new Date("2026-11-02T04:06:00Z")); // Monday
-    expect(r).toMatchObject({ cold: 1, linkedin: 1, perLane: { lv1: 1 } });
+    expect(r).toMatchObject({ cold: 1, linkedin: 1, perLane: { gm1: 1 } });
     const o = q("SELECT to_email, subject, body_text, mailbox, send_after FROM outbox")[0];
-    expect(o.mailbox).toBe("lv1");
+    expect(o.mailbox).toBe("gm1");
     expect(o.to_email).toBe("sam@acme.io");
     expect(o.body_text).not.toMatch(/https?:\/\/|workers\.dev/);
     expect(o.body_text).toMatch(/Want me to send it over\?|Should I send it to you/);

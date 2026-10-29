@@ -57,7 +57,7 @@ export async function scheduled(controller: ScheduledController, env: Env): Prom
     await step(env, "outbox", () => processOutbox(env, 15));
     await step(env, "posts", () => processScheduledPosts(env));
   } else {
-    // Exactly once per 5 minutes: inbox.lv lets mail apps check no more often than that.
+    // Exactly once per 5 minutes: frequent enough for replies, polite to the mailbox provider.
     await step(env, "inbox", () => pollInbox(env, 6));
     await step(env, "mailboxes", () => pollMailboxes(env, 8));
     if (minute % 30 === 3) {
