@@ -19,35 +19,43 @@ export const TARGET_ROLES: Record<Module, string> = {
   agency: "founder OR \"managing director\" OR owner",
 };
 
+/** What the top leak quietly costs, per audience: the feeling line of every first touch (FLOWER-AND-BEES.md). */
+export const COST: Record<Module, string> = {
+  ecom: "visitors who were ready to buy",
+  saas: "people who were ready to sign up",
+  sales: "buyers who were ready to talk to you",
+  agency: "prospects deciding whether to trust you",
+};
+
 export const COLD: Record<"A" | "B", { subject: string; text: string }> = {
   A: {
     subject: "{domain}: {leakShort}",
-    text: "Hi {firstName},\n\nI ran {domain} through our free {label}. It scored {score}/100, and the biggest leak is {leak} ({metric}).\n\nFull report with the evidence, no login: {reportUrl}\n\nWorth fixing? Happy to share how others solved it.\n\n{sig}",
+    text: "Hi {firstName},\n\nI ran {domain} through our free {label} and wanted you to have what it found. It scored {score}/100, and the biggest leak is {leak} ({metric}).\n\nThat kind of leak quietly costs you {cost}, and it rarely shows up in a dashboard.\n\nThe full report, with the evidence and the fix, no login: {reportUrl}\n\nHappy to answer questions. If it isn't useful, no reply needed.\n\n{sig}",
   },
   B: {
     subject: "quick find on {domain}",
-    text: "Hi {firstName},\n\nQuick one: {leak} on {domain} ({metric}). It's usually under an hour to fix: {fix}\n\nThe other findings are here: {reportUrl}\n\nWant me to send the top 3 fixes in order?\n\n{sig}",
+    text: "Hi {firstName},\n\nQuick one: {leak} on {domain} ({metric}). It quietly costs {cost}, and it's usually under an hour to fix: {fix}\n\nThe other findings are here: {reportUrl}\n\nWant the top 3 fixes in order?\n\n{sig}",
   },
 };
 export const FOLLOWUPS = [
-  "Hi {firstName}, bumping this in case it got buried. The {leak} fix is the quickest win in the report: {reportUrl}\n\n{sig}",
-  "Last note from me. I'll stay quiet from here. If you ever want a fresh check of {domain}, it's free at {site}. Reply 'no' and I won't email again.\n\n{sig}",
+  "Hi {firstName}, one more thing from the {domain} report that might help. The quickest win is this: {fix}\n\nEverything else is here: {reportUrl}\n\n{sig}",
+  "Last note from me, and thank you for reading. If you ever want a fresh check of {domain}, it's free at {site}. Reply 'no' and I won't email again.\n\n{sig}",
 ];
 /** Link-free permission ask for mailbox lanes (personal Gmail etc.): plain text, ~60 words, no URL, no tracking.
  *  A "yes" is answered automatically with the report link, in-thread (triage.ts → link_request). */
 export const COLD_P: Record<"P1" | "P2", { subject: string; text: string }> = {
   P1: {
     subject: "{leakShort} on {domain}",
-    text: "Hi {firstName},\n\nI ran a quick check on {domain} and found {leak} ({metric}). It's usually a quick fix once you know where to look.\n\nI've written up the evidence and the fix{moreText}. Want me to send it over?\n\n{sig}",
+    text: "Hi {firstName},\n\nI ran a quick check on {domain} and found {leak} ({metric}). It quietly costs {cost}, and it's usually a quick fix once you know where to look.\n\nI've written up the evidence and the fix{moreText}. Want me to send it over?\n\n{sig}",
   },
   P2: {
     subject: "quick question about {domain}",
-    text: "Hi {firstName},\n\nWhile looking at {domain} I noticed {leak} ({metric}).\n\nI put together a short report with the evidence and how to fix it{moreText}. Should I send it to you, or is someone else better placed to look at it?\n\n{sig}",
+    text: "Hi {firstName},\n\nWhile looking at {domain} I noticed {leak} ({metric}), the kind of thing that quietly costs {cost}.\n\nI put together a short report with the evidence and how to fix it{moreText}. Should I send it to you, or is someone else better placed to look at it?\n\n{sig}",
   },
 };
 export const FOLLOWUPS_P = [
-  "Hi {firstName}, floating this back up in case it got buried. Happy to send the {domain} write-up; the {leakShort} fix is the quick win. Want it?\n\n{sig}",
-  "Last note from me, {firstName}. If {leakShort} on {domain} ever becomes a priority, just reply \"yes\" and I'll send the report. Otherwise I won't email again.\n\n{sig}",
+  "Hi {firstName}, one thing I can share straight away. The quick win on {domain} is this: {fix}\n\nHappy to send the full write-up too. Want it?\n\n{sig}",
+  "Last note from me, {firstName}, and thank you for reading. If {leakShort} on {domain} ever becomes a priority, just reply \"yes\" and I'll send the report. Otherwise I won't email again.\n\n{sig}",
 ];
 
 /** Countries where B2B cold email needs prior consent (DE: UWG §7; AT: TKG §174): LinkedIn only. */
@@ -98,6 +106,7 @@ async function vars(env: Env, companyId: number) {
     slug: a.slug, module: a.module as Module, domain: a.domain, company: a.name || a.domain, score: a.score,
     label: MODULE_LABEL[a.module as Module].toLowerCase(), leak: leak.title.toLowerCase(), leakShort: truncate(leak.title.toLowerCase(), 40),
     metric: leak.metric, fix: truncate(leak.fix, 160), reportUrl: `${env.SITE_URL}/r/${a.slug}?utm_source=outreach`, owner: signer(env), sig: signature(env), site: siteHost(env),
+    cost: COST[a.module as Module] ?? COST.saas,
     moreText: more > 0 ? `, plus ${more} smaller finding${more === 1 ? "" : "s"}` : "",
   };
 }

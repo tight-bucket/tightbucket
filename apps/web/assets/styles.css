@@ -115,3 +115,5 @@ footer.site .legal{margin-top:22px;padding-top:16px;border-top:1px solid var(--l
   a{color:var(--ink)}details summary{list-style:none}
 }
 .guide .lede{margin:0 0 8px;max-width:760px;text-align:left}.manual .mcover .lede{margin:8px auto;text-align:center}
+
+.feel{font-style:italic;color:var(--muted,#5B6778);margin:6px 0}.feel-card .before{color:#B91C1C}.feel-card .after{color:#15803D}

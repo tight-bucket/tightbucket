@@ -59,7 +59,7 @@ describe("tools", () => {
 });
 
 describe("templates", () => {
-  const vars = { domain: "acme.com", leak: "slow mobile", leakShort: "slow mobile", metric: "34/100", fix: "compress", reportUrl: "https://s/r/x", score: 40, label: "x", owner: "T", firstName: "Sam",
+  const vars = { cost: "visitors who were ready to buy", domain: "acme.com", leak: "slow mobile", leakShort: "slow mobile", metric: "34/100", fix: "compress", reportUrl: "https://s/r/x", score: 40, label: "x", owner: "T", firstName: "Sam",
     prev: 50, direction: "down", changes: "c", name: "Sam", brand: "B", plan: "Pro", perks: "p", appUrl: "a", summary: "s", topFix: "t", proUrl: "p", agencyUrl: "a", site: "https://s" };
   const all = [
     ...Object.values(COLD).flatMap((t) => [t.subject, t.text]), ...FOLLOWUPS, ...Object.values(LINKEDIN_MSG),
