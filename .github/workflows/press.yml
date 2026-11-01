@@ -1,7 +1,7 @@
 name: press
-# The distribution mesh (press/auto.py, ported as is from the STPi press): four slots a day author, validate and
-# publish value + promo posts across Buffer accounts A/B/C (company + sellers _A/_B) and the direct rails
-# (Bluesky, dev.to, Nostr, Whop forums, Telegram, Mastodon, Discord), then answer replies.
+# The distribution mesh (press/auto.py, ported as is from the STPi press): one slot a day (2026-11-01 budget) authors, validates and
+# publishes value + promo posts across Buffer accounts A/B/C (company + sellers _A/_B) and the direct rails
+# (Bluesky, dev.to, Nostr, Whop forums, Telegram, Mastodon, Discord), then answers replies.
 #
 # Off until the owner turns it on: set the repo variable PRESS_ENABLED=1 once the first rail keys exist
 # (docs/MESH-SETUP.md). A skipped scheduled job never gets a runner, so an idle press costs 0 Actions minutes.
@@ -9,10 +9,10 @@ name: press
 # (TB_BUFFER_TOKEN_A_CO, TB_BSKY_ID, ...) and that rail starts on the next slot. No workflow edit needed.
 on:
   schedule:
-    - cron: "15 6 * * *"     # 08:15 / 12:15 / 16:15 / 20:15 Harare: four reader-hour slots, weekends included
+    # 2026-11-01 Actions budget (owner: no business above 10-15 GitHub minutes a day, operability over
+    # speed): one midday slot (12:15 Harare), weekends included. TB press stays off until the owner
+    # turns it on; when on, a live cycle is ~5 billed minutes.
     - cron: "15 10 * * *"
-    - cron: "15 14 * * *"
-    - cron: "15 18 * * *"
   workflow_dispatch:
     inputs:
       mode:
@@ -33,7 +33,7 @@ jobs:
   cycle:
     if: github.event_name == 'workflow_dispatch' || vars.PRESS_ENABLED == '1'
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 9    # 2026-11-01 budget: a cycle is ~4-5 min
     env:
       TB_BSKY_SESSIONS_FILE: ${{ github.workspace }}/.press-sessions/bsky.json
       TB_SITE_URL: ${{ vars.TB_SITE_URL || 'https://0x.tightbucket.workers.dev' }}
