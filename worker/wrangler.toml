@@ -80,15 +80,15 @@ LLM_MODEL = "@cf/meta/llama-3.1-8b-instruct-fp8-fast"   # ~6× fewer neurons tha
 GEMINI_MODEL = "gemini-2.5-flash-lite"
 WHOP_API_BASE = "https://api.whop.com/api/v1"
 WHOP_JWKS_URL = "https://api.whop.com/.well-known/jwks.json"
-WHOP_APP_ID = "REPLACE_WITH_WHOP_APP_ID"
-WHOP_PLAN_MAP = '{"REPLACE_plan_FREE":"free","REPLACE_plan_PRO":"pro","REPLACE_plan_AGENCY":"agency"}'
-WHOP_FREE_URL = "https://whop.com/REPLACE_tightbucket/leak-monitor-free"
-# Your Whop store page. Swap this one value when the store exists; every "Visit the store" link (site, emails,
+WHOP_APP_ID = "app_sHTiFa9EEspb2A"
+WHOP_PLAN_MAP = '{"plan_SVW0MHUS96lRf":"free","plan_Ro56eJ6AzCfyV":"pro","plan_5fRyjTG1PZsSK":"agency"}'
+WHOP_FREE_URL = "https://whop.com/checkout/plan_SVW0MHUS96lRf"
+# Your Whop store page (live since 1 Nov 2026); every "Visit the store" link (site, emails,
 # Whop app, downloads page) goes through /go/whop and follows it. Until then those links open /pricing.
-WHOP_STORE_URL = "https://whop.com/REPLACE_tightbucket/"
-WHOP_CHECKOUT_PRO = "https://whop.com/checkout/REPLACE_plan_PRO"
-WHOP_CHECKOUT_AGENCY = "https://whop.com/checkout/REPLACE_plan_AGENCY"
-WHOP_CHECKOUT_SPRINT = "https://whop.com/checkout/REPLACE_plan_SPRINT"
+WHOP_STORE_URL = "https://whop.com/tightbucket/"
+WHOP_CHECKOUT_PRO = "https://whop.com/checkout/plan_Ro56eJ6AzCfyV"
+WHOP_CHECKOUT_AGENCY = "https://whop.com/checkout/plan_5fRyjTG1PZsSK"
+WHOP_CHECKOUT_SPRINT = "https://whop.com/checkout/plan_jHCMY88PsUcTf"
 ACCESS_TEAM_DOMAIN = "REPLACE_WITH_TEAM.cloudflareaccess.com"
 ACCESS_AUD = "REPLACE_WITH_ACCESS_APP_AUD"
 DEV_MODE = "false"                   # dev.mjs sets "true" locally; forced off on tightbucket.com / *.workers.dev regardless
