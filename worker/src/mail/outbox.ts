@@ -6,6 +6,7 @@ import { CLASS_PRIORITY, mailBudget, type LaneLimits, type MailClass } from "./b
 import { SmtpError, SmtpSession } from "./smtp";
 import { coldCapFor, coldGapSec, getState, mailboxById, newMessageId, pauseMailbox, saveState, smtpMailboxes, usable, type MailboxConfig, type MailboxState } from "./mailboxes";
 import { buildMime } from "./mime";
+import { attachmentsFor } from "./brief";
 import { GmailError, sendMime } from "./gmail";
 import { signer } from "../lib/identity";
 
@@ -128,6 +129,8 @@ export async function processOutbox(env: Env, max = 25): Promise<{ sent: number;
       const unsub = await unsubscribeUrl(env, m.to_email);
       const foot = footerFor({ cls: m.class, noLinks: lane.kind === "smtp" && lane.cfg.noLinks, unsub, postal, toOwner });
       const listUnsubscribe = m.class === "transactional" || toOwner ? undefined : unsub;
+      let attachments: Awaited<ReturnType<typeof attachmentsFor>> = [];
+      try { attachments = await attachmentsFor(env, m, postal); } catch (e) { await logError(env, "outbox", `brief: ${e instanceof Error ? e.message : String(e)}`); }
 
       if (lane.kind === "gmail") {
         try {
@@ -135,7 +138,7 @@ export async function processOutbox(env: Env, max = 25): Promise<{ sent: number;
           const mime = buildMime({
             from: fromEmail, fromName: signer(env), to: m.to_email, subject: m.subject,
             text: m.body_text + foot.text, html: m.body_html ? m.body_html + foot.html : undefined,
-            inReplyTo: m.in_reply_to, references: m.references_hdr, listUnsubscribe,
+            inReplyTo: m.in_reply_to, references: m.references_hdr, listUnsubscribe, attachments,
           });
           const sent = await sendMime(env, mime, m.thread_id);
           await run(env, "UPDATE outbox SET status = 'sent', sent_at = datetime('now'), mailbox = 'gmail', gmail_message_id = ?, thread_id = COALESCE(thread_id, ?) WHERE id = ?", sent.id, sent.threadId, m.id);
@@ -180,6 +183,7 @@ export async function processOutbox(env: Env, max = 25): Promise<{ sent: number;
           html: m.body_html && !(cfg.noLinks && bulk) ? m.body_html + foot.html : undefined,
           inReplyTo: m.in_reply_to, references: m.references_hdr, messageId,
           listUnsubscribe, listUnsubscribeMailto: listUnsubscribe ? cfg.user : undefined,
+          attachments: attachments.length && !(m.body_html && !(cfg.noLinks && bulk)) ? attachments : undefined,
         });
         await session.send(cfg.user, m.to_email, mime);
         await run(env, "UPDATE outbox SET status = 'sent', sent_at = datetime('now'), mailbox = ?, rfc_message_id = ?, error = NULL WHERE id = ?", lane.id, messageId, m.id);

@@ -391,3 +391,39 @@ describe("daily queue with a mailbox lane", () => {
     expect((await buildDailyQueue(env, new Date("2026-11-09T05:06:00Z"))).cold).toBe(0); // same day: room used up
   });
 });
+
+describe("day-7 follow-up carries the audit as a PDF (owner 2026-11-04)", () => {
+  const F = (id: string, pass: boolean): Finding => ({ checkId: id, title: `Missing ${id}`, pass, severity: "high", weight: 1, metric: `m-${id}`, evidence: `seen on /${id}`, fix: `add ${id}` });
+  it("step 2 is multipart/mixed with the report PDF; step 1 and step 3 stay plain text", async () => {
+    const a = await persistAudit(env, { module: "saas", url: "https://acme.io/", domain: "acme.io", score: 41, findings: [F("dmarc", false), F("og", false), F("ok", true)], checksVersion: "t", facts: {} } as any,
+      { url: "acme.io", module: "saas", source: "auto", summary: "Two leaks.", contacts: [{ email: "sam@acme.io", quality: 3, url: "https://acme.io/contact" }] });
+    const slug = (a as any)?.slug ?? q("SELECT slug FROM audits LIMIT 1")[0].slug;
+    const co = q("SELECT id FROM companies LIMIT 1")[0].id;
+    const ct = q("SELECT id FROM contacts LIMIT 1")[0].id;
+    const touch = (step: number) => q(`INSERT INTO touches (company_id, contact_id, channel, step, variant, audit_slug, status, queued_for) VALUES (${co}, ${ct}, 'email', ${step}, 'P1', '${slug}', 'queued', date('now')) RETURNING id`)[0].id;
+    const t2 = touch(2);
+    await enqueue(env, { to: "sam@acme.io", subject: "Re: x", text: "Hi Sam, rather than ask twice, I've attached the acme.io report as a PDF.", cls: "cold", mailbox: "gm1", touchId: t2, contactId: ct });
+    await processOutbox(env, 5);
+    expect(sent.length).toBe(1);
+    const m = sent[0].mime;
+    expect(m).toMatch(/Content-Type: multipart\/mixed; boundary="jl_/);
+    expect(m).toContain('filename="acme.io-tightbucket-report.pdf"');
+    const pdfB64 = m.split('filename="acme.io-tightbucket-report.pdf"')[1].split("\r\n\r\n")[1].split("\r\n--")[0];
+    const pdf = atob(pdfB64.replace(/\s/g, ""));
+    expect(pdf.startsWith("%PDF-1.4")).toBe(true);
+    expect(pdf).toContain("acme.io: 41/100");
+    expect(pdf).toContain("Missing dmarc");
+    expect(pdf).toContain("add dmarc");
+    expect(pdf.indexOf("Missing dmarc")).toBeLessThan(pdf.indexOf("Already working"));
+    const t1 = touch(1);
+    q("DELETE FROM outbox"); sent.length = 0;
+    await enqueue(env, { to: "sam@acme.io", subject: "x", text: "Hi Sam, want me to send it?", cls: "cold", mailbox: "gm1", touchId: t1, contactId: ct });
+    await processOutbox(env, 5);
+    expect(sent[0].mime).not.toContain("multipart");
+    expect(sent[0].mime).not.toContain("application/pdf");
+  });
+  it("the copy: T1 has no link or attachment promise, T2 says the PDF is attached", () => {
+    for (const k of ["P1", "P2"] as const) expect(COLD_P[k].text).not.toMatch(/https?:|\{reportUrl\}|attached/);
+    expect(FOLLOWUPS_P[0]).toMatch(/attached the \{domain\} report as a PDF/);
+  });
+});

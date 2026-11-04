@@ -46,17 +46,18 @@ export const FOLLOWUPS = [
 export const COLD_P: Record<"P1" | "P2", { subject: string; text: string }> = {
   P1: {
     subject: "{leakShort} on {domain}",
-    text: "Hi {firstName},\n\nI ran a quick check on {domain} and found {leak} ({metric}). It quietly costs {cost}, and it's usually a quick fix once you know where to look.\n\nI've written up the evidence and the fix{moreText}. Want me to send it over?\n\n{sig}",
+    text: "Hi {firstName},\n\nI ran a quick check on {domain} and found {leak} ({metric}). It's the kind of leak no dashboard shows: from the inside the site looks fine, while it quietly turns away {cost}, day after day.\n\nThe good news is it's usually a quick fix once you know where to look. I've written up the evidence and the fix{moreText}. Want me to send it over?\n\n{sig}",
   },
   P2: {
     subject: "quick question about {domain}",
-    text: "Hi {firstName},\n\nWhile looking at {domain} I noticed {leak} ({metric}), the kind of thing that quietly costs {cost}.\n\nI put together a short report with the evidence and how to fix it{moreText}. Should I send it to you, or is someone else better placed to look at it?\n\n{sig}",
+    text: "Hi {firstName},\n\nWhile looking at {domain} I noticed {leak} ({metric}). You've worked hard to get people to that page, and this is where some of {cost} slip away without a word.\n\nI put together a short report with the evidence and how to fix it{moreText}. Should I send it to you, or is someone else better placed to look at it?\n\n{sig}",
   },
 };
-/** Owner 2026-11-04: the first touch carries no link; the link goes out when they reply (triage.ts → link_request)
- *  or, with no reply, in the day-7 follow-up. Day 14 is one last short nudge, then never again. */
+/** Owner 2026-11-04: the first touch carries no link or attachment; the link goes out when they reply (triage.ts → link_request)
+ *  or, with no reply, in the day-7 follow-up, which also carries the full report as a PDF (mail/brief.ts). Day 14 is one
+ *  last short nudge, then never again. */
 export const FOLLOWUPS_P = [
-  "Hi {firstName}, in case it's useful, here is the write-up on {domain}: the evidence and the fix, no login needed.\n\n{reportUrl}\n\nThe quick win: {fix}\n\n{sig}",
+  "Hi {firstName}, rather than ask twice, I've attached the {domain} report as a PDF: the score ({score}/100), each finding with where it was measured, and the fix, worst first. It stands on its own, so you can forward it to whoever looks after the site.\n\nIf you only do one thing this week: {fix}\n\nThe live version, re-checkable any time, no login: {reportUrl}\n\n{sig}",
   "Last note from me, {firstName}, and thank you for reading. The {domain} report stays here if {leakShort} ever becomes a priority: {reportUrl}\n\nI won't email again.\n\n{sig}",
 ];
 
