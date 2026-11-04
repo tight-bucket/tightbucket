@@ -19,12 +19,41 @@ const AUTO = /\b(out of (the )?office|automatic reply|auto-?reply|autoreply|auto
 const AUTO_SUBJECT = /^(auto(matic)?[ -]?(reply|response)|out of (the )?office|ooo\b|away:|abwesenheit|r[ée]ponse automatique|respuesta autom)/i;
 const STOP_PHRASE = /\b(unsubscribe|remove me|take me off|opt(ed)? ?out|not interested|no,? thanks|no thank you|stop (emailing|writing|contacting|sending|messaging)|do not (email|contact|write|message)|don'?t (email|contact|write|message)|leave (me|us) alone|please stop|stop it)\b/i;
 
+const qp = (s: string): string => s.replace(/=\r?\n/g, "").replace(/=([0-9A-F]{2})/gi, (_: string, h: string) => String.fromCharCode(parseInt(h, 16)));
+const b64 = (s: string): string => { const t = s.replace(/[^A-Za-z0-9+/]/g, ""); try { return new TextDecoder().decode(Uint8Array.from(atob(t.slice(0, t.length - (t.length % 4))), (c) => c.charCodeAt(0))); } catch { return ""; } };
+const unhtml = (s: string): string => s.replace(/<blockquote[\s\S]*$/i, "").replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div)>/gi, "\n").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"');
+
+/** The readable text of a fetched BODY[TEXT]: the text/plain part (else html), base64/quoted-printable decoded. */
+export function decodeBody(raw: unknown): string {
+  const s = String(raw || "");
+  let chosen: { h: string; b: string } | null = null;
+  for (const part of s.split(/\r?\n--[^\r\n]{6,}\r?\n/)) {
+    const m = part.match(/^([\s\S]*?)\r?\n\r?\n([\s\S]*)$/);
+    if (!m || !/content-type:/i.test(m[1])) continue;
+    if (/text\/plain/i.test(m[1])) { chosen = { h: m[1], b: m[2] }; break; }
+    if (!chosen && /text\/html/i.test(m[1])) chosen = { h: m[1], b: m[2] };
+  }
+  if (!chosen) {
+    const t = s.trim();
+    const lines = t.split(/\r?\n/);
+    if (t.length >= 24 && lines.every((l, i) => /^[A-Za-z0-9+/]*={0,2}$/.test(l) && (i === lines.length - 1 || l.length >= 40))) {
+      const d = b64(t);
+      if (d && !/[\u0000-\u0008\uFFFD]/.test(d)) return d;
+    }
+    return /=\r?\n|=[0-9A-F]{2}/.test(s) ? qp(s) : s;
+  }
+  let b = chosen.b.split(/\r?\n--[^\r\n]{6,}--/)[0];
+  if (/content-transfer-encoding:\s*base64/i.test(chosen.h)) b = b64(b);
+  else if (/quoted-printable/i.test(chosen.h)) b = qp(b);
+  return /text\/html/i.test(chosen.h) ? unhtml(b) : b;
+}
+
 /** The sender's own words: everything above the first quote marker (they quote our footer with its "stop"). */
 export function ownWords(text: string): string {
   const lines = String(text || "").replace(/\r/g, "").split("\n");
   const out: string[] = [];
   for (const line of lines) {
-    if (/^\s*>/.test(line) || /^\s*On .{4,200}wrote:\s*$/i.test(line) || /^-{2,}\s*(original message|forwarded message)/i.test(line)
+    if (/^\s*>/.test(line) || /^\s*On .{4,200}wrote:\s*$/i.test(line) || /^\s*On .{4,200}\d{4}.*<[^>]+@/i.test(line) || /^\s*-- ?$/.test(line) || /^-{2,}\s*(original message|forwarded message)/i.test(line)
       || /^\s*(from|sent|von|de):\s/i.test(line) || /^\s*sent from my /i.test(line) || /^_{5,}/.test(line)) break;
     out.push(line);
   }
