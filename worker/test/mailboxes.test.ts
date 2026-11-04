@@ -8,7 +8,7 @@ import { bodyText, decodeWords, failedRecipient, freshText, isAutoReply, isBounc
 import { ruleIntent, ingest, pollMailboxes } from "../src/mail/triage";
 import { decodeCfEmail, emailsInPage, pickContacts, rankEmail } from "../src/audit/contacts";
 import { coldCapFor, coldGapSec, getState, healthVerdict, smtpMailboxes } from "../src/mail/mailboxes";
-import { nextSendTime, sendWindowUtc, buildDailyQueue, COLD_P } from "../src/outreach";
+import { nextSendTime, sendWindowUtc, buildDailyQueue, COLD_P, FOLLOWUPS_P, outreachRamp, brakeReason } from "../src/outreach";
 import { enqueue, footerFor, processOutbox } from "../src/mail/outbox";
 import { persistAudit } from "../src/audit/runner";
 import { _resetQuotaState } from "../src/lib/quota";
@@ -342,7 +342,7 @@ describe("daily queue with a mailbox lane", () => {
         { url: domain, module: "saas", source: "auto", summary: "s", contacts: [{ email, quality: 3, url: `https://${domain}/contact` }] });
     }
     q("UPDATE companies SET status = 'new', audience = 'saas'");
-    const r = await buildDailyQueue(env, new Date("2026-11-02T04:06:00Z")); // Monday
+    const r = await buildDailyQueue(env, new Date("2026-11-09T04:06:00Z")); // Monday, outreach v2 ramp week 1
     expect(r).toMatchObject({ cold: 1, linkedin: 1, perLane: { gm1: 1 } });
     const o = q("SELECT to_email, subject, body_text, mailbox, send_after FROM outbox")[0];
     expect(o.mailbox).toBe("gm1");
@@ -350,7 +350,7 @@ describe("daily queue with a mailbox lane", () => {
     expect(o.body_text).not.toMatch(/https?:\/\/|workers\.dev/);
     expect(o.body_text).toMatch(/Want me to send it over\?|Should I send it to you/);
     expect(o.body_text).toContain("plus 1 smaller finding");
-    expect(o.send_after >= "2026-11-02 13:30:00" && o.send_after <= "2026-11-02 18:30:00").toBe(true);
+    expect(o.send_after >= "2026-11-09 13:30:00" && o.send_after <= "2026-11-09 18:30:00").toBe(true);
     expect(Object.keys(COLD_P)).toEqual(["P1", "P2"]);
     expect(q("SELECT source_url, quality FROM contacts WHERE email = 'sam@acme.io'")[0]).toEqual({ source_url: "https://acme.io/contact", quality: 3 });
   });
@@ -359,5 +359,35 @@ describe("daily queue with a mailbox lane", () => {
     expect((await buildDailyQueue(env, new Date("2026-10-31T04:06:00Z"))).cold).toBe(0); // Saturday
     env.OWNER_NAME = "REPLACE_WITH_YOUR_FIRST_NAME";
     expect((await buildDailyQueue(env, new Date("2026-11-02T04:06:00Z"))).coldBlocked).toMatch(/OWNER_NAME/);
+  });
+
+  it("outreach v2: ramp 10/25/50 from 5 Nov, brake on bounces/stops, follow-ups carry the link", () => {
+    expect(outreachRamp(new Date("2026-11-04T12:00:00Z"))).toBe(0);
+    expect(outreachRamp(new Date("2026-11-05T00:00:00Z"))).toBe(10);
+    expect(outreachRamp(new Date("2026-11-11T23:59:00Z"))).toBe(10);
+    expect(outreachRamp(new Date("2026-11-12T00:00:00Z"))).toBe(25);
+    expect(outreachRamp(new Date("2026-11-19T00:00:00Z"))).toBe(50);
+    expect(outreachRamp(new Date("2027-03-01T00:00:00Z"))).toBe(50);
+    expect(brakeReason([{ sent7d: 19, bounced7d: 5, negative7d: 5 }])).toBe("");
+    expect(brakeReason([{ sent7d: 20, bounced7d: 1, negative7d: 0 }, { sent7d: 20, bounced7d: 1, negative7d: 0 }])).toBe(""); // exactly 5%: fine
+    expect(brakeReason([{ sent7d: 20, bounced7d: 2, negative7d: 0 }, { sent7d: 20, bounced7d: 1, negative7d: 0 }])).toMatch(/bounces/);
+    expect(brakeReason([{ sent7d: 40, bounced7d: 0, negative7d: 1 }])).toBe("");
+    expect(brakeReason([{ sent7d: 40, bounced7d: 0, negative7d: 2 }])).toMatch(/stop/);
+    expect(FOLLOWUPS_P).toHaveLength(2);
+    for (const f of FOLLOWUPS_P) expect(f).toContain("{reportUrl}");
+    for (const t of Object.values(COLD_P)) expect(t.text).not.toMatch(/\{reportUrl\}|\{site\}|https?:/);
+  });
+
+  it("the ramp caps the day: no more cold than the week allows", async () => {
+    for (let i = 0; i < 12; i++) {
+      const domain = `co${i}.io`;
+      await persistAudit(env, { module: "saas", url: `https://${domain}/`, domain, score: 50, findings: [F("dmarc", false)], checksVersion: "t", facts: { dns: { dmarcPolicy: null, mx: ["mx.x"] } } } as any,
+        { url: domain, module: "saas", source: "auto", summary: "s", contacts: [{ email: `a@${domain}`, quality: 3, url: `https://${domain}/contact` }] });
+    }
+    q("UPDATE companies SET status = 'new', audience = 'saas'");
+    const r = await buildDailyQueue(env, new Date("2026-11-09T04:06:00Z"));
+    expect(r.cold).toBe(10);
+    expect(r.ramp).toBe(10);
+    expect((await buildDailyQueue(env, new Date("2026-11-09T05:06:00Z"))).cold).toBe(0); // same day: room used up
   });
 });

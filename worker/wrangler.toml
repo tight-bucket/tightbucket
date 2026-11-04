@@ -74,7 +74,9 @@ EMAIL_CAP_NURTURE = "300"
 # is ignored. A gmail lane is clamped to 18/hour (no rolling 24 h can reach Google's ~500). "daily" = cold/day while
 # warming up, "rampTo" after rampAfterDays clean days. Kept low while the test Gmail is shared with other
 # businesses; raise once TightBucket has its own box. See docs/RUNBOOKS.md → Mailboxes.
-MAILBOXES = '[{"id":"gm1","provider":"gmail","fromName":"TightBucket","daily":15,"rampTo":40,"rampAfterDays":14,"hourly":8}]'
+# owner 2026-11-04: two personal Gmail boxes (gm1 tafadzwamchikanya, gm2 simalidudu); the business-wide ramp in outreach.ts
+# (10/25/50 a day) is the binding cap, these per-box caps only stop either box carrying it all.
+MAILBOXES = '[{"id":"gm1","provider":"gmail","fromName":"TightBucket","daily":15,"rampTo":40,"rampAfterDays":14,"hourly":8},{"id":"gm2","provider":"gmail","fromName":"TightBucket","daily":15,"rampTo":30,"rampAfterDays":7,"hourly":6}]'
 # NTFY_TOPIC (secret, optional): phone push for hot replies and lane problems via the free ntfy app.
 LLM_MODEL = "@cf/meta/llama-3.1-8b-instruct-fp8-fast"   # ~6× fewer neurons than the non-fast 8B, same model family
 GEMINI_MODEL = "gemini-2.5-flash-lite"

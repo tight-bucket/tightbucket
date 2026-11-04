@@ -209,6 +209,12 @@ async function act(env: Env, x: Acted) {
       }
       return draftForHuman(env, x, vars, reSubject, refs); // no report found → human drafts
     default:
+      // owner 2026-11-04: the first touch had no link, so any real reply (interest, a question, pricing) gets the link
+      // once, in-thread, straight away; the owner still gets the drafted answer for whatever else they asked.
+      if (vars.reportUrl && ["interested", "pricing", "question", "other"].includes(x.intent)
+        && !(await first<{ x: number }>(env, "SELECT 1 AS x FROM outbox WHERE class = 'reply' AND lower(to_email) = lower(?) AND body_text LIKE '%/r/%' LIMIT 1", x.from))) {
+        await enqueue(env, { to: x.from, subject: reSubject, text: fill(REPLY_FALLBACK.link_request, vars), cls: "reply", threadId: x.threadId, inReplyTo: x.rfcId, references: refs, contactId: x.contactId, mailbox: x.mailbox ?? "gmail" });
+      }
       return draftForHuman(env, x, vars, reSubject, refs);
   }
 }

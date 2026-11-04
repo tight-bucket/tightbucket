@@ -7,7 +7,7 @@ import { variantFor } from "./experiments";
 import { MODULE_LABEL } from "./render/report";
 import { enqueueJob } from "./jobs";
 import { ownerNameMissing, signature, signer, siteHost } from "./mail/sequences";
-import { coldCapFor, getState, smtpMailboxes, usable } from "./mail/mailboxes";
+import { coldCapFor, getState, laneHealth, smtpMailboxes, usable } from "./mail/mailboxes";
 
 /** Proof-first outbound. Gmail lane: the touch carries the report link. Mailbox lanes (personal Gmail over SMTP…): a link-free
  *  permission ask, and the report goes out the moment they say yes. LinkedIn steps are executed by the human
@@ -53,10 +53,34 @@ export const COLD_P: Record<"P1" | "P2", { subject: string; text: string }> = {
     text: "Hi {firstName},\n\nWhile looking at {domain} I noticed {leak} ({metric}), the kind of thing that quietly costs {cost}.\n\nI put together a short report with the evidence and how to fix it{moreText}. Should I send it to you, or is someone else better placed to look at it?\n\n{sig}",
   },
 };
+/** Owner 2026-11-04: the first touch carries no link; the link goes out when they reply (triage.ts → link_request)
+ *  or, with no reply, in the day-7 follow-up. Day 14 is one last short nudge, then never again. */
 export const FOLLOWUPS_P = [
-  "Hi {firstName}, one thing I can share straight away. The quick win on {domain} is this: {fix}\n\nHappy to send the full write-up too. Want it?\n\n{sig}",
-  "Last note from me, {firstName}, and thank you for reading. If {leakShort} on {domain} ever becomes a priority, just reply \"yes\" and I'll send the report. Otherwise I won't email again.\n\n{sig}",
+  "Hi {firstName}, in case it's useful, here is the write-up on {domain}: the evidence and the fix, no login needed.\n\n{reportUrl}\n\nThe quick win: {fix}\n\n{sig}",
+  "Last note from me, {firstName}, and thank you for reading. The {domain} report stays here if {leakShort} ever becomes a priority: {reportUrl}\n\nI won't email again.\n\n{sig}",
 ];
+
+/** Daily outreach per business (owner 2026-11-04, ramp chosen): 10 a day in week 1, 25 in week 2, 50 from week 3.
+ *  Counts first touches and follow-ups (link replies are answers and don't count). OUTREACH_V2_START overrides the start. */
+export function outreachRamp(now = new Date(), start = "2026-11-05"): number {
+  const days = Math.floor((now.getTime() - Date.parse(start + "T00:00:00Z")) / 86_400_000);
+  return days < 0 ? 0 : days < 7 ? 10 : days < 14 ? 25 : 50;
+}
+
+/** The brake: new first touches pause when the last 7 days show bounces > 5% or stop/no replies > 3% (20+ sends).
+ *  Follow-ups to people already written to continue. Returns the reason, or "" when sending may go on. */
+export function brakeReason(h: { sent7d: number; bounced7d: number; negative7d: number }[]): string {
+  const sent = h.reduce((n, x) => n + x.sent7d, 0), bounced = h.reduce((n, x) => n + x.bounced7d, 0), neg = h.reduce((n, x) => n + x.negative7d, 0);
+  if (sent < 20) return "";
+  if (bounced / sent > 0.05) return `brake: ${bounced} bounces in ${sent} sends this week (over 5%)`;
+  if (neg / sent > 0.03) return `brake: ${neg} stop/no replies in ${sent} sends this week (over 3%)`;
+  return "";
+}
+
+/** Cold mail already queued or sent today (first touches + follow-ups), for the ramp. */
+export async function coldToday(env: Env, now = new Date()): Promise<number> {
+  return Number((await first<{ n: number }>(env, "SELECT COUNT(*) AS n FROM outbox WHERE class = 'cold' AND status != 'skipped' AND created_at >= ?", now.toISOString().slice(0, 10)))?.n ?? 0);
+}
 
 /** Countries where B2B cold email needs prior consent (DE: UWG §7; AT: TKG §174): LinkedIn only. */
 export const NO_COLD_EMAIL_TLD = /\.(de|at)$/i;
@@ -140,8 +164,14 @@ export async function buildDailyQueue(env: Env, now = new Date()) {
   const liCap = Number((await getSetting(env, "linkedin_daily_cap")) || 15);
   const weekday = now.getUTCDay() !== 0 && now.getUTCDay() !== 6;
   const blocker = await coldBlocker(env);
-  const lanes = !blocker && weekday ? await coldLanes(env) : [];
-  const coldCap = lanes.reduce((n, l) => n + l.room, 0);
+  // owner 2026-11-04: follow-ups are owed to people already written to, so they go first; first touches get what is left
+  let left = Math.max(0, outreachRamp(now) - await coldToday(env, now));
+  const followups = !blocker && weekday && left > 0 ? await queueFollowups(env, now, left) : 0;
+  left -= followups;
+  const brake = !blocker ? brakeReason(await laneHealth(env)) : "";
+  const lanes = !blocker && !brake && weekday && left > 0 ? await coldLanes(env) : [];
+  for (const l of lanes) { l.room = Math.min(l.room, left); }
+  const coldCap = Math.min(left, lanes.reduce((n, l) => n + l.room, 0));
 
   // 1) Top prospects without a fresh audit → audit jobs (picked up by the job cron slots).
   const needAudit = await all<any>(env, `SELECT c.id, c.domain, c.audience FROM companies c
@@ -163,7 +193,7 @@ export async function buildDailyQueue(env: Env, now = new Date()) {
     const contact = coldCap && !NO_COLD_EMAIL_TLD.test(c.domain) ? await first<any>(env, `SELECT id, name, email FROM contacts WHERE company_id = ? AND kind = 'buyer' AND email IS NOT NULL AND verified >= 0
       AND NOT EXISTS (SELECT 1 FROM optouts o WHERE o.email = lower(contacts.email))
       ORDER BY CASE email_source WHEN 'manual' THEN 0 WHEN 'optin' THEN 0 WHEN 'hunter' THEN 1 ELSE 2 END, COALESCE(quality, 1) DESC, id LIMIT 1`, c.id) : null;
-    const lane = contact ? lanes.filter((l) => l.room > 0).sort((a, b) => b.room - a.room)[0] : undefined;
+    const lane = contact && cold < coldCap ? lanes.filter((l) => l.room > 0).sort((a, b) => b.room - a.room)[0] : undefined;
     if (contact && lane) {
       const firstName = (contact.name || "").split(" ")[0] || "there";
       let variant: string, t: { subject: string; text: string };
@@ -184,14 +214,13 @@ export async function buildDailyQueue(env: Env, now = new Date()) {
       li++;
     }
   }
-  const followups = !blocker && weekday ? await queueFollowups(env, now) : 0;
-  return { auditJobs: needAudit.length, linkedin: li, cold, perLane, followups, ...(blocker ? { coldBlocked: blocker } : {}) };
+  return { auditJobs: needAudit.length, linkedin: li, cold, perLane, followups, ramp: outreachRamp(now), ...(blocker ? { coldBlocked: blocker } : {}), ...(brake ? { brake } : {}) };
 }
 
-/** Email follow-ups: step 2 after 4 days, step 3 after 5 more, only if no reply. Same lane, same thread. */
-export async function queueFollowups(env: Env, now = new Date()): Promise<number> {
+/** Email follow-ups: step 2 on day 7 (with the link), step 3 on day 14 (last nudge), only if no reply. Same lane, same thread. */
+export async function queueFollowups(env: Env, now = new Date(), limit = 60): Promise<number> {
   const due = await all<any>(env, `SELECT t.* FROM touches t WHERE t.channel = 'email' AND t.status = 'sent' AND t.step < 3
-    AND t.sent_at < datetime('now', CASE t.step WHEN 1 THEN '-4 days' ELSE '-5 days' END)
+    AND t.sent_at < datetime('now', '-7 days')
     AND NOT EXISTS (SELECT 1 FROM touches t2 WHERE t2.contact_id = t.contact_id AND t2.step > t.step)
     AND NOT EXISTS (SELECT 1 FROM touches t3 WHERE t3.contact_id = t.contact_id AND t3.status IN ('replied','positive','skipped'))
     LIMIT 60`);
@@ -201,6 +230,7 @@ export async function queueFollowups(env: Env, now = new Date()): Promise<number
   for (const id of boxes.keys()) if (usable(await getState(env, id))) okLanes.add(id);
   let n = 0;
   for (const t of due) {
+    if (n >= limit) break;
     const contact = await first<any>(env, "SELECT id, name, email FROM contacts WHERE id = ? AND verified >= 0 AND email IS NOT NULL AND NOT EXISTS (SELECT 1 FROM optouts o WHERE o.email = lower(contacts.email))", t.contact_id);
     if (!contact) continue;
     const prev = await first<any>(env, "SELECT thread_id, subject, mailbox, rfc_message_id, references_hdr FROM outbox WHERE contact_id = ? AND class = 'cold' AND status = 'sent' ORDER BY id DESC LIMIT 1", contact.id);
