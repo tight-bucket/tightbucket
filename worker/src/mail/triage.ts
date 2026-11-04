@@ -12,6 +12,7 @@ import { signer } from "../lib/identity";
 import { deleteDataFor } from "../lib/privacy";
 import { notifyOwner } from "../lib/notify";
 import { ImapError, ImapSession } from "./imap";
+import { classifyInbound, type InboundKind } from "./inbound";
 import { addrOf, bodyText, failedRecipient, freshText, isAutoReply, isBounce, parseHeaders, snippetOf } from "./parse";
 import { enforceLaneHealth, getState, pauseMailbox, saveState, smtpMailboxes, type MailboxConfig } from "./mailboxes";
 
@@ -60,6 +61,8 @@ export interface Inbound {
   rfcId?: string; refs?: string;
   from: string; subject: string; snippet: string;
   bounce: boolean; failed?: string | null; auto: boolean;
+  /** Shared classifier (owner 2026-11-04): soft/gone delivery problems end the sequence quietly and never count as stops. */
+  kind?: InboundKind;
 }
 
 /** Poll Gmail for new inbound replies (requires GMAIL_MODE=modify + gmail.modify scope). */
@@ -74,10 +77,12 @@ export async function pollInbox(env: Env, max = 15): Promise<number> {
       const m = await getMessageMeta(env, id);
       const h = Object.fromEntries(Object.entries(m.headers).map(([k, v]) => [k.toLowerCase(), v]));
       const from = parseFromEmail(h.from || "");
-      const bounce = /^(mailer-daemon|postmaster)@/.test(from) || /delivery status notification|undeliverable|address not found/i.test(h.subject || "");
+      const kind = classifyInbound({ from, subject: h.subject || "", text: m.snippet, headers: h }).kind;
+      const bounce = /^(mailer-daemon|postmaster)@/.test(from) || /delivery status notification|undeliverable|address not found/i.test(h.subject || "")
+        || (kind === "bounce");
       if (await ingest(env, {
         key: id, mailbox: null, threadId: m.threadId, rfcId: h["message-id"], refs: h.references, from, subject: h.subject || "", snippet: m.snippet,
-        bounce, failed: bounce ? failedRecipient({}, m.snippet, [me]) : null, auto: !bounce && (!from || from === me || isAutoReply(h)),
+        bounce, failed: bounce ? failedRecipient({}, m.snippet, [me]) : null, auto: !bounce && (!from || from === me || isAutoReply(h) || kind === "auto"), kind,
       }, [me])) n++;
     } catch (e) { await logError(env, "triage", e); }
   }
@@ -120,7 +125,8 @@ async function pollOne(env: Env, cfg: MailboxConfig, maxPerFolder: number): Prom
         const h = parseHeaders(msg.header);
         const text = bodyText(h["content-type"] || "text/plain", h["content-transfer-encoding"] || "", msg.text);
         const from = addrOf(h.from || "");
-        const bounce = isBounce(h);
+        const kind = classifyInbound({ from, subject: h.subject || "", text, headers: h }).kind;
+        const bounce = isBounce(h) || kind === "bounce";
         const own = freshText(text);
         try {
           if (await ingest(env, {
@@ -128,7 +134,7 @@ async function pollOne(env: Env, cfg: MailboxConfig, maxPerFolder: number): Prom
             rfcId: h["message-id"], refs: h.references, from, subject: h.subject || "",
             snippet: snippetOf(bounce ? text : own || text, 500),
             bounce, failed: bounce ? failedRecipient(h, text, ours) : null,
-            auto: !bounce && (!from || ours.includes(from) || isAutoReply(h)),
+            auto: !bounce && (!from || ours.includes(from) || isAutoReply(h) || kind === "auto"), kind,
           }, ours)) n++;
         } catch (e) { await logError(env, `triage:${cfg.id}`, e); }
         marks[folder] = { v: box.uidValidity, u: Math.max(marks[folder].u, msg.uid) };
@@ -154,6 +160,13 @@ export async function ingest(env: Env, m: Inbound, ours: string[]): Promise<bool
     `INSERT OR IGNORE INTO email_threads (gmail_message_id, gmail_thread_id, rfc_message_id, from_email, subject, snippet, mailbox, references_hdr, contact_id, member_id, intent, status)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, ...base, contactId, memberId, intent, status);
 
+  if (m.kind === "soft" || m.kind === "gone") {
+    // Full mailbox, temporary refusal, unmonitored inbox, person left: not a stop and not a bounce. End quietly.
+    const target = m.bounce ? m.failed : m.from;
+    if (target) await recordUndeliverable(env, target);
+    await insert("undeliverable", "auto");
+    return false;
+  }
   if (m.bounce) {
     if (m.failed) await recordBounce(env, m.failed);
     await insert("bounce", "auto");
@@ -167,7 +180,7 @@ export async function ingest(env: Env, m: Inbound, ours: string[]): Promise<bool
   const known = contact || member || (await first(env, "SELECT 1 FROM outbox WHERE to_email = ? AND status = 'sent'", m.from));
   if (!known) { await insert(null, "skipped"); return false; } // not a reply to us: leave for the human, no LLM spend
 
-  const intent = ruleIntent(m.subject, m.snippet) ?? (await classify(env, `Subject: ${m.subject}\n\n${m.snippet}`, INTENTS,
+  const intent = (m.kind === "stop" ? "unsubscribe" : null) ?? ruleIntent(m.subject, m.snippet) ?? (await classify(env, `Subject: ${m.subject}\n\n${m.snippet}`, INTENTS,
     "Classify the intent of this reply to a sales/marketing email about a website audit report.", "other"));
   await insert(intent, "new", contact?.id ?? null, member?.id ?? null);
   if (contact) await run(env, "UPDATE touches SET status = CASE WHEN ? IN ('interested','pricing','link_request') THEN 'positive' ELSE 'replied' END WHERE contact_id = ? AND status IN ('sent','accepted')", intent, contact.id);
@@ -249,6 +262,15 @@ export async function inboxQueue(env: Env) {
 }
 
 /** A bounced address: mark the contact undeliverable, suppress it, and count the bounce against the lane that sent. */
+/** A delivery problem that is not the address's fault (full, temporary, unmonitored, left): stop writing, count nothing. */
+export async function recordUndeliverable(env: Env, email: string) {
+  const e = email.toLowerCase();
+  const sent = await first<{ id: number }>(env, "SELECT id FROM outbox WHERE to_email = ? AND status = 'sent' ORDER BY id DESC LIMIT 1", e);
+  if (!sent) return;
+  await run(env, "INSERT OR IGNORE INTO optouts (email, source) VALUES (?, 'undeliverable')", e);
+  await run(env, "UPDATE outbox SET error = 'undeliverable' WHERE id = ? AND error IS NULL", sent.id);
+}
+
 export async function recordBounce(env: Env, email: string) {
   const e = email.toLowerCase();
   // Act only on an address we actually sent to: the DSN parser's fallback can pick up an unrelated address quoted in

@@ -196,10 +196,15 @@ export async function processOutbox(env: Env, max = 25): Promise<{ sent: number;
           stats.failed++;
           // A rejected recipient is a bounce for this lane's reputation (laneHealth counts error LIKE 'bounced%'):
           // stamp sent_at so it lands in the lane's 7-day window like a DSN bounce would.
-          if (f === "recipient") await run(env, "UPDATE outbox SET status = 'failed', mailbox = ?, sent_at = datetime('now'), error = ? WHERE id = ?", lane.id, `bounced (smtp): ${msg}`.slice(0, 300), m.id);
+          // A full / temporarily refusing mailbox is not the address's fault: it ends this contact quietly and counts as
+          // neither a bounce nor a stop (owner 2026-11-04).
+          const soft = f === "recipient" && /\b(5\.2\.2|4\.\d\.\d+)\b|mailbox (is )?full|over (the )?quota|quota exceeded|insufficient (storage|space)|out of storage|temporar/i.test(msg);
+          if (soft) await run(env, "UPDATE outbox SET status = 'failed', mailbox = ?, sent_at = datetime('now'), error = ? WHERE id = ?", lane.id, `undeliverable (smtp): ${msg}`.slice(0, 300), m.id);
+          else if (f === "recipient") await run(env, "UPDATE outbox SET status = 'failed', mailbox = ?, sent_at = datetime('now'), error = ? WHERE id = ?", lane.id, `bounced (smtp): ${msg}`.slice(0, 300), m.id);
           else await run(env, "UPDATE outbox SET status = 'failed', mailbox = ?, error = ? WHERE id = ?", lane.id, msg, m.id);
           await touchStatus(env, m.touch_id, "failed");
-          if (f === "recipient") {
+          if (soft) await run(env, "INSERT OR IGNORE INTO optouts (email, source) VALUES (?, 'undeliverable')", m.to_email);
+          else if (f === "recipient") {
             await run(env, "UPDATE contacts SET verified = -1 WHERE lower(email) = ?", m.to_email);
             await run(env, "INSERT OR IGNORE INTO optouts (email, source) VALUES (?, 'bounce')", m.to_email);
           }

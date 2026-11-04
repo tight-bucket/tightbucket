@@ -138,9 +138,9 @@ export async function laneHealth(env: Env): Promise<LaneHealth[]> {
      FROM outbox WHERE status IN ('sent','failed') AND sent_at > datetime('now','-7 days') AND class IN ('cold','nurture') GROUP BY lane`);
   const th = await all<{ lane: string; replies: number; negative: number; positive: number }>(env,
     `SELECT COALESCE(mailbox,'gmail') AS lane, COUNT(*) AS replies,
-       SUM(CASE WHEN intent IN ('unsubscribe','wrong_person') THEN 1 ELSE 0 END) AS negative,
+       SUM(CASE WHEN intent = 'unsubscribe' THEN 1 ELSE 0 END) AS negative,   -- only a person's stop (owner 2026-11-04)
        SUM(CASE WHEN intent IN ('interested','pricing','link_request') THEN 1 ELSE 0 END) AS positive
-     FROM email_threads WHERE received_at > datetime('now','-7 days') AND intent IS NOT NULL AND intent != 'bounce' GROUP BY lane`);
+     FROM email_threads WHERE received_at > datetime('now','-7 days') AND intent IS NOT NULL AND intent NOT IN ('bounce','undeliverable') GROUP BY lane`);
   const lanes = new Set([...sent.map((r) => r.lane), ...th.map((r) => r.lane)]);
   return [...lanes].map((lane) => {
     const s = sent.find((r) => r.lane === lane); const t = th.find((r) => r.lane === lane);
