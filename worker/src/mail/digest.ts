@@ -13,7 +13,9 @@ export async function ownerDigest(env: Env) {
     q("SELECT COALESCE(SUM(amount_cents),0) AS n FROM payments WHERE status = 'succeeded' AND created_at > datetime('now','-30 day')"),
     q("SELECT COUNT(*) AS n FROM email_threads WHERE received_at > datetime('now','-1 day') AND status != 'skipped'"),
     q("SELECT COUNT(*) AS n FROM email_threads WHERE status IN ('new','drafted')"),
-    q("SELECT COUNT(*) AS n FROM touches WHERE status = 'queued' AND queued_for <= date('now')"),
+    // The LinkedIn queue is a reservoir the owner draws from at their own pace; it is meant to keep growing, so
+    // report it as a reserve with a pace rather than as work that is "due" (which reads as overdue and gets ignored).
+    q("SELECT COUNT(*) AS n FROM touches WHERE status = 'queued'"),
     q("SELECT COUNT(*) AS n FROM community_items WHERE status = 'new'"),
     q("SELECT COUNT(*) AS n FROM content_items WHERE status = 'draft'"),
     q("SELECT COUNT(*) AS n FROM errors WHERE at > datetime('now','-1 day')"),
@@ -31,7 +33,7 @@ Replies: ${replies}
 
 YOUR QUEUE (~25 min)
 - Drafts/replies to review: ${drafts}
-- LinkedIn touches due: ${touches}
+- LinkedIn reserve: ${touches} (~${Math.max(1, Math.ceil(touches / 15))} days at 15/day)
 - Community threads to answer: ${community}
 - Content drafts to approve: ${content}
 
@@ -41,5 +43,5 @@ Open cockpit: ${env.SITE_URL}/admin/`;
   // Goes to the connected Gmail, else OWNER_EMAIL; nowhere if neither is a real address yet (template value).
   const to = ((await getSetting(env, "google_email")) || env.OWNER_EMAIL || "").trim();
   if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(to)) return 0;
-  await enqueue(env, { to, subject: `[${BRAND.name}] ${drafts + touches} actions · ${members} new · ${paid} paid`, text, cls: "digest" });
+  await enqueue(env, { to, subject: `[${BRAND.name}] ${drafts} to review · ${touches} in reserve · ${members} new · ${paid} paid`, text, cls: "digest" });
 }

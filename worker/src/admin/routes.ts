@@ -11,7 +11,7 @@ import { googleStart } from "../mail/oauth";
 import { linkedinStart, postToLinkedIn } from "../social/linkedin";
 import { inboxQueue } from "../mail/triage";
 import { quotaReport } from "../lib/quota";
-import { todaysTouches, buildDailyQueue } from "../outreach";
+import { todaysTouches, buildDailyQueue, outreachDeck, markDeckSent, deckSummary } from "../outreach";
 import { evaluateGates, variantStats } from "../experiments";
 import { runAudit } from "../audit/runner";
 import { upsertCompany } from "../sources/companies";
@@ -326,6 +326,25 @@ r.post("/admin/api/audit", async (q, env) => {
 });
 
 r.post("/admin/api/queue/build", async (_q, env) => json(await buildDailyQueue(env)));
+
+// The copy deck: messages already written, ready to send by hand. Reading it queues and sends nothing.
+r.get("/admin/api/deck", async (q, env) => {
+  const u = new URL(q.url);
+  const mod = u.searchParams.get("module");
+  const module = mod && MODULES.includes(mod as Module) ? (mod as Module) : undefined;
+  const withEmailOnly = u.searchParams.get("email") === "1";
+  return json({ items: await outreachDeck(env, 60, { module, withEmailOnly }), summary: await deckSummary(env) });
+});
+// The owner sent one by hand: record it so the automatic lane skips this company.
+r.post("/admin/api/deck/sent", async (q, env) => {
+  const b = await readJson<{ companyId: number; channel: string; contactId?: number }>(q);
+  const id = Number(b.companyId);
+  if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, "companyId must be a positive integer");
+  if (!["email", "linkedin", "skip"].includes(b.channel)) throw new HttpError(400, "channel must be email, linkedin or skip");
+  const ok = await markDeckSent(env, id, b.channel as "email" | "linkedin" | "skip", b.contactId ?? null);
+  if (!ok) throw new HttpError(404, "Company not found");
+  return json({ ok: true });
+});
 
 r.get("/admin/api/pages", async (_q, env) => json(await all(env, "SELECT id, type, slug, title, status FROM pages ORDER BY id DESC LIMIT 50")));
 r.post("/admin/api/pages/:id", async (q, env, _c, p) => {

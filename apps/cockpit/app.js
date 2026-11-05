@@ -24,6 +24,7 @@ window.cockpit = { api, copy, toast };
 
 // ---------- owner sign-in ----------
 let signedIn = false;
+let deckItems = {};
 function showLogin(reason, totp = false) {
   signedIn = false;
   document.body.classList.add("locked");
@@ -129,6 +130,44 @@ const views = {
         <div class="row" style="margin-top:6px">${["sent", "accepted", "replied", "positive", "skipped"].map((s) => `<button data-action="touch" data-id="${t.id}" data-arg="${s}">${s}</button>`).join("")}</div></div>`).join("") || `<div class="card">Nothing queued. The daily cron builds the queue at 04:00 UTC. <button data-action="buildQueue">Build now</button></div>`;
   },
 
+  // The copy deck. Everything here is already written: pick a prospect, copy, paste, send, tap "Sent".
+  async deck() {
+    const u = new URLSearchParams(location.hash.split("?")[1] || "");
+    const qs = [u.get("module") ? `module=${u.get("module")}` : "", u.get("email") === "1" ? "email=1" : ""].filter(Boolean).join("&");
+    const d = await api(`deck${qs ? `?${qs}` : ""}`);
+    deckItems = Object.fromEntries(d.items.map((i) => [i.companyId, i]));
+    const s = d.summary || {};
+    const filters = `<div class="row" style="gap:6px;flex-wrap:wrap">
+      <a class="btn${!u.get("email") ? "" : " alt"}" href="#deck">All ${s.deck || 0}</a>
+      <a class="btn${u.get("email") === "1" ? "" : " alt"}" href="#deck?email=1">Has an email address</a>
+      ${["ecom", "saas", "sales", "agency"].map((m) => `<a class="btn alt" href="#deck?module=${m}">${m}</a>`).join("")}</div>`;
+    const head = `<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:wrap">
+      <div><b>Copy deck</b> <span class="small muted">${d.items.length} ready to send · ${s.reserve || 0} in the LinkedIn reserve</span>
+      <div class="small muted">Copy, paste, send from your own inbox or LinkedIn, then tap Sent. Nothing here is sent or queued by the machine, and tapping Sent stops the automatic lane from ever contacting them.</div></div></div>${filters}</div>`;
+    if (!d.items.length) return head + `<div class="card">No prospects ready. The cron audits new companies daily; <button data-action="buildQueue">build the queue now</button> to pull audits forward.</div>`;
+    return head + d.items.map((i) => {
+      const leak = i.leak ? `<div class="small"><b>${esc(i.leak.title)}</b> — ${esc(i.leak.metric)}</div><div class="small muted">Fix: ${esc(i.leak.fix)}${i.otherFindings ? ` · +${i.otherFindings} more in the report` : ""}</div>` : "";
+      const mail = i.email ? `<div class="row" style="margin-top:8px;flex-wrap:wrap"><b class="small">Email</b>
+          <span class="small muted">to ${esc(i.contact.name || i.contact.email)} ${esc(i.contact.email)}</span></div>
+        <pre>${esc(i.email.subject)}\n\n${esc(i.email.body)}</pre>
+        <div class="row" style="flex-wrap:wrap"><button class="primary" data-action="deckCopy" data-id="${i.companyId}" data-arg="email">Copy email (subject + body)</button>
+        <button data-action="deckCopy" data-id="${i.companyId}" data-arg="body">Copy body only</button>
+        <a class="btn alt" target="_blank" href="mailto:${esc(i.email.to)}?subject=${encodeURIComponent(i.email.subject)}&body=${encodeURIComponent(i.email.body)}">Open in mail app</a></div>`
+        : `<div class="small muted" style="margin-top:8px">No address on file — use LinkedIn, or add a contact on the Seeds tab.</div>`;
+      return `<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:wrap">
+          <div><span class="tag">${esc(i.score)}/100</span> <b>${esc(i.company)}</b> <span class="muted small">${esc(i.domain)} · ${esc(i.module)}</span></div>
+          <a class="btn alt" target="_blank" href="${esc(i.reportUrl)}">Report ↗</a></div>
+        ${leak}${mail}
+        <div class="row" style="margin-top:8px;flex-wrap:wrap"><b class="small">LinkedIn</b>
+          <a class="btn" target="_blank" href="${esc(i.linkedin.searchUrl)}">Find the person ↗</a>
+          <button data-action="deckCopy" data-id="${i.companyId}" data-arg="linkedin">Copy message</button></div>
+        <pre>${esc(i.linkedin.body)}</pre>
+        <div class="row" style="margin-top:6px;flex-wrap:wrap">${i.email ? `<button class="primary" data-action="deckSent" data-id="${i.companyId}" data-arg="email">Sent by email</button>` : ""}
+          <button class="primary" data-action="deckSent" data-id="${i.companyId}" data-arg="linkedin">Sent on LinkedIn</button>
+          <button data-action="deckSent" data-id="${i.companyId}" data-arg="skip">Skip</button></div></div>`;
+    }).join("");
+  },
+
   async inbox() {
     const rows = await api("inbox");
     return rows.map((t) => {
@@ -230,6 +269,19 @@ function gatesTable(gates) {
 // Actions: CSP forbids inline handlers, so buttons carry data-action/data-id/data-arg and one listener dispatches.
 const actions = {
   async logout() { await api("logout", {}); await api("me").catch(() => {}); toast("Signed out"); }, // the 401 from /me draws the right sign-in form
+  deckCopy: async (id, part) => {
+    const it = deckItems[id];
+    if (!it) return toast("Reload the deck and try again");
+    const text = part === "email" ? `${it.email.subject}\n\n${it.email.body}`
+      : part === "linkedin" ? it.linkedin.body : it.email.body;
+    copy(text);
+  },
+  deckSent: async (id, channel) => {
+    const it = deckItems[id] || {};
+    await api("deck/sent", { companyId: Number(id), channel, contactId: it.contact?.id ?? null });
+    toast(channel === "skip" ? "Skipped" : "Recorded — removed from the automatic lane");
+    route();
+  },
   touch: async (id, status) => { await api(`touches/${id}`, { status, contactName: $(`#fn${id}`)?.value || undefined, linkedinUrl: $(`#li${id}`)?.value || undefined }); toast(status); route(); },
   buildQueue: async () => { const r = await api("queue/build", {}); toast(`Queued: ${r.linkedin ?? 0} LinkedIn, ${r.cold ?? 0} email, ${r.auditJobs ?? 0} audits`); route(); },
   reply: async (id) => { await api(`inbox/${id}`, { reply: $(`#r${id}`).value }); toast("Queued"); route(); },

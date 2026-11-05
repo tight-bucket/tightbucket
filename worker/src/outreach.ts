@@ -121,7 +121,7 @@ export const LINKEDIN_MSG: Record<"A" | "B", string> = {
 export const linkedinSearchUrl = (module: Module, company: string) =>
   `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(`${TARGET_ROLES[module]} ${company}`)}`;
 
-async function vars(env: Env, companyId: number) {
+export async function vars(env: Env, companyId: number) {
   const a = await first<any>(env, "SELECT a.slug, a.score, a.module, a.domain, c.name FROM audits a JOIN companies c ON c.id = a.company_id WHERE a.company_id = ? AND a.created_at > datetime('now','-14 days') ORDER BY a.id DESC LIMIT 1", companyId);
   if (!a) return null;
   const fails = (await loadAudit(env, a.slug))?.findings.filter((f) => !f.pass) ?? []; // report order: failing, worst first
@@ -164,14 +164,6 @@ export async function coldBlocker(env: Env): Promise<string> {
 
 export async function buildDailyQueue(env: Env, now = new Date()) {
   const liCap = Number((await getSetting(env, "linkedin_daily_cap")) || 15);
-  // LinkedIn is a MANUAL channel: the cockpit hands you a search URL and a message to paste. Each weekday used to
-  // queue up to `liCap` more and nothing ever aged them out, so the backlog grew ~15/day without limit (72 queued,
-  // growing, while the daily digest nagged "46 touches due" — work that was never going to be done). Only top the
-  // backlog up to a level one person can actually clear; the cap is a setting so it can be raised on purpose.
-  const liBacklogCap = Number((await getSetting(env, "linkedin_backlog_cap")) || 25);
-  const liOutstanding = (await first<{ n: number }>(env,
-    "SELECT COUNT(*) AS n FROM touches WHERE channel = 'linkedin' AND status = 'queued'"))?.n ?? 0;
-  const liBudget = Math.min(liCap, Math.max(0, liBacklogCap - liOutstanding));
   const weekday = now.getUTCDay() !== 0 && now.getUTCDay() !== 6;
   const blocker = await coldBlocker(env);
   // owner 2026-11-04: follow-ups are owed to people already written to, so they go first; first touches get what is left
@@ -216,7 +208,7 @@ export async function buildDailyQueue(env: Env, now = new Date()) {
       if (!qid && touch) await run(env, "UPDATE touches SET status = 'skipped' WHERE id = ?", touch.id);
       await run(env, "UPDATE companies SET status = 'contacted', updated_at = datetime('now') WHERE id = ?", c.id);
       if (qid) { cold++; lane.room--; perLane[lane.id] = (perLane[lane.id] ?? 0) + 1; } // a suppressed address doesn't use up room
-    } else if (li < liBudget) {
+    } else if (li < liCap) {
       const variant = variantFor("linkedin_msg_v1", c.id) as "A" | "B";
       await run(env, "INSERT INTO touches (company_id, channel, step, variant, audit_slug, body, status, queued_for) VALUES (?, 'linkedin', 1, ?, ?, ?, 'queued', ?)",
         c.id, variant, v.slug, fill(LINKEDIN_MSG[variant], { ...v, firstName: "{firstName}" }), today());
@@ -271,4 +263,93 @@ export async function todaysTouches(env: Env) {
     WHERE t.channel = 'linkedin' AND t.status IN ('queued','sent','accepted') AND t.queued_for >= date('now','-21 days')
     ORDER BY CASE t.status WHEN 'accepted' THEN 0 WHEN 'queued' THEN 1 ELSE 2 END, t.id LIMIT 60`);
   return rows.map((r) => ({ ...r, searchUrl: linkedinSearchUrl(r.module || "saas", r.company || r.domain), reportUrl: `${env.SITE_URL}/r/${r.audit_slug}` }));
+}
+
+/**
+ * The copy deck: the prospects worth contacting today, with the message already written.
+ *
+ * Reading this sends nothing and queues nothing. The owner copies a message, sends it from their own inbox or
+ * LinkedIn, then taps "Sent" — which records the touch and flips the company to 'contacted', so the automatic
+ * lane never contacts the same business twice (buildDailyQueue only picks up status = 'new').
+ *
+ * Worst scores first: the lower the score, the more it is leaking, and the easier the sale.
+ */
+export interface DeckItem {
+  companyId: number; domain: string; company: string; module: Module; score: number; auditedAt: string;
+  reportUrl: string;
+  contact: { id: number; name: string | null; email: string | null; role: string | null } | null;
+  leak: { title: string; metric: string; fix: string; severity: string } | null;
+  otherFindings: number;
+  email: { to: string; subject: string; body: string } | null;
+  linkedin: { searchUrl: string; body: string };
+}
+
+const failingCount = async (env: Env, slug: string) => (await loadAudit(env, slug))?.findings.filter((f) => !f.pass).length ?? 0;
+
+export async function outreachDeck(env: Env, limit = 60, opts: { module?: Module; withEmailOnly?: boolean } = {}): Promise<DeckItem[]> {
+  const rows = await all<any>(env, `SELECT c.id, c.domain, c.name, a.slug, a.score, a.module, a.created_at
+    FROM companies c
+    JOIN audits a ON a.company_id = c.id
+   WHERE c.status = 'new'
+     AND a.score IS NOT NULL AND a.score < 85
+     AND a.created_at > datetime('now','-14 days')
+     AND NOT EXISTS (SELECT 1 FROM touches t WHERE t.company_id = c.id AND t.status IN ('queued','sent','accepted'))
+     AND NOT EXISTS (SELECT 1 FROM bot_optouts b WHERE b.domain = c.domain)
+     ${opts.module ? "AND a.module = ?" : ""}
+   ORDER BY a.score ASC, c.priority DESC, a.id DESC
+   LIMIT ?`, ...(opts.module ? [opts.module, limit] : [limit]));
+
+  const out: DeckItem[] = [];
+  for (const r of rows) {
+    const v = await vars(env, r.id);
+    if (!v) continue; // no failing finding → nothing worth saying
+    const contact = await first<any>(env, `SELECT id, name, email, role FROM contacts
+      WHERE company_id = ? AND kind = 'buyer' AND email IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM optouts o WHERE o.email = lower(contacts.email))
+      ORDER BY CASE email_source WHEN 'manual' THEN 0 WHEN 'optin' THEN 0 WHEN 'hunter' THEN 1 ELSE 2 END,
+               COALESCE(quality, 1) DESC, id LIMIT 1`, r.id);
+    if (opts.withEmailOnly && !contact) continue;
+
+    // The greeting is the only thing left for the human, and only when we don't know the name. Sending by hand
+    // from the owner's own mailbox means a real link in the first touch is fine (no warm-up constraint applies).
+    const firstName = (contact?.name || "").split(" ")[0] || "there";
+    const fv = { ...v, firstName };
+    const tpl = COLD[r.id % 2 ? "B" : "A"];
+    const email = contact?.email
+      ? { to: contact.email, subject: fill(tpl.subject, fv), body: fill(tpl.text, fv) }
+      : null;
+    const li = fill(LINKEDIN_MSG[r.id % 2 ? "B" : "A"], { ...fv, firstName: contact?.name ? firstName : "{firstName}" });
+
+    out.push({
+      companyId: r.id, domain: r.domain, company: v.company, module: v.module, score: r.score, auditedAt: r.created_at,
+      reportUrl: v.reportUrl,
+      contact: contact ? { id: contact.id, name: contact.name ?? null, email: contact.email ?? null, role: contact.role ?? null } : null,
+      leak: { title: v.leak, metric: v.metric, fix: v.fix, severity: "high" },
+      otherFindings: Math.max(0, (await failingCount(env, v.slug)) - 1),
+      email,
+      linkedin: { searchUrl: linkedinSearchUrl(v.module, v.company), body: li },
+    });
+  }
+  return out;
+}
+
+/** Record that the owner sent a deck item by hand. Keeps the prospect out of the automatic lane. */
+export async function markDeckSent(env: Env, companyId: number, channel: "email" | "linkedin" | "skip", contactId?: number | null): Promise<boolean> {
+  const c = await first<{ id: number; domain: string }>(env, "SELECT id, domain FROM companies WHERE id = ?", companyId);
+  if (!c) return false;
+  const a = await first<{ slug: string }>(env, "SELECT slug FROM audits WHERE company_id = ? ORDER BY id DESC LIMIT 1", companyId);
+  await run(env, `INSERT INTO touches (company_id, contact_id, channel, step, variant, audit_slug, body, status, queued_for, sent_at)
+    VALUES (?, ?, ?, 1, 'manual', ?, '', ?, date('now'), datetime('now'))`,
+    companyId, contactId ?? null, channel === "skip" ? "linkedin" : channel, a?.slug ?? null, channel === "skip" ? "skipped" : "sent");
+  // "skip" retires the company so it never reappears in the deck or the automatic lane.
+  await run(env, "UPDATE companies SET status = ?, updated_at = datetime('now') WHERE id = ?", channel === "skip" ? "retired" : "contacted", companyId);
+  return true;
+}
+
+/** How much manual sending is lined up: the deck size and the LinkedIn reserve. Shown in the digest. */
+export async function deckSummary(env: Env) {
+  const deck = (await first<{ n: number }>(env, `SELECT COUNT(*) AS n FROM companies c
+    WHERE c.status = 'new' AND EXISTS (SELECT 1 FROM audits a WHERE a.company_id = c.id AND a.score < 85 AND a.created_at > datetime('now','-14 days'))`))?.n ?? 0;
+  const reserve = (await first<{ n: number }>(env, "SELECT COUNT(*) AS n FROM touches WHERE channel = 'linkedin' AND status = 'queued'"))?.n ?? 0;
+  return { deck, reserve };
 }
