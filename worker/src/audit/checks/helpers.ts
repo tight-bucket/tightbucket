@@ -3,6 +3,14 @@ import type { AuditContext, PageFacts, SubpageKind } from "../types";
 export function pages(ctx: AuditContext, kinds: SubpageKind[] = []): PageFacts[] {
   return [ctx.page, ...kinds.map((k) => ctx.sub[k]).filter((p): p is PageFacts => !!p)];
 }
+/** True only when a genuinely different subpage of this kind was fetched. Checks that describe a subpage must
+ *  return null when this is false - "we could not open your product page" is not a finding about their site. */
+export function hasSub(ctx: AuditContext, kind: SubpageKind): boolean {
+  const p = ctx.sub[kind];
+  if (!p) return false;
+  try { return new URL(p.finalUrl).pathname.replace(/\/+$/, "") !== new URL(ctx.page.finalUrl).pathname.replace(/\/+$/, ""); }
+  catch { return false; }
+}
 export const textOf = (ps: PageFacts[]) => ps.map((p) => p.text.toLowerCase()).join(" \n ");
 export const rawOf = (ps: PageFacts[]) => ps.map((p) => p.rawLower).join("\n");
 

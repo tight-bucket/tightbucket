@@ -1,5 +1,5 @@
 import type { Check } from "../types";
-import { findLink, findMatch, pages, rawOf, textOf, vendorHit } from "./helpers";
+import { findLink, findMatch, hasSub, pages, rawOf, textOf, vendorHit } from "./helpers";
 
 const REVIEW_VENDORS = { "judge.me": "Judge.me", yotpo: "Yotpo", okendo: "Okendo", "stamped.io": "Stamped", loox: "Loox", trustpilot: "Trustpilot", "reviews.io": "REVIEWS.io", "junip": "Junip" };
 
@@ -7,6 +7,7 @@ export const ecomChecks: Check[] = [
   {
     id: "ecom.shipping_clarity", title: "Shipping cost/time visible", modules: ["ecom"], weight: 8, severity: "high",
     run: (ctx) => {
+      if (!hasSub(ctx, "product")) return null; // no product page reached: say nothing rather than invent a defect
       const t = textOf(pages(ctx, ["product"]));
       const hit = findMatch(t, /free (shipping|delivery)|ships? (in|within)|delivery (in|within)|\d+\s?-\s?\d+ (business )?days|shipping (from|on orders)/);
       return {
@@ -18,6 +19,7 @@ export const ecomChecks: Check[] = [
   {
     id: "ecom.returns", title: "Returns / guarantee visible", modules: ["ecom"], weight: 6, severity: "med",
     run: (ctx) => {
+      if (!hasSub(ctx, "product")) return null; // no product page reached: say nothing rather than invent a defect
       const t = textOf(pages(ctx, ["product"]));
       const hit = findMatch(t, /(free|easy|\d+[- ]day) returns?|money[- ]back|refund policy|hassle[- ]free|exchanges?/);
       return { pass: !!hit, metric: hit ? "found" : "not found", evidence: hit ?? "No returns/guarantee language on homepage/product page.", fix: "Put your returns window (e.g. '30-day free returns') next to Add to Cart." };
@@ -26,6 +28,7 @@ export const ecomChecks: Check[] = [
   {
     id: "ecom.reviews", title: "Product reviews / social proof", modules: ["ecom"], weight: 8, severity: "high",
     run: (ctx) => {
+      if (!hasSub(ctx, "product")) return null; // no product page reached: say nothing rather than invent a defect
       const ps = pages(ctx, ["product"]);
       const vendors = vendorHit(rawOf(ps), REVIEW_VENDORS);
       const schema = ps.some((p) => p.jsonLdTypes.some((t) => /AggregateRating|Review/.test(t)));
@@ -59,6 +62,7 @@ export const ecomChecks: Check[] = [
   {
     id: "ecom.atc_cta", title: "Clear Add-to-Cart on product page", modules: ["ecom"], weight: 5, severity: "high",
     run: (ctx) => {
+      if (!hasSub(ctx, "product")) return null; // no product page reached: say nothing rather than invent a defect
       const p = ctx.sub.product;
       if (!p) return null;
       const l = findLink([p], /add to (cart|bag|basket)|buy (it )?now|shop now|order now/i);

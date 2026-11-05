@@ -55,11 +55,32 @@ describe("other modules", () => {
     expect(r.findings.find((x) => x.checkId === "sales.demo_form_length")).toMatchObject({ pass: false, severity: "high" });
     expect(r.findings.find((x) => x.checkId === "sales.instant_booking")?.pass).toBe(false);
   });
-  it("ecom: detects review vendors and shipping copy", () => {
-    const r = evaluate(ctx("ecom", `<p>Free shipping on orders over $50. 30-day returns.</p><script src="https://cdn.judge.me/w.js"></script>`));
+  // A storefront is a homepage PLUS a product page. Testing the product checks against a homepage-only fixture is
+  // what hid a real bug: when the product page could not be opened the checks still ran against the homepage and
+  // reported "no add-to-cart, no reviews" as defects on the prospect's site.
+  const PRODUCT = `<h1>Selvedge jean</h1><p>Free shipping on orders over $50. 30-day returns.</p>
+    <button name="add">Add to cart</button><script src="https://cdn.judge.me/w.js"></script>`;
+  const storefront = () => ctx("ecom", `<a href="/products/jean">Shop</a>`, {
+    sub: { product: page(PRODUCT, "https://acme.com/products/jean") },
+  });
+  it("ecom: detects review vendors and shipping copy on a real product page", () => {
+    const r = evaluate(storefront());
     expect(r.findings.find((x) => x.checkId === "ecom.shipping_clarity")?.pass).toBe(true);
     expect(r.findings.find((x) => x.checkId === "ecom.returns")?.pass).toBe(true);
     expect(r.findings.find((x) => x.checkId === "ecom.reviews")?.metric).toContain("Judge.me");
+    expect(r.findings.find((x) => x.checkId === "ecom.atc_cta")?.pass).toBe(true);
+  });
+  it("ecom: stays silent about the product page when it could not be opened", () => {
+    // Homepage only: we never saw a product page, so we must not claim its buttons/reviews are missing.
+    const r = evaluate(ctx("ecom", `<p>Welcome to the shop.</p>`));
+    for (const id of ["ecom.shipping_clarity", "ecom.returns", "ecom.reviews", "ecom.atc_cta"])
+      expect(r.findings.find((x) => x.checkId === id), `${id} must be skipped, not failed`).toBeUndefined();
+  });
+  it("ecom: a product page that is really the homepage is not counted as a product page", () => {
+    const r = evaluate(ctx("ecom", `<p>Welcome to the shop.</p>`, {
+      sub: { product: page(`<p>Welcome to the shop.</p>`, "https://acme.com/") },
+    }));
+    expect(r.findings.find((x) => x.checkId === "ecom.atc_cta")).toBeUndefined();
   });
   it("agency: niche + quantified proof", () => {
     const r = evaluate(ctx("agency", `<title>Paid social for Shopify brands</title><h1>Growth for ecommerce</h1><p>+38% ROAS, $2.1M pipeline, 3x leads</p><a href="/case-studies">Case studies</a>`));

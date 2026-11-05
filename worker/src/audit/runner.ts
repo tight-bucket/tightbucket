@@ -64,7 +64,16 @@ export async function collect(env: Env, url: URL, module: Module, skipPsi = fals
     ...Object.values(wanted).map((u) => fetchPage(env, u!, 8000).catch(() => null)),
   ]);
   const sub: Partial<Record<SubpageKind, PageFacts>> = {};
-  Object.keys(wanted).forEach((k, i) => { const p = subs[i] as PageFacts | null; if (p?.ok) sub[k as SubpageKind] = p; });
+  // A subpage that redirected back to the homepage is NOT that subpage. Keeping it meant every check that looks
+  // at the product/pricing page silently examined the homepage twice and then reported the page's absence as a
+  // defect on the prospect's site - e.g. "no clear Add-to-Cart" for a store whose product page we never opened.
+  // A prospect reads that once and you are a spammer, so drop it and let the checks stay silent instead.
+  const pageKey = (u: string) => { try { const x = new URL(u); return `${x.hostname.replace(/^www\./, "")}${x.pathname.replace(/\/+$/, "")}`; } catch { return u; } };
+  const homeKey = pageKey(page.finalUrl);
+  Object.keys(wanted).forEach((k, i) => {
+    const p = subs[i] as PageFacts | null;
+    if (p?.ok && pageKey(p.finalUrl) !== homeKey) sub[k as SubpageKind] = p;
+  });
   const extra = extraPage && (extraPage as PageFacts).ok ? [extraPage as PageFacts] : [];
 
   return { module, url: page.finalUrl, domain, page, sub, extra, psi, dns };

@@ -7,7 +7,9 @@ const PATTERNS: Record<SubpageKind, { text: RegExp; href: RegExp }> = {
   demo: { text: /\b(book|request|get|schedule)( a)? demo\b|\btalk to sales\b|\bcontact sales\b/i, href: /\/(demo|book-a-demo|request-demo|contact-sales)\b/i },
   contact: { text: /\bcontact\b/i, href: /\/contact/i },
   cases: { text: /\b(case stud(y|ies)|our work|portfolio|results|success stories)\b/i, href: /\/(case-stud|work|portfolio|results|customers)/i },
-  product: { text: /$^/, href: /\/products?\/[^/?#]+/i },
+  // A bare /products (the catalogue index) is not a product page: requiring a real handle stopped us fetching
+  // the index, following its redirect to the homepage, and then blaming the site for what the homepage lacked.
+  product: { text: /\b(shop|buy|add to (cart|bag))\b/i, href: /\/products?\/[a-z0-9][a-z0-9._-]{2,}/i },
 };
 
 const WANT: Record<Module, SubpageKind[]> = {
