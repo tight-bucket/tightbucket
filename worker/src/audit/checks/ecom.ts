@@ -9,9 +9,12 @@ export const ecomChecks: Check[] = [
     run: (ctx) => {
       if (!hasSub(ctx, "product")) return null; // no product page reached: say nothing rather than invent a defect
       const t = textOf(pages(ctx, ["product"]));
-      const hit = findMatch(t, /free (shipping|delivery)|ships? (in|within)|delivery (in|within)|\d+\s?-\s?\d+ (business )?days|shipping (from|on orders)/);
+      // "Free UK delivery over £100" is a perfectly clear shipping promise that the old pattern missed, because it
+      // required "free" and "delivery" to be adjacent. A false "you don't state shipping" is the kind of claim that
+      // makes a prospect stop reading, so the pattern allows a few words in between.
+      const hit = findMatch(t, /free [a-z ]{0,14}(shipping|delivery)|ships? (in|within)|delivery (in|within|updates?)|dispatch(ed)? (in|within)|next[- ]day (delivery|shipping)|\d+\s?-\s?\d+ (business )?days|shipping (from|on orders|costs?)/);
       return {
-        pass: !!hit, metric: hit ? "found" : "not found on homepage/product page", evidence: hit ?? "Searched homepage and a product page for shipping cost/time.",
+        pass: !!hit, metric: hit ? "found" : "no clear shipping cost/time found", evidence: hit ?? "Searched homepage and a product page for shipping cost/time.",
         fix: "Unexpected shipping cost is the #1 cart-abandonment reason. State cost + delivery time near the price and in the header bar.",
       };
     },

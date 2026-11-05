@@ -70,6 +70,12 @@ describe("other modules", () => {
     expect(r.findings.find((x) => x.checkId === "ecom.reviews")?.metric).toContain("Judge.me");
     expect(r.findings.find((x) => x.checkId === "ecom.atc_cta")?.pass).toBe(true);
   });
+  it("ecom: accepts a shipping promise phrased in the middle, e.g. 'Free UK delivery over £100'", () => {
+    const r = evaluate(ctx("ecom", `<a href="/products/jean">Shop</a>`, {
+      sub: { product: page(`<p>Free UK delivery over £100.</p>`, "https://acme.com/products/jean") },
+    }));
+    expect(r.findings.find((x) => x.checkId === "ecom.shipping_clarity")?.pass).toBe(true);
+  });
   it("ecom: stays silent about the product page when it could not be opened", () => {
     // Homepage only: we never saw a product page, so we must not claim its buttons/reviews are missing.
     const r = evaluate(ctx("ecom", `<p>Welcome to the shop.</p>`));
