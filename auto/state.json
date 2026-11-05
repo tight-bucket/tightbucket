@@ -1,5 +1,8 @@
 {
- "used": {},
+ "used": {
+  "shipping-shown-late": 1,
+  "pricing-page-one-question": 1
+ },
  "published": [
   {
    "ts": "2026-11-05T23:49:11+00:00",
@@ -32,9 +35,75 @@
    "topic": "at://did:plc:wdg",
    "due": "",
    "ok": false
+  },
+  {
+   "ts": "2026-11-05T23:58:49+00:00",
+   "kind": "value",
+   "platform": "pinterest",
+   "topic": "shipping-shown-late",
+   "due": "2026-11-06T00:13:00Z",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/767274e59582c6168881780e7068fd5e574356fd0a8040d0b9dcd9e484467fe4.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-11-05T23:58:58+00:00",
+   "kind": "value",
+   "platform": "bsky",
+   "topic": "pricing-page-one-question",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "upload",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-11-05T23:59:00+00:00",
+   "kind": "value",
+   "platform": "nostrnote",
+   "topic": "pricing-page-one-question",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/0d077bcf4cb6e8abefbbc039e7203d0e60f397d3ce4be3c3cf2e2576e27a0a50.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-11-05T23:59:12+00:00",
+   "kind": "value",
+   "platform": "mastodon",
+   "topic": "pricing-page-one-question",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "upload",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-11-05T23:59:14+00:00",
+   "kind": "value",
+   "platform": "discord",
+   "topic": "pricing-page-one-question",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/83d34a2e79110de70cd11177ad4ce64920ed8a4c95cb3074a19ac757ee29e0f9.png",
+   "img_src": "card",
+   "img_ok": true
   }
  ],
- "channel_last": {},
+ "channel_last": {
+  "pinterest": "2026-11-05T23:58:50+00:00",
+  "bsky": "2026-11-05T23:58:58+00:00",
+  "nostrnote": "2026-11-05T23:59:00+00:00",
+  "mastodon": "2026-11-05T23:59:12+00:00",
+  "discord": "2026-11-05T23:59:14+00:00"
+ },
  "last_longform": null,
  "ledger": [],
  "reply_targets": [
@@ -49,17 +118,38 @@
   }
  },
  "pin_i": 0,
- "day_counts": {},
+ "day_counts": {
+  "2026-11-05": {
+   "pinterest": 1,
+   "bsky": 1,
+   "nostrnote": 1,
+   "mastodon": 1,
+   "discord": 1
+  }
+ },
  "runs_today": {
   "2026-10-27": 1,
-  "2026-10-28": 1
+  "2026-10-28": 1,
+  "2026-11-05": 1
  },
- "used_ts": {},
+ "used_ts": {
+  "shipping-shown-late": "2026-11-05T23:58:50+00:00",
+  "pricing-page-one-question": "2026-11-05T23:59:15+00:00"
+ },
  "llm_cb": {
   "github-models": {
    "until": 1793926164.9970675,
    "kind": "soft",
    "code": 0
+  }
+ },
+ "buffer_channels": {
+  "fa7e68ba5c424c57": {
+   "at": 1793923095,
+   "map": {
+    "mastodon": "6aed0bf2e29c69a1717792a9",
+    "pinterest": "6aed0b8fe29c69a17177837e"
+   }
   }
  }
 }

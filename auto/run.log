@@ -87,3 +87,21 @@
 {"ts": "2026-11-05T23:53:15+00:00", "ev": "llm_cb_skip", "provider": "github-models", "resume_in": 3369}
 {"ts": "2026-11-05T23:53:22+00:00", "ev": "reply_planned", "platform": "bsky", "target": "at://did:plc:wdg"}
 {"ts": "2026-11-05T23:53:23+00:00", "ev": "whop_price_check_skipped", "note": "WHOP_COMPANY_ID unset"}
+{"ts": "2026-11-05T23:58:15+00:00", "ev": "buffer_discovered", "services": ["mastodon", "pinterest"]}
+{"ts": "2026-11-05T23:58:27+00:00", "ev": "author", "provider": "custom", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "longform", "channel": "nostr30023"}
+{"ts": "2026-11-05T23:58:27+00:00", "ev": "rejected", "channel": "nostr30023", "topic": "store-leak-map", "attempt": 1, "problems": ["longform: 489 words outside 700-1700"]}
+{"ts": "2026-11-05T23:58:48+00:00", "ev": "author", "provider": "custom", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "longform", "channel": "nostr30023"}
+{"ts": "2026-11-05T23:58:48+00:00", "ev": "rejected", "channel": "nostr30023", "topic": "store-leak-map", "attempt": 2, "problems": ["nostr30023: secret-shaped string 'nsec'", "longform: 545 words outside 700-1700"]}
+{"ts": "2026-11-05T23:58:48+00:00", "ev": "job_skipped", "topic": "store-leak-map"}
+{"ts": "2026-11-05T23:58:49+00:00", "ev": "author", "provider": "custom", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "value", "channel": "pinterest"}
+{"ts": "2026-11-05T23:58:50+00:00", "ev": "published", "channel": "pinterest", "topic": "shipping-shown-late", "live": true}
+{"ts": "2026-11-05T23:58:52+00:00", "ev": "author", "provider": "custom", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "value", "channel": "bsky"}
+{"ts": "2026-11-05T23:58:55+00:00", "ev": "author", "provider": "custom", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "value", "channel": "nostrnote"}
+{"ts": "2026-11-05T23:58:57+00:00", "ev": "author", "provider": "custom", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "value", "channel": "mastodon"}
+{"ts": "2026-11-05T23:58:58+00:00", "ev": "author", "provider": "custom", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "value", "channel": "discord"}
+{"ts": "2026-11-05T23:58:58+00:00", "ev": "bsky_session", "mode": "create"}
+{"ts": "2026-11-05T23:59:00+00:00", "ev": "published", "channel": "bsky", "topic": "pricing-page-one-question", "live": true}
+{"ts": "2026-11-05T23:59:12+00:00", "ev": "published", "channel": "nostrnote", "topic": "pricing-page-one-question", "live": true}
+{"ts": "2026-11-05T23:59:14+00:00", "ev": "published", "channel": "mastodon", "topic": "pricing-page-one-question", "live": true}
+{"ts": "2026-11-05T23:59:15+00:00", "ev": "published", "channel": "discord", "topic": "pricing-page-one-question", "live": true}
+{"ts": "2026-11-05T23:59:35+00:00", "ev": "whop_price_check_skipped", "note": "WHOP_COMPANY_ID unset"}
