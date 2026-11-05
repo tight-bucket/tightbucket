@@ -279,6 +279,8 @@ export interface DeckItem {
   reportUrl: string;
   contact: { id: number; name: string | null; email: string | null; role: string | null } | null;
   leak: { title: string; metric: string; fix: string; severity: string } | null;
+  /** Up to 3 failing findings, worst first. The first is the pitch; the rest are fallbacks if it doesn't fit. */
+  findings: { title: string; metric: string; fix: string }[];
   otherFindings: number;
   email: { to: string; subject: string; body: string } | null;
   linkedin: { searchUrl: string; body: string };
@@ -325,6 +327,8 @@ export async function outreachDeck(env: Env, limit = 60, opts: { module?: Module
       reportUrl: v.reportUrl,
       contact: contact ? { id: contact.id, name: contact.name ?? null, email: contact.email ?? null, role: contact.role ?? null } : null,
       leak: { title: v.leak, metric: v.metric, fix: v.fix, severity: "high" },
+      findings: ((await loadAudit(env, v.slug))?.findings ?? []).filter((f) => !f.pass).slice(0, 3)
+        .map((f) => ({ title: f.title, metric: f.metric, fix: f.fix })),
       otherFindings: Math.max(0, (await failingCount(env, v.slug)) - 1),
       email,
       linkedin: { searchUrl: linkedinSearchUrl(v.module, v.company), body: li },

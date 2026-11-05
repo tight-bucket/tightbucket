@@ -143,10 +143,12 @@ const views = {
       ${["ecom", "saas", "sales", "agency"].map((m) => `<a class="btn alt" href="#deck?module=${m}">${m}</a>`).join("")}</div>`;
     const head = `<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:wrap">
       <div><b>Copy deck</b> <span class="small muted">${d.items.length} ready to send · ${s.reserve || 0} in the LinkedIn reserve</span>
-      <div class="small muted">Copy, paste, send from your own inbox or LinkedIn, then tap Sent. Nothing here is sent or queued by the machine, and tapping Sent stops the automatic lane from ever contacting them.</div></div></div>${filters}</div>`;
+      <div class="small muted">Copy, paste, send from your own inbox or LinkedIn, then tap Sent. Nothing here is sent or queued by the machine, and tapping Sent stops the automatic lane from ever contacting them.</div>
+      <div class="small" style="margin-top:6px;color:#B45309">Findings are measured from the page HTML, so a "not found" on a storefront that renders its buy button in JavaScript can be a false alarm. Open the report and confirm the first finding before you send it.</div></div></div>${filters}</div>`;
     if (!d.items.length) return head + `<div class="card">No prospects ready. The cron audits new companies daily; <button data-action="buildQueue">build the queue now</button> to pull audits forward.</div>`;
     return head + d.items.map((i) => {
-      const leak = i.leak ? `<div class="small"><b>${esc(i.leak.title)}</b> — ${esc(i.leak.metric)}</div><div class="small muted">Fix: ${esc(i.leak.fix)}${i.otherFindings ? ` · +${i.otherFindings} more in the report` : ""}</div>` : "";
+      const rows = (i.findings && i.findings.length ? i.findings : i.leak ? [i.leak] : []);
+      const leak = rows.length ? `<div class="small" style="margin:4px 0">${rows.map((f, n) => `${n ? '<div class="muted" style="margin-top:4px">' : "<b>"}${esc(f.title)} — ${esc(f.metric)}</div><div class="small muted">Fix: ${esc(f.fix)}</div>`).join("")}</div>${i.otherFindings ? `<div class="small muted">+${i.otherFindings} more in the report</div>` : ""}` : "";
       const mail = i.email ? `<div class="row" style="margin-top:8px;flex-wrap:wrap"><b class="small">Email</b>
           <span class="small muted">to ${esc(i.contact.name || i.contact.email)} ${esc(i.contact.email)}</span></div>
         <pre>${esc(i.email.subject)}\n\n${esc(i.email.body)}</pre>

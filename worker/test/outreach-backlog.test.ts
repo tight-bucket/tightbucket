@@ -63,6 +63,8 @@ describe("the copy deck", () => {
       expect(item.linkedin.body).not.toContain("{leak}");
       expect(item.reportUrl).toContain("/r/");
       expect(item.score).toBe(42);
+      expect(item.findings.length).toBeGreaterThan(0);
+      expect(item.findings[0].title).toBe("Product images too heavy");
     }
   });
 
