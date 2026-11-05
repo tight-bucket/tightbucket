@@ -9,7 +9,10 @@ const PATTERNS: Record<SubpageKind, { text: RegExp; href: RegExp }> = {
   cases: { text: /\b(case stud(y|ies)|our work|portfolio|results|success stories)\b/i, href: /\/(case-stud|work|portfolio|results|customers)/i },
   // A bare /products (the catalogue index) is not a product page: requiring a real handle stopped us fetching
   // the index, following its redirect to the homepage, and then blaming the site for what the homepage lacked.
-  product: { text: /\b(shop|buy|add to (cart|bag))\b/i, href: /\/products?\/[a-z0-9][a-z0-9._-]{2,}/i },
+  // href ONLY for product. Matching link text pulled in nav links that say "Shop" but point at
+  // /collections/... - a catalogue page, not a product page. We then ran the product checks against a
+  // collection and reported its lacks as defects. No text match is far better than a wrong page.
+  product: { text: /$^/, href: /\/products?\/[a-z0-9][a-z0-9._-]{2,}/i },
 };
 
 const WANT: Record<Module, SubpageKind[]> = {
