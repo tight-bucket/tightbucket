@@ -201,8 +201,8 @@ describe("lane config, warm-up and pacing", () => {
   });
   it("auto-pause rules", () => {
     expect(healthVerdict({ sent7d: 30, bounced7d: 2, negative7d: 0 })).toBeNull();
-    expect(healthVerdict({ sent7d: 30, bounced7d: 3, negative7d: 0 })).toMatch(/bounce rate/);
-    expect(healthVerdict({ sent7d: 100, bounced7d: 4, negative7d: 0 })).toMatch(/bounce rate/);
+    expect(healthVerdict({ sent7d: 30, bounced7d: 15, negative7d: 0 })).toBeNull(); // owner 2026-11-04: a wrong address is not a failure
+    expect(healthVerdict({ sent7d: 100, bounced7d: 40, negative7d: 0 })).toBeNull();
     expect(healthVerdict({ sent7d: 100, bounced7d: 3, negative7d: 0 })).toBeNull();
     expect(healthVerdict({ sent7d: 30, bounced7d: 0, negative7d: 3 })).toMatch(/opt-out/);
   });
@@ -370,7 +370,7 @@ describe("daily queue with a mailbox lane", () => {
     expect(outreachRamp(new Date("2027-03-01T00:00:00Z"))).toBe(50);
     expect(brakeReason([{ sent7d: 19, bounced7d: 5, negative7d: 5 }])).toBe("");
     expect(brakeReason([{ sent7d: 20, bounced7d: 1, negative7d: 0 }, { sent7d: 20, bounced7d: 1, negative7d: 0 }])).toBe(""); // exactly 5%: fine
-    expect(brakeReason([{ sent7d: 20, bounced7d: 2, negative7d: 0 }, { sent7d: 20, bounced7d: 1, negative7d: 0 }])).toMatch(/bounces/);
+    expect(brakeReason([{ sent7d: 20, bounced7d: 10, negative7d: 0 }, { sent7d: 20, bounced7d: 10, negative7d: 0 }])).toBe(""); // bounces never brake
     expect(brakeReason([{ sent7d: 40, bounced7d: 0, negative7d: 1 }])).toBe("");
     expect(brakeReason([{ sent7d: 40, bounced7d: 0, negative7d: 2 }])).toMatch(/stop/);
     expect(FOLLOWUPS_P).toHaveLength(2);

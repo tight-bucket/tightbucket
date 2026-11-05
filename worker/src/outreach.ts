@@ -73,7 +73,8 @@ export function outreachRamp(now = new Date(), start = "2026-11-05"): number {
 export function brakeReason(h: { sent7d: number; bounced7d: number; negative7d: number }[]): string {
   const sent = h.reduce((n, x) => n + x.sent7d, 0), bounced = h.reduce((n, x) => n + x.bounced7d, 0), neg = h.reduce((n, x) => n + x.negative7d, 0);
   if (sent < 20) return "";
-  if (bounced / sent > 0.05) return `brake: ${bounced} bounces in ${sent} sends this week (over 5%)`;
+  // owner 2026-11-04: a wrong address or missing domain is not a failure; it never brakes or pauses outreach (bounced kept for reporting)
+  void bounced;
   if (neg / sent > 0.03) return `brake: ${neg} stop/no replies in ${sent} sends this week (over 3%)`;
   return "";
 }

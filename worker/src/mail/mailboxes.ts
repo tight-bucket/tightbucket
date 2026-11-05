@@ -151,8 +151,7 @@ export async function laneHealth(env: Env): Promise<LaneHealth[]> {
 /** Auto-pause rule for a lane. Pure (unit-tested). */
 export function healthVerdict(h: Pick<LaneHealth, "sent7d" | "bounced7d" | "negative7d">): string | null {
   const rate = (n: number) => (h.sent7d ? n / h.sent7d : 0);
-  if (h.bounced7d >= 3 && (rate(h.bounced7d) > 0.05 || (h.sent7d >= 40 && rate(h.bounced7d) > 0.03)))
-    return `bounce rate ${(rate(h.bounced7d) * 100).toFixed(1)}% (${h.bounced7d}/${h.sent7d}, 7 days): check the contact sources`;
+  // owner 2026-11-04: a wrong address or missing domain is not a failure; it never brakes or pauses outreach
   if (h.negative7d >= 3 && rate(h.negative7d) > 0.08)
     return `opt-out rate ${(rate(h.negative7d) * 100).toFixed(1)}% (${h.negative7d}/${h.sent7d}, 7 days): the message or targeting is off`;
   return null;
