@@ -1,16 +1,65 @@
 {
  "used": {},
- "published": [],
+ "published": [
+  {
+   "ts": "2026-11-05T23:49:11+00:00",
+   "kind": "reply",
+   "platform": "bsky",
+   "topic": "at://did:plc:xsv",
+   "due": "",
+   "ok": false
+  },
+  {
+   "ts": "2026-11-05T23:49:24+00:00",
+   "kind": "reply",
+   "platform": "bsky",
+   "topic": "at://did:plc:psn",
+   "due": "",
+   "ok": false
+  },
+  {
+   "ts": "2026-11-05T23:51:31+00:00",
+   "kind": "reply",
+   "platform": "bsky",
+   "topic": "at://did:plc:iuz",
+   "due": "",
+   "ok": false
+  },
+  {
+   "ts": "2026-11-05T23:53:22+00:00",
+   "kind": "reply",
+   "platform": "bsky",
+   "topic": "at://did:plc:wdg",
+   "due": "",
+   "ok": false
+  }
+ ],
  "channel_last": {},
  "last_longform": null,
  "ledger": [],
- "reply_targets": [],
- "reply_day": {},
+ "reply_targets": [
+  "at://did:plc:xsvbhvjqnwv3xowzdibmndba/app.bsky.feed.post/3mywoi7ilrp25",
+  "at://did:plc:psnbmbisgl7www5svrm3k5jn/app.bsky.feed.post/3myub7exbhc24",
+  "at://did:plc:iuzy56su6hdpp6dbndt4zvd5/app.bsky.feed.post/3mlqebc2b4c2k",
+  "at://did:plc:wdg3abq6z6wltrnjuyasp5g3/app.bsky.feed.post/3mykbv7nfdd26"
+ ],
+ "reply_day": {
+  "2026-11-05": {
+   "bsky": 4
+  }
+ },
  "pin_i": 0,
  "day_counts": {},
  "runs_today": {
   "2026-10-27": 1,
   "2026-10-28": 1
  },
- "used_ts": {}
+ "used_ts": {},
+ "llm_cb": {
+  "github-models": {
+   "until": 1793926164.9970675,
+   "kind": "soft",
+   "code": 0
+  }
+ }
 }

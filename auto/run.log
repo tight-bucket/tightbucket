@@ -1,2 +1,89 @@
 {"ts": "2026-10-27T21:38:51+00:00", "ev": "whop_price_check_skipped", "note": "WHOP_COMPANY_ID unset"}
 {"ts": "2026-10-28T11:29:41+00:00", "ev": "whop_price_check_skipped", "note": "WHOP_COMPANY_ID unset"}
+{"ts": "2026-11-05T23:47:35+00:00", "ev": "buffer_discovered", "services": ["mastodon", "pinterest"]}
+{"ts": "2026-11-05T23:47:35+00:00", "ev": "llm_cb_soft", "provider": "github-models", "fails": 1, "err": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"}
+{"ts": "2026-11-05T23:47:35+00:00", "ev": "author_down_to_keyless", "attempts": "github-models/openai/gpt-4o-mini: JSONDecodeError: Expecting value: line 1 column 1 (char 0) | github-models/openai/gpt-4o: JSONDecodeError: Expecting value: line 1 column 1 (char 0)"}
+{"ts": "2026-11-05T23:48:03+00:00", "ev": "rejected", "channel": "nostr30023", "topic": "store-leak-map", "attempt": 1, "problems": ["longform: 528 words outside 700-1700"]}
+{"ts": "2026-11-05T23:48:03+00:00", "ev": "llm_cb_soft", "provider": "github-models", "fails": 2, "err": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"}
+{"ts": "2026-11-05T23:48:03+00:00", "ev": "author_down_to_keyless", "attempts": "github-models/openai/gpt-4o-mini: JSONDecodeError: Expecting value: line 1 column 1 (char 0) | github-models/openai/gpt-4o: JSONDecodeError: Expecting value: line 1 column 1 (char 0)"}
+{"ts": "2026-11-05T23:48:04+00:00", "ev": "llm_error", "channel": "nostr30023", "topic": "store-leak-map", "err": "<HTTPError 402: 'Payment Required'>"}
+{"ts": "2026-11-05T23:48:04+00:00", "ev": "job_skipped", "topic": "store-leak-map"}
+{"ts": "2026-11-05T23:48:04+00:00", "ev": "llm_cb", "provider": "github-models", "kind": "soft", "held": 3600, "code": 0}
+{"ts": "2026-11-05T23:48:04+00:00", "ev": "author_down_to_keyless", "attempts": "github-models/openai/gpt-4o-mini: JSONDecodeError: Expecting value: line 1 column 1 (char 0) | github-models/openai/gpt-4o: JSONDecodeError: Expecting value: line 1 column 1 (char 0)"}
+{"ts": "2026-11-05T23:48:04+00:00", "ev": "llm_error", "channel": "pinterest", "topic": "shipping-shown-late", "err": "<HTTPError 402: 'Payment Required'>"}
+{"ts": "2026-11-05T23:48:04+00:00", "ev": "job_skipped", "topic": "shipping-shown-late"}
+{"ts": "2026-11-05T23:48:04+00:00", "ev": "llm_cb_skip", "provider": "github-models", "resume_in": 3599}
+{"ts": "2026-11-05T23:48:05+00:00", "ev": "llm_error", "channel": "bsky", "topic": "pricing-page-one-question", "err": "<HTTPError 402: 'Payment Required'>"}
+{"ts": "2026-11-05T23:48:05+00:00", "ev": "llm_cb_skip", "provider": "github-models", "resume_in": 3599}
+{"ts": "2026-11-05T23:48:05+00:00", "ev": "llm_error", "channel": "nostrnote", "topic": "pricing-page-one-question", "err": "<HTTPError 402: 'Payment Required'>"}
+{"ts": "2026-11-05T23:48:05+00:00", "ev": "llm_cb_skip", "provider": "github-models", "resume_in": 3599}
+{"ts": "2026-11-05T23:48:05+00:00", "ev": "llm_error", "channel": "mastodon", "topic": "pricing-page-one-question", "err": "<HTTPError 402: 'Payment Required'>"}
+{"ts": "2026-11-05T23:48:05+00:00", "ev": "llm_cb_skip", "provider": "github-models", "resume_in": 3598}
+{"ts": "2026-11-05T23:48:06+00:00", "ev": "llm_error", "channel": "discord", "topic": "pricing-page-one-question", "err": "<HTTPError 402: 'Payment Required'>"}
+{"ts": "2026-11-05T23:48:06+00:00", "ev": "job_skipped", "topic": "pricing-page-one-question"}
+{"ts": "2026-11-05T23:48:24+00:00", "ev": "llm_cb_soft", "provider": "github-models", "fails": 1, "err": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"}
+{"ts": "2026-11-05T23:48:24+00:00", "ev": "author_down_to_keyless", "attempts": "github-models/openai/gpt-4o-mini: JSONDecodeError: Expecting value: line 1 column 1 (char 0) | github-models/openai/gpt-4o: JSONDecodeError: Expecting value: line 1 column 1 (char 0)"}
+{"ts": "2026-11-05T23:49:11+00:00", "ev": "reply_planned", "platform": "bsky", "target": "at://did:plc:xsv"}
+{"ts": "2026-11-05T23:49:12+00:00", "ev": "llm_cb_soft", "provider": "github-models", "fails": 2, "err": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"}
+{"ts": "2026-11-05T23:49:12+00:00", "ev": "author_down_to_keyless", "attempts": "github-models/openai/gpt-4o-mini: JSONDecodeError: Expecting value: line 1 column 1 (char 0) | github-models/openai/gpt-4o: JSONDecodeError: Expecting value: line 1 column 1 (char 0)"}
+{"ts": "2026-11-05T23:49:24+00:00", "ev": "reply_planned", "platform": "bsky", "target": "at://did:plc:psn"}
+{"ts": "2026-11-05T23:49:24+00:00", "ev": "llm_cb", "provider": "github-models", "kind": "soft", "held": 3600, "code": 0}
+{"ts": "2026-11-05T23:49:24+00:00", "ev": "author_down_to_keyless", "attempts": "github-models/openai/gpt-4o-mini: JSONDecodeError: Expecting value: line 1 column 1 (char 0) | github-models/openai/gpt-4o: JSONDecodeError: Expecting value: line 1 column 1 (char 0)"}
+{"ts": "2026-11-05T23:49:25+00:00", "ev": "llm_error", "channel": "bsky", "topic": "reply-at://did:plc", "err": "<HTTPError 402: 'Payment Required'>"}
+{"ts": "2026-11-05T23:49:25+00:00", "ev": "llm_cb_skip", "provider": "github-models", "resume_in": 3599}
+{"ts": "2026-11-05T23:49:25+00:00", "ev": "llm_error", "channel": "bsky", "topic": "reply-at://did:plc", "err": "<HTTPError 402: 'Payment Required'>"}
+{"ts": "2026-11-05T23:49:25+00:00", "ev": "llm_cb_skip", "provider": "github-models", "resume_in": 3599}
+{"ts": "2026-11-05T23:49:25+00:00", "ev": "llm_error", "channel": "bsky", "topic": "reply-at://did:plc", "err": "<HTTPError 402: 'Payment Required'>"}
+{"ts": "2026-11-05T23:49:25+00:00", "ev": "llm_cb_skip", "provider": "github-models", "resume_in": 3599}
+{"ts": "2026-11-05T23:49:26+00:00", "ev": "llm_error", "channel": "bsky", "topic": "reply-at://did:plc", "err": "<HTTPError 402: 'Payment Required'>"}
+{"ts": "2026-11-05T23:49:26+00:00", "ev": "llm_cb_skip", "provider": "github-models", "resume_in": 3598}
+{"ts": "2026-11-05T23:49:26+00:00", "ev": "llm_error", "channel": "bsky", "topic": "reply-at://did:plc", "err": "<HTTPError 402: 'Payment Required'>"}
+{"ts": "2026-11-05T23:49:26+00:00", "ev": "llm_cb_skip", "provider": "github-models", "resume_in": 3598}
+{"ts": "2026-11-05T23:49:26+00:00", "ev": "llm_error", "channel": "bsky", "topic": "reply-at://did:plc", "err": "<HTTPError 402: 'Payment Required'>"}
+{"ts": "2026-11-05T23:49:26+00:00", "ev": "llm_cb_skip", "provider": "github-models", "resume_in": 3598}
+{"ts": "2026-11-05T23:49:27+00:00", "ev": "llm_error", "channel": "bsky", "topic": "reply-at://did:plc", "err": "<HTTPError 402: 'Payment Required'>"}
+{"ts": "2026-11-05T23:49:27+00:00", "ev": "llm_cb_skip", "provider": "github-models", "resume_in": 3597}
+{"ts": "2026-11-05T23:49:27+00:00", "ev": "llm_error", "channel": "bsky", "topic": "reply-at://did:plc", "err": "<HTTPError 402: 'Payment Required'>"}
+{"ts": "2026-11-05T23:49:27+00:00", "ev": "llm_cb_skip", "provider": "github-models", "resume_in": 3597}
+{"ts": "2026-11-05T23:49:27+00:00", "ev": "llm_error", "channel": "bsky", "topic": "reply-at://did:plc", "err": "<HTTPError 402: 'Payment Required'>"}
+{"ts": "2026-11-05T23:49:27+00:00", "ev": "llm_cb_skip", "provider": "github-models", "resume_in": 3597}
+{"ts": "2026-11-05T23:49:27+00:00", "ev": "llm_error", "channel": "bsky", "topic": "reply-at://did:plc", "err": "<HTTPError 402: 'Payment Required'>"}
+{"ts": "2026-11-05T23:49:27+00:00", "ev": "llm_cb_skip", "provider": "github-models", "resume_in": 3597}
+{"ts": "2026-11-05T23:49:28+00:00", "ev": "llm_error", "channel": "bsky", "topic": "reply-at://did:plc", "err": "<HTTPError 402: 'Payment Required'>"}
+{"ts": "2026-11-05T23:49:28+00:00", "ev": "llm_cb_skip", "provider": "github-models", "resume_in": 3596}
+{"ts": "2026-11-05T23:49:28+00:00", "ev": "llm_error", "channel": "bsky", "topic": "reply-at://did:plc", "err": "<HTTPError 402: 'Payment Required'>"}
+{"ts": "2026-11-05T23:49:28+00:00", "ev": "llm_cb_skip", "provider": "github-models", "resume_in": 3596}
+{"ts": "2026-11-05T23:49:28+00:00", "ev": "llm_error", "channel": "bsky", "topic": "reply-at://did:plc", "err": "<HTTPError 402: 'Payment Required'>"}
+{"ts": "2026-11-05T23:49:28+00:00", "ev": "llm_cb_skip", "provider": "github-models", "resume_in": 3596}
+{"ts": "2026-11-05T23:49:29+00:00", "ev": "llm_error", "channel": "bsky", "topic": "reply-at://did:plc", "err": "<HTTPError 402: 'Payment Required'>"}
+{"ts": "2026-11-05T23:49:29+00:00", "ev": "llm_cb_skip", "provider": "github-models", "resume_in": 3595}
+{"ts": "2026-11-05T23:51:09+00:00", "ev": "llm_error", "channel": "bsky", "topic": "reply-at://did:plc", "err": "TimeoutError('The read operation timed out')"}
+{"ts": "2026-11-05T23:51:09+00:00", "ev": "llm_cb_skip", "provider": "github-models", "resume_in": 3495}
+{"ts": "2026-11-05T23:51:31+00:00", "ev": "reply_planned", "platform": "bsky", "target": "at://did:plc:iuz"}
+{"ts": "2026-11-05T23:51:31+00:00", "ev": "llm_cb_skip", "provider": "github-models", "resume_in": 3473}
+{"ts": "2026-11-05T23:51:32+00:00", "ev": "llm_error", "channel": "bsky", "topic": "reply-at://did:plc", "err": "<HTTPError 402: 'Payment Required'>"}
+{"ts": "2026-11-05T23:51:32+00:00", "ev": "llm_cb_skip", "provider": "github-models", "resume_in": 3472}
+{"ts": "2026-11-05T23:51:32+00:00", "ev": "llm_error", "channel": "bsky", "topic": "reply-at://did:plc", "err": "<HTTPError 402: 'Payment Required'>"}
+{"ts": "2026-11-05T23:51:32+00:00", "ev": "llm_cb_skip", "provider": "github-models", "resume_in": 3472}
+{"ts": "2026-11-05T23:51:32+00:00", "ev": "llm_error", "channel": "bsky", "topic": "reply-at://did:plc", "err": "<HTTPError 402: 'Payment Required'>"}
+{"ts": "2026-11-05T23:51:32+00:00", "ev": "llm_cb_skip", "provider": "github-models", "resume_in": 3472}
+{"ts": "2026-11-05T23:51:32+00:00", "ev": "llm_error", "channel": "bsky", "topic": "reply-at://did:plc", "err": "<HTTPError 402: 'Payment Required'>"}
+{"ts": "2026-11-05T23:51:32+00:00", "ev": "llm_cb_skip", "provider": "github-models", "resume_in": 3472}
+{"ts": "2026-11-05T23:51:33+00:00", "ev": "llm_error", "channel": "bsky", "topic": "reply-at://did:plc", "err": "<HTTPError 402: 'Payment Required'>"}
+{"ts": "2026-11-05T23:51:33+00:00", "ev": "llm_cb_skip", "provider": "github-models", "resume_in": 3471}
+{"ts": "2026-11-05T23:51:33+00:00", "ev": "llm_error", "channel": "bsky", "topic": "reply-at://did:plc", "err": "<HTTPError 402: 'Payment Required'>"}
+{"ts": "2026-11-05T23:51:33+00:00", "ev": "llm_cb_skip", "provider": "github-models", "resume_in": 3471}
+{"ts": "2026-11-05T23:51:33+00:00", "ev": "llm_error", "channel": "bsky", "topic": "reply-at://did:plc", "err": "<HTTPError 402: 'Payment Required'>"}
+{"ts": "2026-11-05T23:51:33+00:00", "ev": "llm_cb_skip", "provider": "github-models", "resume_in": 3471}
+{"ts": "2026-11-05T23:51:34+00:00", "ev": "llm_error", "channel": "bsky", "topic": "reply-at://did:plc", "err": "<HTTPError 402: 'Payment Required'>"}
+{"ts": "2026-11-05T23:51:34+00:00", "ev": "llm_cb_skip", "provider": "github-models", "resume_in": 3470}
+{"ts": "2026-11-05T23:51:34+00:00", "ev": "llm_error", "channel": "bsky", "topic": "reply-at://did:plc", "err": "<HTTPError 402: 'Payment Required'>"}
+{"ts": "2026-11-05T23:51:34+00:00", "ev": "llm_cb_skip", "provider": "github-models", "resume_in": 3470}
+{"ts": "2026-11-05T23:51:34+00:00", "ev": "llm_error", "channel": "bsky", "topic": "reply-at://did:plc", "err": "<HTTPError 402: 'Payment Required'>"}
+{"ts": "2026-11-05T23:51:34+00:00", "ev": "llm_cb_skip", "provider": "github-models", "resume_in": 3470}
+{"ts": "2026-11-05T23:51:34+00:00", "ev": "llm_error", "channel": "bsky", "topic": "reply-at://did:plc", "err": "<HTTPError 402: 'Payment Required'>"}
+{"ts": "2026-11-05T23:51:34+00:00", "ev": "llm_cb_skip", "provider": "github-models", "resume_in": 3470}
+{"ts": "2026-11-05T23:53:15+00:00", "ev": "llm_error", "channel": "bsky", "topic": "reply-at://did:plc", "err": "TimeoutError('The read operation timed out')"}
+{"ts": "2026-11-05T23:53:15+00:00", "ev": "llm_cb_skip", "provider": "github-models", "resume_in": 3369}
+{"ts": "2026-11-05T23:53:22+00:00", "ev": "reply_planned", "platform": "bsky", "target": "at://did:plc:wdg"}
+{"ts": "2026-11-05T23:53:23+00:00", "ev": "whop_price_check_skipped", "note": "WHOP_COMPANY_ID unset"}
