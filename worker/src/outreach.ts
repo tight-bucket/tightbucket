@@ -164,6 +164,14 @@ export async function coldBlocker(env: Env): Promise<string> {
 
 export async function buildDailyQueue(env: Env, now = new Date()) {
   const liCap = Number((await getSetting(env, "linkedin_daily_cap")) || 15);
+  // LinkedIn is a MANUAL channel: the cockpit hands you a search URL and a message to paste. Each weekday used to
+  // queue up to `liCap` more and nothing ever aged them out, so the backlog grew ~15/day without limit (72 queued,
+  // growing, while the daily digest nagged "46 touches due" — work that was never going to be done). Only top the
+  // backlog up to a level one person can actually clear; the cap is a setting so it can be raised on purpose.
+  const liBacklogCap = Number((await getSetting(env, "linkedin_backlog_cap")) || 25);
+  const liOutstanding = (await first<{ n: number }>(env,
+    "SELECT COUNT(*) AS n FROM touches WHERE channel = 'linkedin' AND status = 'queued'"))?.n ?? 0;
+  const liBudget = Math.min(liCap, Math.max(0, liBacklogCap - liOutstanding));
   const weekday = now.getUTCDay() !== 0 && now.getUTCDay() !== 6;
   const blocker = await coldBlocker(env);
   // owner 2026-11-04: follow-ups are owed to people already written to, so they go first; first touches get what is left
@@ -208,7 +216,7 @@ export async function buildDailyQueue(env: Env, now = new Date()) {
       if (!qid && touch) await run(env, "UPDATE touches SET status = 'skipped' WHERE id = ?", touch.id);
       await run(env, "UPDATE companies SET status = 'contacted', updated_at = datetime('now') WHERE id = ?", c.id);
       if (qid) { cold++; lane.room--; perLane[lane.id] = (perLane[lane.id] ?? 0) + 1; } // a suppressed address doesn't use up room
-    } else if (li < liCap) {
+    } else if (li < liBudget) {
       const variant = variantFor("linkedin_msg_v1", c.id) as "A" | "B";
       await run(env, "INSERT INTO touches (company_id, channel, step, variant, audit_slug, body, status, queued_for) VALUES (?, 'linkedin', 1, ?, ?, ?, 'queued', ?)",
         c.id, variant, v.slug, fill(LINKEDIN_MSG[variant], { ...v, firstName: "{firstName}" }), today());
