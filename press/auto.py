@@ -80,7 +80,7 @@ LINKS = {"landing": _F["site"] + "/",
 RAIL_CODE = {"x": "x", "linkedin": "l", "pinterest": "p", "bsky": "b", "nostrnote": "n", "nostr30023": "a",
              "devto": "d", "whop_public": "w", "whop_private": "m",
              "telegram": "t", "facebook": "f", "instagram": "v", "threads": "h",
-             "youtube": "y", "tiktok": "k", "gbp": "g", "mastodon": "u", "discord": "c"}
+             "youtube": "y", "tiktok": "k", "gbp": "g", "mastodon": "u", "discord": "c", "tumblr": "r"}
 # destination name -> the Worker's /go/<key> (worker/src/api/public.ts goRedirect targets)
 TARGET_CODE = {"landing": "home", "funnel": "home", "ecom": "store", "saas": "saas", "sales": "pipeline",
                "agency": "agencyaudit", "tools": "tools", "dmarc": "dmarc", "pricing": "pricing",
@@ -94,12 +94,12 @@ AUDIENCES = ("ecom", "saas", "sales", "agency")
 OPERATOR_RAILS = ("linkedin", "whop_private", "whop_public")
 SEEKER_RAILS = ("x", "pinterest", "bsky", "nostrnote", "devto",
                 "telegram", "facebook", "instagram", "threads",
-                "youtube", "tiktok", "gbp", "mastodon", "discord")
+                "youtube", "tiktok", "gbp", "mastodon", "discord", "tumblr")
 AUDIENCE_RAILS = {   # value-post routing: which audience's topics a rail draws first
     "sales": ("linkedin", "whop_private", "x", "bsky", "mastodon", "nostrnote"),
     "saas": ("devto", "x", "bsky", "linkedin", "mastodon", "discord", "nostrnote", "telegram"),
-    "agency": ("linkedin", "whop_public", "facebook", "threads", "x", "bsky"),
-    "ecom": ("pinterest", "instagram", "facebook", "tiktok", "youtube", "threads", "gbp", "telegram"),
+    "agency": ("linkedin", "whop_public", "facebook", "threads", "x", "bsky", "tumblr"),
+    "ecom": ("pinterest", "instagram", "facebook", "tiktok", "youtube", "threads", "gbp", "telegram", "tumblr"),
 }
 POINTER_RAILS = ("linkedin", "whop_public", "whop_private")   # value posts here end with one soft pointer
 POINTER = {
@@ -127,7 +127,8 @@ AUDIENCE_BRIEF = {
 LIMITS = {"x": 280, "linkedin": 1200, "pinterest": 450, "bsky": 300, "whop_public": 1800,
           "whop_private": 1800, "devto": 2500, "nostrnote": 300, "nostr": 300,   # devto: SHORT articles now too (owner 2026-10-01)
           "telegram": 3000, "facebook": 800, "instagram": 800, "threads": 450,
-          "youtube": 900, "tiktok": 400, "gbp": 750, "mastodon": 300, "discord": 1800}
+          "youtube": 900, "tiktok": 400, "gbp": 750, "mastodon": 300, "discord": 1800,
+          "tumblr": 1500}
 # nostrnote restored 2026-10-01: the devto edit dropped its cap and every authoring call on the
 # rail raised KeyError('nostrnote') for two days - llm_error quietly, zero posts, no alert.
 # tests/test_limits.py now pins: every planned rail carries a limit; the dry-rail witness
@@ -246,6 +247,8 @@ def _rail_armed(ch: str) -> bool:
         return bool(os.environ.get("TB_MASTODON_TOKEN", "").strip())
     if ch == "discord":
         return bool(os.environ.get("TB_DISCORD_PRESS_WEBHOOK", "").strip())
+    if ch == "tumblr":   # OAuth 1.0a: the app's consumer pair plus the blog owner's token pair (press/oauth1.py)
+        return all(os.environ.get(k, "").strip() for k in TUMBLR_KEYS)
     if ch == "whop_private":
         # 2026-10-27 (audit F10): with no explicit target the rail auto-discovered, failed auth /
         # found no channel on every slot and burned value topics. Plan it only once the owner
@@ -315,7 +318,7 @@ PIN_VALUE_FRAME = (
 GAP_LONGFORM_DAYS = 7
 VALUE_PLATFORMS = ("x", "linkedin", "pinterest", "bsky", "nostrnote", "devto",
                  "whop_private", "telegram", "facebook", "instagram", "threads",
-                 "youtube", "tiktok", "gbp", "mastodon", "discord") + SELLER_RAILS
+                 "youtube", "tiktok", "gbp", "mastodon", "discord", "tumblr") + SELLER_RAILS
 BUFFER_KEY = {"x": "twitter"}           # autopilot rail name -> Buffer service name
 
 
@@ -640,7 +643,7 @@ def take_video(st: dict, ch: str) -> dict | None:
 
 
 KIT_FMT_FALLBACK = {
-    "nostrnote": "bsky", "whop_private": "whop_public", "mastodon": "bsky", "discord": "telegram",
+    "nostrnote": "bsky", "whop_private": "whop_public", "mastodon": "bsky", "discord": "telegram", "tumblr": "facebook",
     "instagram": "facebook", "threads": "x", "youtube": "linkedin", "tiktok": "x", "gbp": "facebook",
 }
 
@@ -1231,7 +1234,7 @@ def _recent(st: dict, tid: str, days: int = 28) -> bool:
 
 URL_RAILS = (
     "x", "linkedin", "pinterest", "facebook", "instagram", "threads", "youtube", "tiktok", "gbp",
-    "devto", "nostr30023", "nostrnote", "whop_public", "whop_private", "telegram", "discord",
+    "devto", "nostr30023", "nostrnote", "whop_public", "whop_private", "telegram", "discord", "tumblr",
 ) + tuple(r for r in SELLER_RAILS if rail_family(r) in BUFFER_FAMILIES)
 BYTE_RAILS = ("bsky", "mastodon")                                                 # upload the bytes
 IMG_FALLBACK = {"wide": facts.site_url() + "/promo/og-default-1200x630.jpg",
@@ -1591,6 +1594,62 @@ def pub_discord(text: str, img: dict | None = None) -> bool:
         log("publish_error", platform="discord", err=str(d)[:160])
     if img is not None and not url:
         img["attached"] = False
+    return ok
+
+
+TUMBLR_KEYS = ("TB_TUMBLR_CONSUMER_KEY", "TB_TUMBLR_CONSUMER_SECRET", "TB_TUMBLR_TOKEN", "TB_TUMBLR_TOKEN_SECRET")
+# Tumblr search reads the title, the text and the tags; the first five tags carry the tag pages (owner 2026-11-05:
+# every platform in its own language and findable in its own search).
+TUMBLR_TAGS = {
+    "ecom": ["ecommerce", "online store", "shopify", "conversion rate", "small business", "checkout", "store owner", "tightbucket"],
+    "saas": ["saas", "startup", "growth", "conversion rate", "onboarding", "pricing page", "founders", "tightbucket"],
+    "sales": ["sales", "cold email", "email deliverability", "b2b", "lead generation", "dmarc", "outbound", "tightbucket"],
+    "agency": ["marketing agency", "cro", "web design", "client reporting", "agency life", "conversion rate", "small business", "tightbucket"],
+}
+
+
+def tumblr_tags(text: str, audience: str) -> list[str]:
+    """The post's own hashtags first (they are what the author chose), then the audience's search terms; max 30."""
+    own = [h.lower() for h in re.findall(r"(?<!\w)#([A-Za-z][A-Za-z0-9_]{1,40})", text)]
+    out: list[str] = []
+    for t in own + TUMBLR_TAGS.get(audience, TUMBLR_TAGS[DEFAULT_AUDIENCE]):
+        if t not in out:
+            out.append(t)
+    return out[:30]
+
+
+def pub_tumblr(text: str, img: dict | None = None, title: str = "", audience: str = "") -> bool:
+    """A titled text post on the company blog (TB_TUMBLR_BLOG, default tightbucket), card image on top, tags for
+    Tumblr search. OAuth 1.0a with the blog owner's token (press/oauth1.py)."""
+    import oauth1  # noqa: PLC0415  (stdlib only; kept out of the import path of every other rail)
+    if not all(os.environ.get(k, "").strip() for k in TUMBLR_KEYS):
+        log("skip_no_key", platform="tumblr")
+        return False
+    blog = os.environ.get("TB_TUMBLR_BLOG", "").strip() or "tightbucket"
+    url = f"https://api.tumblr.com/v2/blog/{blog}.tumblr.com/post"
+    esc = lambda v: (str(v).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;"))
+    pic = f'<p><img src="{esc(img["url"])}" alt="{esc(img.get("alt") or title or "TightBucket")}"></p>' if (img or {}).get("url") else ""
+    paras = "".join(f"<p>{esc(p).replace(chr(10), '<br>')}</p>" for p in re.split(r"\n\s*\n", text.strip()) if p.strip())
+    paras = re.sub(r"(https?://[^\s<]+)", r'<a href="\1">\1</a>', paras)
+    form = {"type": "text", "format": "html", "title": (title or text.split("\n", 1)[0])[:140], "body": pic + paras,
+            "tags": ",".join(tumblr_tags(text, audience))}
+    h = oauth1.auth_header("POST", url, form, *(os.environ[k].strip() for k in TUMBLR_KEYS))
+    req = urllib.request.Request(url, data=urllib.parse.urlencode(form).encode(), method="POST",
+                                 headers={"Authorization": h, "Content-Type": "application/x-www-form-urlencoded", "User-Agent": UA})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            d = json.loads(r.read() or b"{}")
+            ok = r.status in (200, 201) and bool((d.get("response") or {}).get("id") or (d.get("response") or {}).get("id_string"))
+    except urllib.error.HTTPError as e:
+        log("publish_error", platform="tumblr", err=f"{e.code} {e.read()[:160]!r}")
+        return False
+    except Exception as e:  # noqa: BLE001
+        log("publish_error", platform="tumblr", err=repr(e)[:160])
+        return False
+    if img is not None:
+        img["attached"] = bool(pic) and ok
+    if not ok:
+        log("publish_error", platform="tumblr", err=str(d)[:160])
     return ok
 
 
@@ -2015,6 +2074,8 @@ def publish(st: dict, job: dict, texts: dict[str, str], live: bool, draft_longfo
                     rec["ok"] = pub_mastodon(text, img)
                 elif ch == "discord":
                     rec["ok"] = pub_discord(text, img)
+                elif ch == "tumblr":
+                    rec["ok"] = pub_tumblr(text, img, t.get("title", ""), t.get("audience", ""))
                 elif ch == "devto":
                     rec["ref"] = pub_devto(t["title"], text, t.get("tags", ""), not draft_longform, img)
                     rec["ok"] = bool(rec["ref"])
@@ -2195,7 +2256,7 @@ def rail_alerts(st: dict, fail_today: int = 3, dry_hours: int = 48) -> list[str]
               and (t0 - datetime.fromisoformat(p["ts"])) <= timedelta(hours=dry_hours)]
     out = []
     for rail in sorted({p["platform"] for p in recent}):
-        if rail_family(rail) in BUFFER_FAMILIES + ("bsky", "telegram", "mastodon", "discord") and not _rail_armed(rail):
+        if rail_family(rail) in BUFFER_FAMILIES + ("bsky", "telegram", "mastodon", "discord", "tumblr") and not _rail_armed(rail):
             continue          # an unprovisioned rail cannot fail: historical records from
             # the pre-arm-gate fall-through days must not alarm forever (x_b/bsky_b)
         mine = [p for p in recent if p["platform"] == rail]

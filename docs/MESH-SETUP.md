@@ -65,6 +65,7 @@ Extra keys for some channels:
 | Facebook Page (direct, instead of Buffer B) | A Page access token | `TB_FB_PAGE_TOKEN`, `TB_FB_PAGE_ID` |
 | Mastodon | Account on an instance; Preferences → Development → new app with `write:statuses` | `TB_MASTODON_TOKEN`, `TB_MASTODON_INSTANCE` (e.g. `https://mastodon.social`) |
 | Discord | A server channel, then Integrations → Webhooks | `TB_DISCORD_PRESS_WEBHOOK` |
+| Tumblr (blog `tightbucket`) | An app at tumblr.com/oauth/apps, then one approval: `python3 press/oauth1.py tumblr-start <state-file>`, open the link while logged in as the blog owner, press Allow, and pass the address Tumblr sends you to `tumblr-finish` | `TB_TUMBLR_CONSUMER_KEY`, `TB_TUMBLR_CONSUMER_SECRET`, `TB_TUMBLR_TOKEN`, `TB_TUMBLR_TOKEN_SECRET` (optional `TB_TUMBLR_BLOG`) |
 
 ## 3. Replies (optional)
 

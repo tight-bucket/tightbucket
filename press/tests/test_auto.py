@@ -367,7 +367,7 @@ def test_cadence_readable_and_topic_cap(auto):
     # owner directive 2026-09-30 (supersedes the 09-27 ceiling): 3/day/platform/persona,
     # 2 value + 1 promo; whop forums stay at 1 (thread-flooding risks the money account)
     # 2026-10-13+: +telegram 3 +facebook 2 +mastodon 3 +discord 3 +instagram 3 +threads 3 +youtube 2 +tiktok 3 +gbp 2 = 44
-    assert sum(cad[p]["per_day"] for p in own) == 44   # incl devto + 3-Buffer-account rails
+    assert sum(cad[p]["per_day"] for p in own) == 45   # incl devto + 3-Buffer-account rails + tumblr x1
     for r in auto.SELLER_RAILS:
         if r in cad:
             assert cad[r]["per_day"] == 3
