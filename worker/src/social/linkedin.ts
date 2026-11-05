@@ -45,15 +45,25 @@ export async function postToLinkedIn(env: Env, text: string): Promise<string> {
   let token: string;
   try { token = await decryptString(env.APP_SECRET, blob); }
   catch { throw new Error("Stored LinkedIn token is unreadable (APP_SECRET changed). Reconnect LinkedIn in Health."); }
-  const res = await fetch("https://api.linkedin.com/v2/ugcPosts", {
+  // /v2/ugcPosts is the retired surface. The current Posts API is POST /rest/posts and REQUIRES a
+  // Linkedin-Version: YYYYMM header (omitting it fails the call). Link visibility moved from the nested
+  // specificContent block to flat fields. LINKEDIN_API_VERSION is the pinned version, bumped in wrangler.toml.
+  const res = await fetch("https://api.linkedin.com/rest/posts", {
     signal: AbortSignal.timeout(15000),
     method: "POST",
-    headers: { authorization: `Bearer ${token}`, "content-type": "application/json", "X-Restli-Protocol-Version": "2.0.0" },
+    headers: {
+      authorization: `Bearer ${token}`,
+      "content-type": "application/json",
+      "X-Restli-Protocol-Version": "2.0.0",
+      "Linkedin-Version": env.LINKEDIN_API_VERSION || "202509",
+    },
     body: JSON.stringify({
       author: `urn:li:person:${sub}`,
+      commentary: text.slice(0, 3000),
+      visibility: "PUBLIC",
+      distribution: { feedDistribution: "MAIN_FEED", targetEntities: [], thirdPartyDistributionChannels: [] },
       lifecycleState: "PUBLISHED",
-      specificContent: { "com.linkedin.ugc.ShareContent": { shareCommentary: { text: text.slice(0, 3000) }, shareMediaCategory: "NONE" } },
-      visibility: { "com.linkedin.ugc.MemberNetworkVisibility": "PUBLIC" },
+      isReshareDisabledByAuthor: false,
     }),
   });
   if (res.status === 401) {

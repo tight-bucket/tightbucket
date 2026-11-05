@@ -46,7 +46,7 @@ Every product has a cover, an OG image and a square in `apps/web/static/covers/`
 ```bash
 npm install
 npm run dev          # http://localhost:8787 · cockpit /admin/ · no Cloudflare login needed
-npm run check        # typecheck + 233 tests + methodology drift
+npm run check        # typecheck + the full worker test suite + methodology drift
 node scripts/smoke.mjs http://localhost:8787 --browser   # HTTP checks + headless crawl for JS/CSP errors
 npm run package      # store-ready zips + art + listing copy → release/
 npm run deploy       # build → preflight → migrations → deploy (or push to main)

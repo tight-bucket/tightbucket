@@ -83,7 +83,10 @@ GEMINI_MODEL = "gemini-2.5-flash-lite"
 WHOP_API_BASE = "https://api.whop.com/api/v1"
 WHOP_JWKS_URL = "https://api.whop.com/.well-known/jwks.json"
 WHOP_APP_ID = "app_sHTiFa9EEspb2A"
-WHOP_PLAN_MAP = '{"plan_SVW0MHUS96lRf":"free","plan_Ro56eJ6AzCfyV":"pro","plan_5fRyjTG1PZsSK":"agency"}'
+# Every plan id you sell a checkout link for MUST be listed here. An unmapped plan falls through the webhook to
+# "free", so the buyer is granted nothing (and gets free-tier onboarding). "sprint" is a one-time service purchase:
+# it creates the project workspace and the intake handover, and never touches the subscription plan.
+WHOP_PLAN_MAP = '{"plan_SVW0MHUS96lRf":"free","plan_Ro56eJ6AzCfyV":"pro","plan_5fRyjTG1PZsSK":"agency","plan_jHCMY88PsUcTf":"sprint"}'
 WHOP_FREE_URL = "https://whop.com/checkout/plan_SVW0MHUS96lRf"
 # Your Whop store page (live since 1 Nov 2026); every "Visit the store" link (site, emails,
 # Whop app, downloads page) goes through /go/whop and follows it. Until then those links open /pricing.
@@ -108,8 +111,16 @@ D1_DATABASE_ID = "4b6ffce6-6623-429b-8f15-e10d34855b3b"
 # SHOPIFY_LISTING_URL = "https://apps.shopify.com/tightbucket"
 # WORDPRESS_PLUGIN_URL = "https://wordpress.org/plugins/tightbucket-leak-monitor/"  # once approved on WordPress.org
 
-# Secrets (wrangler secret put NAME; locally in worker/.dev.vars):
-# APP_SECRET, OWNER_PASSWORD_HASH, OWNER_TOTP_SECRET, WHOP_WEBHOOK_SECRET, WHOP_API_KEY, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
-# PSI_API_KEY, GEMINI_API_KEY, HUNTER_API_KEY, LINKEDIN_CLIENT_ID, LINKEDIN_CLIENT_SECRET,
-# CF_ANALYTICS_TOKEN (quota governor cross-check; read-only),
-# INTERNAL_API_KEY (only if you ship the Shopify app; same value as its ENGINE_INTERNAL_KEY)
+# Secrets (wrangler secret put NAME; locally in worker/.dev.vars). The code in src/env.ts is the source of truth;
+# keep this list in step with it or a fresh deploy will be missing a secret nothing told you about.
+#   required:  APP_SECRET, WHOP_WEBHOOK_SECRET
+#   owner:     OWNER_PASSWORD_HASH, OWNER_TOTP_SECRET   (cockpit login; skip if Cloudflare Access is configured)
+#   whop:      WHOP_API_KEY, WHOP_CLIENT_SECRET         (CLIENT_SECRET is for "Sign in with Whop" on /app; PKCE alone works without it)
+#   google:    GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET   (Gmail lane; see docs/GMAIL.md)
+#   mailboxes: MAILBOX_<ID>_USER, MAILBOX_<ID>_PASS      e.g. MAILBOX_GM1_USER / MAILBOX_GM1_PASS (Gmail app password)
+#   audits:    PSI_API_KEY (PageSpeed), HUNTER_API_KEY (contact discovery), GEMINI_API_KEY (LLM fallback)
+#   social:    LINKEDIN_CLIENT_ID, LINKEDIN_CLIENT_SECRET
+#   press:     TB_PRESS_TOKEN (bearer for /api/press/*; unset = the press lane is off)
+#   alerts:    NTFY_TOPIC (owner phone push; anyone who knows it can read the notifications)
+#   ops:       CF_ANALYTICS_TOKEN (quota governor cross-check; read-only),
+#              INTERNAL_API_KEY (only if you ship the Shopify app; same value as its ENGINE_INTERNAL_KEY)
