@@ -1511,7 +1511,7 @@ def pub_facebook(text: str, img: dict | None = None, link: str = "") -> bool:
     return ok
 
 
-def pub_mastodon(text: str, img: dict | None = None) -> bool:
+def pub_mastodon(text: str, img: dict | None = None, audience: str = "") -> bool:
     """Posts a public status to Mastodon (default https://mastodon.social). Uploads the card PNG
     via /api/v2/media when present; falls back to text-only if media upload fails."""
     tok = os.environ.get("TB_MASTODON_TOKEN", "").strip()
@@ -1541,7 +1541,7 @@ def pub_mastodon(text: str, img: dict | None = None) -> bool:
             log("img_rejected", platform="mastodon", err=repr(e)[:160])
     if img is not None:
         img["attached"] = bool(media_ids)
-    payload = {"status": text[:500], "visibility": "public"}
+    payload = {"status": with_hashtags(text, audience or DEFAULT_AUDIENCE)[:500], "visibility": "public"}
     if media_ids:
         payload["media_ids"] = media_ids
     req = urllib.request.Request(f"{inst}/api/v1/statuses", data=json.dumps(payload).encode(), method="POST",
@@ -1608,6 +1608,36 @@ TUMBLR_TAGS = {
 }
 
 
+# The same audience search terms in each network's own form (owner 2026-11-05: findable in platform search, in each
+# platform's language). Mastodon search and follows run on hashtags, so a status ends with three CamelCase tags;
+# Bluesky gets a hidden `tags` list (indexed by search, not shown, does not count toward 300 characters); Nostr
+# notes get `t` tags (the relays' hashtag index). Pinterest and Discord get none: Pinterest reads keywords, not tags.
+HASHTAGS = {
+    "ecom": ["Ecommerce", "Shopify", "CRO"],
+    "saas": ["SaaS", "Startups", "CRO"],
+    "sales": ["Sales", "ColdEmail", "B2B"],
+    "agency": ["Marketing", "CRO", "WebDesign"],
+}
+
+
+def search_tags(audience: str, n: int = 8) -> list[str]:
+    """Plain lowercase search terms for an audience (Bluesky `tags`, Nostr `t`): hashtag forms first, then Tumblr's."""
+    out: list[str] = []
+    for t in [h.lower() for h in HASHTAGS.get(audience, HASHTAGS[DEFAULT_AUDIENCE])] + TUMBLR_TAGS.get(audience, TUMBLR_TAGS[DEFAULT_AUDIENCE]):
+        t = t.replace(" ", "")
+        if t not in out:
+            out.append(t)
+    return out[:n]
+
+
+def with_hashtags(text: str, audience: str, limit: int = 500) -> str:
+    """Mastodon: end the status with the audience's three hashtags unless the author already used hashtags."""
+    if re.search(r"(?<!\w)#[A-Za-z]", text):
+        return text
+    tail = "\n\n" + " ".join("#" + h for h in HASHTAGS.get(audience, HASHTAGS[DEFAULT_AUDIENCE]))
+    return text + tail if len(text) + len(tail) <= limit else text
+
+
 def tumblr_tags(text: str, audience: str) -> list[str]:
     """The post's own hashtags first (they are what the author chose), then the audience's search terms; max 30."""
     own = [h.lower() for h in re.findall(r"(?<!\w)#([A-Za-z][A-Za-z0-9_]{1,40})", text)]
@@ -1671,7 +1701,7 @@ def pub_devto(title: str, body: str, tags: str, publish: bool, img: dict | None 
     return d.get("url", "")
 
 
-def pub_nostr_note(text: str, img: dict | None = None) -> bool:
+def pub_nostr_note(text: str, img: dict | None = None, audience: str = "") -> bool:
     import nostr
     if not os.environ.get("TB_NOSTR_NSEC"):
         log("skip_no_key", platform="nostr")
@@ -1681,6 +1711,7 @@ def pub_nostr_note(text: str, img: dict | None = None) -> bool:
         w, h = img["size"]
         content = f"{text}\n\n{img['url']}"      # clients render a bare image URL inline
         tags = [["imeta", f"url {img['url']}", "m image/png", f"dim {w}x{h}", f"alt {img.get('alt', '')[:300]}"]]
+    tags += [["t", t] for t in search_tags(audience or DEFAULT_AUDIENCE, 5)]
     ev = nostr.sign(1, tags, content)
     assert nostr.verify_sig(ev)
     res = asyncio.run(nostr.publish(ev))
@@ -1989,14 +2020,15 @@ def _bsky_session(ident: str, pw: str, st: dict | None = None) -> dict:
 
 
 def pub_bsky(text: str, img: dict | None = None, rail: str | None = None,
-             st: dict | None = None) -> bool:
+             st: dict | None = None, audience: str = "") -> bool:
     import reply
     ident, pw = bsky_creds(rail or "bsky")
     if not ident or not pw:
         log("skip_no_key", platform="bsky")
         return False
     sess = _bsky_session(ident, pw, st)
-    rec = {"text": text, "createdAt": time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())}
+    rec = {"text": text, "createdAt": time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime()),
+           "tags": search_tags(audience or DEFAULT_AUDIENCE, 8)}   # hidden, searchable, max 8 (lexicon)
     png = (img or {}).get("png", b"")
     if png:
         try:
@@ -2063,15 +2095,15 @@ def publish(st: dict, job: dict, texts: dict[str, str], live: bool, draft_longfo
                     link = pin_link(kind, t, text, rail=ch) if rail_family(ch) == "pinterest" else ""
                     rec["ok"] = pub_buffer(st, ch, text, job.get("due", {}).get(ch, ""), kind == "promo", pin, img, link, rail=ch)
                 elif rail_family(ch) == "bsky":
-                    rec["ok"] = pub_bsky(text, img, rail=ch, st=st)
+                    rec["ok"] = pub_bsky(text, img, rail=ch, st=st, audience=t.get("audience", ""))
                 elif ch == "nostrnote":
-                    rec["ok"] = pub_nostr_note(text, img)
+                    rec["ok"] = pub_nostr_note(text, img, audience=t.get("audience", ""))
                 elif ch == "telegram":
                     rec["ok"] = pub_telegram(text, img)
                 elif ch == "facebook":
                     rec["ok"] = pub_facebook(text, img, pin_link(kind, t, text, rail=ch) if kind == "promo" else "")
                 elif ch == "mastodon":
-                    rec["ok"] = pub_mastodon(text, img)
+                    rec["ok"] = pub_mastodon(text, img, audience=t.get("audience", ""))
                 elif ch == "discord":
                     rec["ok"] = pub_discord(text, img)
                 elif ch == "tumblr":

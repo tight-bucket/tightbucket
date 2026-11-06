@@ -88,3 +88,32 @@ def test_oauth1_signature_matches_the_rfc_example():
                             "oauth_timestamp": "1191242096", "oauth_nonce": "kllo9940pd9333jh", "oauth_version": "1.0", "file": "vacation.jpg", "size": "original"},
                            "kd94hf93k423kf44", "pfkkdhi9sl3r4s00")
     assert sig == "tR3+Ty81lMeYAr/Fid0kMTYa/WM="
+
+
+# ---- 2026-11-05 (owner): findable in each platform's own search ----------------------------------
+
+def test_mastodon_status_ends_with_three_hashtags_once():
+    t = auto.with_hashtags("Show shipping early.", "ecom")
+    assert t.endswith("\n\n#Ecommerce #Shopify #CRO")
+    assert auto.with_hashtags("Already tagged #CRO", "ecom") == "Already tagged #CRO"
+    long = "x" * 490
+    assert auto.with_hashtags(long, "ecom") == long        # never pushed past the 500 limit
+
+
+def test_search_tags_are_plain_unique_and_capped():
+    tags = auto.search_tags("sales", 8)
+    assert tags[:3] == ["sales", "coldemail", "b2b"] and len(tags) == len(set(tags)) <= 8
+    assert all(" " not in x and "#" not in x for x in tags)
+    assert auto.search_tags("nobody")[:3] == ["ecommerce", "shopify", "cro"]   # unknown audience -> default
+
+
+def test_bsky_record_carries_hidden_tags(monkeypatch):
+    import reply as rp
+    sent = {}
+    monkeypatch.setattr(auto, "bsky_creds", lambda rail: ("id", "pw"))
+    monkeypatch.setattr(auto, "_bsky_session", lambda i, p, st: {"did": "did:x", "accessJwt": "j"})
+    monkeypatch.setattr(rp, "_post", lambda url, body, h: (sent.setdefault("b", body), (200, {}))[1])
+    monkeypatch.setitem(sys.modules, "reply", rp)
+    assert auto.pub_bsky("text", None, audience="saas")
+    assert sent["b"]["record"]["tags"][:2] == ["saas", "startups"] and len(sent["b"]["record"]["tags"]) <= 8
+    assert "#" not in sent["b"]["record"]["text"]
