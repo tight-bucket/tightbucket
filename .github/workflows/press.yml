@@ -23,6 +23,8 @@ on:
 permissions:
   contents: write   # the ledger round-trips through the press-state branch
   models: read      # GitHub Models as a free author lane with the run's own token
+  actions: read     # the minutes guard reads this repo's own run history; without it `gh api` returns
+                    # 403 "Resource not accessible by integration" and the 400-minute cap never applies
 
 concurrency: { group: press, cancel-in-progress: false }
 
