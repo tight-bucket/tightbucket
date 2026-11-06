@@ -62,10 +62,11 @@ Going live: **[docs/SETUP.md](docs/SETUP.md)**. Daily and weekly loops and incid
 | `worker/src/api/` | `/api/audit` (anonymous, IP-limited) and `/api/v1` (API key: `GET /me`, `POST /audits`, `GET /audits/:slug`) |
 | `worker/src/mail/` | Gmail OAuth, MIME, priority outbox with budgets, reply triage, sequences, digest, unsubscribe and delete links |
 | `worker/src/growth/` | Share cards, badges, compare, programmatic pages, data report, referrals, content drafts |
+| `worker/src/growth/leakIndex.ts`, `scripts/leak-index/`, `press/leak_index.py` | The monthly **Shopify Leak Index**: the harvest workflow builds one edition a month from the audited stores (proven checks only) into D1 `leak_index`; the Worker serves `/leak-index`, `/leak-index/YYYY-MM` (+ `.csv`, `.json`) and `/api/leak-index`; the press posts each edition once on every armed rail with a chart card. |
 | `worker/src/whop/`, `webhooks/` | Whop app iframe (ES256 JWT via JWKS), entitlements, Standard-Webhooks verification and dedupe |
 | `worker/src/lib/` | Security headers/CSP, SSRF guard, body limits, privacy (deletion, opt-outs, retention), crypto |
 | `worker/src/admin/` | Cockpit API behind the built-in owner login (password only by default; an authenticator code is required only if `OWNER_TOTP_SECRET` is set; lockout, session cookie). Cloudflare Access is optional on top. |
-| `worker/migrations/` | D1 schema 0001–0003 |
+| `worker/migrations/` | D1 schema 0001–0017 (applied by the deploy workflow) |
 | `apps/web/` | Static site: hub, 4 audit landers, 7 tools, 3 calculators, products, downloads (Chrome/WP zips built at deploy), guides help centre, pricing, partners, benchmarks, methodology, privacy, terms, bot. `static/` holds shots, covers, promo and guide PDFs |
 | `apps/cockpit/` | PWA at `/admin/`: Today, Outreach, Inbox, Community, Content, Gates, Seeds, Privacy, Health |
 | `integrations/chrome-extension/` | MV3 "TightBucket: Website Leak Checker" |

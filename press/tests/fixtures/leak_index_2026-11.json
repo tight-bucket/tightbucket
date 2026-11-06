@@ -1,0 +1,288 @@
+{
+ "period": "2026-11",
+ "built": "2026-11-06T18:03:13.371Z",
+ "checksVersion": "2026.11.1",
+ "window": {
+  "from": "2026-11-06 13:50:33",
+  "to": "2026-11-06 14:23:06"
+ },
+ "sample": 1602,
+ "countries": 73,
+ "index": 48,
+ "indexCount": 772,
+ "anyLeakPct": 95,
+ "anyLeakCount": 1525,
+ "medianLeaks": 2,
+ "score": {
+  "median": 75,
+  "p25": 67,
+  "p75": 83
+ },
+ "checks": [
+  {
+   "id": "email.dmarc",
+   "label": "Email domain not protected by an enforced DMARC policy",
+   "cost": "Anyone can send mail as the store's domain; with no record at all, bulk mail can be rejected.",
+   "judged": 1602,
+   "failed": 1227,
+   "failPct": 77,
+   "precision": 1,
+   "precisionCases": 226
+  },
+  {
+   "id": "seo.title_meta",
+   "label": "Search snippet cut off, too short or missing (title or meta description)",
+   "cost": "Search results show a cut or rewritten snippet instead of the store's own pitch.",
+   "judged": 1602,
+   "failed": 879,
+   "failPct": 55,
+   "precision": 1,
+   "precisionCases": 158
+  },
+  {
+   "id": "ecom.returns",
+   "label": "No returns window stated near the product",
+   "cost": "A first-time buyer can't see what happens if the product is wrong.",
+   "judged": 755,
+   "failed": 389,
+   "failPct": 52,
+   "precision": 1,
+   "precisionCases": 84
+  },
+  {
+   "id": "ecom.product_schema",
+   "label": "No Product structured data on the product page",
+   "cost": "Search engines can't read price, stock or rating from the product page.",
+   "judged": 1230,
+   "failed": 425,
+   "failPct": 35,
+   "precision": 1,
+   "precisionCases": 91
+  },
+  {
+   "id": "social.og_image",
+   "label": "No preview image when the homepage is shared",
+   "cost": "Every shared link shows a blank or random image.",
+   "judged": 1601,
+   "failed": 392,
+   "failPct": 24,
+   "precision": 1,
+   "precisionCases": 69
+  },
+  {
+   "id": "email.spf",
+   "label": "No valid SPF record (missing, duplicated or over 10 lookups)",
+   "cost": "Receiving servers can't tell which services may send as the domain.",
+   "judged": 1601,
+   "failed": 308,
+   "failPct": 19,
+   "precision": 1,
+   "precisionCases": 49
+  },
+  {
+   "id": "ecom.reviews",
+   "label": "No reviews or star rating on the product page",
+   "cost": "No social proof where the buying decision is made.",
+   "judged": 1089,
+   "failed": 145,
+   "failPct": 13,
+   "precision": 0.964,
+   "precisionCases": 28
+  },
+  {
+   "id": "seo.structured_data",
+   "label": "No valid structured data on the homepage",
+   "cost": "Search engines get no machine-readable facts about the business.",
+   "judged": 1601,
+   "failed": 137,
+   "failPct": 9,
+   "precision": 1,
+   "precisionCases": 29
+  }
+ ],
+ "dmarc": {
+  "judged": 1602,
+  "noRecord": 329,
+  "monitorOnly": 879,
+  "broken": 19,
+  "enforcing": 375
+ },
+ "inboxPct": 40,
+ "byCountry": [
+  {
+   "key": "US",
+   "name": "United States",
+   "n": 431,
+   "medianScore": 75,
+   "index": 48,
+   "topLeak": "email.dmarc",
+   "topLeakPct": 74
+  },
+  {
+   "key": "IN",
+   "name": "India",
+   "n": 210,
+   "medianScore": 70,
+   "index": 76,
+   "topLeak": "email.dmarc",
+   "topLeakPct": 80
+  },
+  {
+   "key": "GB",
+   "name": "United Kingdom",
+   "n": 122,
+   "medianScore": 78,
+   "index": 48,
+   "topLeak": "email.dmarc",
+   "topLeakPct": 70
+  },
+  {
+   "key": "DE",
+   "name": "Germany",
+   "n": 66,
+   "medianScore": 78,
+   "index": 21,
+   "topLeak": "email.dmarc",
+   "topLeakPct": 73
+  },
+  {
+   "key": "AU",
+   "name": "Australia",
+   "n": 62,
+   "medianScore": 78,
+   "index": 44,
+   "topLeak": "email.dmarc",
+   "topLeakPct": 71
+  },
+  {
+   "key": "PK",
+   "name": "Pakistan",
+   "n": 54,
+   "medianScore": 69,
+   "index": 85,
+   "topLeak": "email.dmarc",
+   "topLeakPct": 87
+  },
+  {
+   "key": "JP",
+   "name": "Japan",
+   "n": 51,
+   "medianScore": 73,
+   "index": 51,
+   "topLeak": "email.dmarc",
+   "topLeakPct": 90
+  },
+  {
+   "key": "HK",
+   "name": "Hong Kong SAR China",
+   "n": 44,
+   "medianScore": 78,
+   "index": 48,
+   "topLeak": "email.dmarc",
+   "topLeakPct": 82
+  },
+  {
+   "key": "FR",
+   "name": "France",
+   "n": 44,
+   "medianScore": 78,
+   "index": 30,
+   "topLeak": "email.dmarc",
+   "topLeakPct": 75
+  }
+ ],
+ "byNiche": [
+  {
+   "key": "apparel",
+   "name": "Apparel",
+   "n": 235,
+   "medianScore": 75,
+   "index": 51,
+   "topLeak": "email.dmarc",
+   "topLeakPct": 76
+  },
+  {
+   "key": "beauty",
+   "name": "Beauty",
+   "n": 90,
+   "medianScore": 75,
+   "index": 52,
+   "topLeak": "email.dmarc",
+   "topLeakPct": 74
+  },
+  {
+   "key": "home",
+   "name": "Home",
+   "n": 84,
+   "medianScore": 74,
+   "index": 51,
+   "topLeak": "email.dmarc",
+   "topLeakPct": 64
+  },
+  {
+   "key": "sports & outdoor",
+   "name": "Sports & outdoor",
+   "n": 72,
+   "medianScore": 76,
+   "index": 49,
+   "topLeak": "email.dmarc",
+   "topLeakPct": 69
+  },
+  {
+   "key": "art & stationery",
+   "name": "Art & stationery",
+   "n": 66,
+   "medianScore": 73,
+   "index": 65,
+   "topLeak": "email.dmarc",
+   "topLeakPct": 73
+  },
+  {
+   "key": "electronics",
+   "name": "Electronics",
+   "n": 61,
+   "medianScore": 74,
+   "index": 43,
+   "topLeak": "email.dmarc",
+   "topLeakPct": 87
+  },
+  {
+   "key": "shoes",
+   "name": "Shoes",
+   "n": 60,
+   "medianScore": 78,
+   "index": 35,
+   "topLeak": "email.dmarc",
+   "topLeakPct": 82
+  },
+  {
+   "key": "health",
+   "name": "Health",
+   "n": 49,
+   "medianScore": 77,
+   "index": 51,
+   "topLeak": "email.dmarc",
+   "topLeakPct": 61
+  },
+  {
+   "key": "jewellery & watches",
+   "name": "Jewellery & watches",
+   "n": 47,
+   "medianScore": 76,
+   "index": 55,
+   "topLeak": "email.dmarc",
+   "topLeakPct": 83
+  },
+  {
+   "key": "food & drink",
+   "name": "Food & drink",
+   "n": 46,
+   "medianScore": 76,
+   "index": 57,
+   "topLeak": "email.dmarc",
+   "topLeakPct": 65
+  }
+ ],
+ "precisionDate": "2026-11-06",
+ "prev": null
+}

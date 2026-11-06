@@ -60,3 +60,17 @@ jobs:
         run: |
           npx --yes esbuild@0.21.5 scripts/harvest/run.ts --bundle --platform=node --format=esm --outfile=/tmp/h/harvest.mjs --log-level=warning
           node /tmp/h/harvest.mjs --tranco /tmp/h/top-1m.csv --crux /tmp/h/crux.csv --budget "${{ inputs.budget || '390' }}" --discover 120 --concurrency 24
+      # Step 7: the monthly Shopify Leak Index. One D1 query when this month's edition exists (every day but the first);
+      # otherwise ~10 s to read the audited stores and store the edition. A failure never fails the harvest.
+      - name: Leak Index (monthly edition)
+        if: steps.guard.outputs.go == 'true'
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          D1_ID: 4b6ffce6-6623-429b-8f15-e10d34855b3b
+          TB_SITE_URL: ${{ vars.SITE_URL }}
+        run: |
+          npx --yes esbuild@0.21.5 scripts/leak-index/run.ts --bundle --platform=node --format=esm --outfile=/tmp/h/leak-index.mjs --log-level=warning
+          node /tmp/h/leak-index.mjs

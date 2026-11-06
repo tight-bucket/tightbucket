@@ -174,6 +174,7 @@ export async function goRedirect(req: Request, env: Env, key: string) {
     store: `${env.SITE_URL}/store-audit`, saas: `${env.SITE_URL}/saas-audit`, pipeline: `${env.SITE_URL}/pipeline-audit`, agencyaudit: `${env.SITE_URL}/agency-audit`,
     home: `${env.SITE_URL}/`, tools: `${env.SITE_URL}/tools`,
     dmarc: `${env.SITE_URL}/dmarc-checker`, partners: `${env.SITE_URL}/partners`, pricing: `${env.SITE_URL}/pricing`,
+    leak: `${env.SITE_URL}/leak-index`,
     // Until a store listing is live (var unset), install links go to the direct download on /downloads.
     chrome: env.CHROME_STORE_URL || `${env.SITE_URL}/downloads#chrome`, wordpress: env.WORDPRESS_PLUGIN_URL || `${env.SITE_URL}/downloads#wordpress`, shopify: env.SHOPIFY_LISTING_URL || `${env.SITE_URL}/store-audit`,
   };

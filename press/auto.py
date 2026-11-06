@@ -73,6 +73,7 @@ LINKS = {"landing": _F["site"] + "/",
          "dmarc": _F["site"] + "/dmarc-checker",
          "pricing": _F["site"] + "/pricing",
          "leads": _F["leads_url"],
+         "leak_index": _F["site"] + "/leak-index",
          "store": facts.billing()["whop_url"]}
 # ---- money plumbing ----
 # Every link we hand out goes through the Worker's /go/<key>?src=<rail>-<topic>: the click is
@@ -86,7 +87,7 @@ RAIL_CODE = {"x": "x", "linkedin": "l", "pinterest": "p", "bsky": "b", "nostrnot
 TARGET_CODE = {"landing": "home", "funnel": "home", "ecom": "store", "saas": "saas", "sales": "pipeline",
                "agency": "agencyaudit", "tools": "tools", "dmarc": "dmarc", "pricing": "pricing",
                "store": "free", "chrome": "chrome", "wordpress": "wordpress", "shopify": "shopify",
-               "leads": "agencies",
+               "leads": "agencies", "leak_index": "leak",
                "whop_free": "free", "whop_leads": "leads", "whop_leads_pro": "leads_pro"}
 CHECKOUT_KEYS = tuple(k for k in TARGET_CODE if k.startswith("whop_"))
 # Four audiences under one roof. B2B buyers (sales, SaaS, agencies) read LinkedIn and the Whop
@@ -1299,6 +1300,13 @@ def make_image(st: dict, topic: dict, kind: str, ch: str, text: str, kit_id: str
             img["src"] = "kit"
         except Exception as e:  # noqa: BLE001 — missing file falls through to a live render
             log("kit_img_miss", rail=ch, material=kit_id, err=repr(e)[:120])
+    if not img["png"] and topic.get("leak_index"):
+        try:   # the monthly Leak Index: a bar chart of the edition's own numbers (press/leak_index.py)
+            img["png"] = cards.render_leak_index(topic["leak_index"], ch, urllib.parse.urlparse(site_url()).hostname or "")
+            img["alt"] = cards.alt_leak_index(topic["leak_index"])
+            img["src"] = "card"
+        except Exception as e:  # noqa: BLE001 - falls through to the standard card
+            log("img_render_fail", channel=ch, topic=topic.get("id"), err=repr(e)[:160])
     if not img["png"]:
       try:
         img["png"] = cards.render(topic, kind, text, ch, facts.billing())
@@ -2246,12 +2254,46 @@ def cmd_autoreply(live: bool) -> int:
 
 # ---------- CLI ----------
 
+def leak_index_cycle(st: dict, live: bool, draft_longform: bool) -> None:
+    """Build step 7: once per monthly edition, the Shopify Leak Index on every armed rail, in each rail's shape.
+    Copy comes from the edition's numbers (press/leak_index.py), not a model. Live runs only (or TB_LEAK_INDEX_FETCH=1),
+    so tests and dry runs never touch the network. Never fatal."""
+    import leak_index as li
+    if not (live or os.environ.get("TB_LEAK_INDEX_FETCH") == "1"):
+        return
+    try:
+        got = li.fetch(site_url(), UA)
+        if not got:
+            log("leak_index_unreachable")
+            return
+        _page, ed = got
+        if not li.due(st, ed):
+            return
+        rails = [r for r in (armed_rails() or []) if not _rail_off(st, r)]
+        texts = li.texts_for(ed, LINKS["leak_index"], rails, rail_family, LIMITS)
+        if not texts:
+            log("leak_index_no_rail", period=ed["period"], rails=rails)
+            return
+        job = {"topic": li.topic(ed), "kind": "value", "channels": list(texts),
+               "due": {ch: next_slot(st, ch) for ch in texts if rail_family(ch) in BUFFER_FAMILIES}}
+        before = len(st["published"])
+        publish(st, job, texts, live, draft_longform)
+        landed = [r["platform"] for r in st["published"][before:] if r.get("ok")]
+        if landed or not live:
+            st.setdefault(li.STATE_KEY, {})[ed["period"]] = now().isoformat(timespec="seconds")
+        log("leak_index_posted" if landed else "leak_index_failed", period=ed["period"], rails=landed or list(texts))
+        save_state(st)
+    except Exception as e:  # noqa: BLE001 - the data post must never stop the daily press
+        log("leak_index_error", err=repr(e)[:200])
+
+
 def cmd_cycle(live: bool, draft_longform: bool) -> int:
     topics = load_topics()
     st = load_state()
     fetch_runtime_settings(st)          # owner console keys + cadence knobs (2026-10-14)
     fetch_mesh_overrides(st)            # owner console park/resume/per_day (2026-10-13)
     prime_buffer_discovery(st)          # channels from each Buffer token (24h cache), before arming
+    leak_index_cycle(st, live, draft_longform)   # monthly data post, before the day's plan counts its rails
     today = str(date.today())
     st.setdefault("runs_today", {})[today] = st.get("runs_today", {}).get(today, 0) + 1
     jobs = due_this_cycle(st, topics)

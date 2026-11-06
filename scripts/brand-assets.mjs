@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 // Renders raster brand assets with resvg (no browser): icons, per-page OG images, score share images,
 // and store-listing art. Used by build-web.mjs (site assets) and package.mjs (store assets).
 import { Resvg } from "@resvg/resvg-js";
@@ -26,12 +27,20 @@ export function wrap(text, maxWidth, size, em = 0.64) {
   return lines;
 }
 
+// The host printed on share images: the site people can actually open (SITE_URL, else wrangler.toml), never the
+// brand domain before it is live (2026-11-06: every OG image said tightbucket.com, which isn't registered to us).
+const SHOWN_HOST = (() => {
+  let u = process.env.SITE_URL || "";
+  if (!u) { try { u = readFileSync(new URL("../worker/wrangler.toml", import.meta.url), "utf8").match(/^SITE_URL\s*=\s*"([^"]+)"/m)?.[1] || ""; } catch { /* fall through */ } }
+  try { return new URL(u).hostname; } catch { return brand.domain; }
+})();
+
 const frame = (inner, bg = C.ink) => `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
 <rect width="1200" height="630" fill="${bg}"/>
 <g opacity="0.07">${markG(760, 150, 560, { ink: "#FFFFFF", body: "#FFFFFF", check: bg })}</g>
 ${markG(64, 52, 64, "dark")}${wordmarkG(142, 102, 46, { tight: "#FFFFFF", bucket: "#5EEAD4" }).svg}
 ${inner}
-<text x="64" y="578" font-family="DejaVu Sans" font-weight="bold" font-size="26" fill="#94A3B8">${esc(brand.domain)}</text>
+<text x="64" y="578" font-family="DejaVu Sans" font-weight="bold" font-size="26" fill="#94A3B8">${esc(SHOWN_HOST)}</text>
 </svg>`;
 
 /** Generic page OG image: kicker pill + headline. */

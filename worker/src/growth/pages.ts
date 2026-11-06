@@ -1,3 +1,4 @@
+import { leakIndexSitemapUrls } from "./leakIndex";
 import type { Env, Module } from "../env";
 import { MODULES } from "../env";
 import { all, first, run } from "../lib/db";
@@ -33,6 +34,6 @@ export async function renderPage(env: Env, slug: string): Promise<string | null>
 
 export async function pagesSitemap(env: Env): Promise<string> {
   const rows = await all<{ slug: string; published_at: string }>(env, "SELECT slug, published_at FROM pages WHERE status = 'published' AND indexable = 1");
-  return `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${rows.map((r) => `<url><loc>${env.SITE_URL}/p/${r.slug}</loc>${r.published_at ? `<lastmod>${r.published_at.slice(0, 10)}</lastmod>` : ""}</url>`).join("")}</urlset>`;
+  return `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${rows.map((r) => `<url><loc>${env.SITE_URL}/p/${r.slug}</loc>${r.published_at ? `<lastmod>${r.published_at.slice(0, 10)}</lastmod>` : ""}</url>`).join("")}${await leakIndexSitemapUrls(env)}</urlset>`;
 }
 export const isModule = (m: string): m is Module => (MODULES as string[]).includes(m);

@@ -213,3 +213,74 @@ def _png(img) -> bytes:
     b = io.BytesIO()
     img.save(b, "PNG", optimize=True)
     return b.getvalue()
+
+
+def render_leak_index(ed: dict, rail: str, host: str = "") -> bytes:
+    """The Leak Index card: the headline share and a bar per proven check, all from the edition (press/leak_index.py)."""
+    from PIL import Image, ImageDraw
+    import leak_index as li
+    shape = shape_for(rail)
+    W, H = SHAPES[shape]
+    bg, ink, acc, mut = PALETTES[1]
+    leak = "#FB923C"                                  # brand leak orange for the bars
+    img = Image.new("RGB", (W, H), bg)
+    d = ImageDraw.Draw(img)
+    pad = int(W * 0.06)
+    k = 1.25 if shape == "pin" else W / 1200
+    ms = int(48 * k)
+    _mark(d, pad, int(pad * 0.7), ms, acc, ink, bg)
+    d.text((pad + ms + int(12 * k), int(pad * 0.7) + int(4 * k)), "TightBucket", font=_font(int(30 * k), True), fill=ink)
+    kick = f"LEAK INDEX · {li.month(ed['period']).upper()}"
+    kf = _font(int(20 * k), True)
+    d.text((W - pad - d.textlength(kick, font=kf), int(pad * 0.7) + int(12 * k)), kick, font=kf, fill=acc)
+    y = int(pad * 0.7) + ms + int(28 * k)
+    big = f"{ed['index']}%"
+    cap = f"of {li.n(ed['sample'])} live Shopify stores carry a proven medium or high severity leak"
+    if shape == "cover":
+        bf = _font(int(110 * k), True)
+        y = max(y, (H - int(130 * k)) // 2 + int(20 * k))          # centre the figure under the header
+        d.text((pad, y), big, font=bf, fill=leak)
+        x2 = pad + int(d.textlength(big, font=bf)) + int(24 * k)
+        cf, cl, csz = _fit(d, cap, W - x2 - pad, 3, tuple(int(s * k) for s in (34, 30, 26)))
+        yy = y + int(16 * k)
+        for line in cl:
+            d.text((x2, yy), line, font=cf, fill=ink)
+            yy += int(csz * 1.25)
+        return _png(img)
+    bf = _font(int((150 if shape == "pin" else 120) * k), True)
+    d.text((pad, y), big, font=bf, fill=leak)
+    bh = int((150 if shape == "pin" else 120) * k * 1.05)
+    cf, cl, csz = _fit(d, cap, W - 2 * pad, 2, tuple(int(s * k) for s in (32, 28, 25)), bold=False)
+    yy = y + bh
+    for line in cl:
+        d.text((pad, yy), line, font=cf, fill=ink)
+        yy += int(csz * 1.3)
+    yy += int(24 * k)
+    footer_h = int(56 * k)
+    checks = [c for c in ed.get("checks", []) if c["id"] in li.PHRASE]
+    rows = checks[: (8 if shape == "pin" else 5)]
+    room = H - footer_h - yy
+    rh = max(int(40 * k), min(int(100 if shape == "pin" else 76) * int(k * 100) // 100, room // max(1, len(rows))))
+    lf, pf = _font(int(min(24, rh / k * 0.36) * k)), _font(int(min(26, rh / k * 0.4) * k), True)
+    bar_x, bar_w = pad, W - 2 * pad - int(90 * k)
+    for c in rows:
+        d.text((bar_x, yy), li.PHRASE[c["id"]][1], font=lf, fill=mut)
+        by = yy + int(rh * 0.45)
+        bt = max(int(10 * k), int(rh * 0.28))
+        d.rounded_rectangle((bar_x, by, bar_x + bar_w, by + bt), radius=bt // 2, fill="#1E293B")
+        d.rounded_rectangle((bar_x, by, bar_x + max(bt, int(bar_w * c["failPct"] / 100)), by + bt), radius=bt // 2, fill=leak)
+        d.text((bar_x + bar_w + int(16 * k), by - int(8 * k)), f"{c['failPct']}%", font=pf, fill=ink)
+        yy += rh
+    foot = "Proven checks only (95%+ precision) · no store named" + (f" · {host}" if host else "")
+    ff = _font(int(18 * k))
+    while d.textlength(foot, font=ff) > W - 2 * pad and " · " in foot:
+        foot = foot.rsplit(" · ", 1)[0]
+    d.text((pad, H - footer_h + int(14 * k)), foot, font=ff, fill=mut)
+    return _png(img)
+
+
+def alt_leak_index(ed: dict) -> str:
+    import leak_index as li
+    bars = "; ".join(f"{c['failPct']}% {li.PHRASE[c['id']][1].lower()}" for c in ed.get("checks", [])[:5] if c["id"] in li.PHRASE)
+    return (f"Bar chart, Shopify Leak Index {li.month(ed['period'])}: {ed['index']}% of {li.n(ed['sample'])} live Shopify "
+            f"stores carry a proven medium or high severity leak. {bars}.")[:900]

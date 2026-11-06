@@ -12,6 +12,7 @@ import { layout, type Branding } from "./render/layout";
 import { badgeSvg } from "./growth/badge";
 import { shareCardSvg } from "./growth/sharecard";
 import { renderPage, pagesSitemap } from "./growth/pages";
+import { apiLeakIndex, leakIndexRoute } from "./growth/leakIndex";
 import { apiAudit, apiCompare, apiDmarc, apiReport, apiRewrite, apiShare, apiSpeed, apiSubscribe, goRedirect } from "./api/public";
 import { apiV1 } from "./api/v1";
 import { adminApi } from "./admin/routes";
@@ -54,6 +55,9 @@ const router = new Router<Env>()
     if (!a) throw new HttpError(404, "Not found");
     return svg(shareCardSvg({ brand: BRAND.name, domain: a.domain, score: a.score, label: MODULE_LABEL[a.module], leaks: topLeaks(a.findings, 3).map((f) => f.title) }), 86400);
   })
+  .get("/api/leak-index", (_q, e) => apiLeakIndex(e))
+  .get("/leak-index", (_q, e) => leakIndexRoute(e))
+  .get("/leak-index/:period", (_q, e, _c, p) => leakIndexRoute(e, p.period))
   .get("/p/sitemap.xml", async (_q, env) => new Response(await pagesSitemap(env), { headers: { "content-type": "application/xml" } }))
   .get("/p/:slug", async (_q, env, _c, p) => { const h = await renderPage(env, p.slug); if (!h) throw new HttpError(404, "Not found"); return html(h); })
   .post("/webhooks/whop", (q, e) => whopWebhook(q, e))

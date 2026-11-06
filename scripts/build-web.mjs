@@ -41,7 +41,7 @@ const footer = `<footer class="site"><div class="wrap"><div class="cols">
 <div><b>Free tools</b>${TOOLS.map((t) => `<a href="/${t.slug}">${t.title.split(" (")[0]}</a>`).join("")}</div>
 <div><b>Calculators</b>${CALCS.map((c) => `<a href="/${c.slug}">${c.title}</a>`).join("")}</div>
 <div><b>Products</b><a href="/products">All products</a><a href="/downloads">Free downloads</a><a href="/guides">Guides &amp; manuals</a><a href="/go/whop?src=footer">Store on Whop</a></div>
-<div><b>Company</b><a href="/pricing">Pricing</a><a href="/partners">Partners</a><a href="/benchmarks">Benchmarks</a><a href="/methodology">Methodology</a><a href="mailto:${SITE.contact}">Contact</a></div>
+<div><b>Company</b><a href="/pricing">Pricing</a><a href="/partners">Partners</a><a href="/leak-index">Shopify Leak Index</a><a href="/benchmarks">Benchmarks</a><a href="/methodology">Methodology</a><a href="mailto:${SITE.contact}">Contact</a></div>
 </div><div class="legal"><span>© ${new Date().getUTCFullYear()} ${brand.legal.entity} · A <a style="display:inline" href="https://jacarandalabs.pages.dev/">Jacaranda Labs</a> venture</span><span><a style="display:inline" href="/privacy">Privacy</a> · <a style="display:inline" href="/terms">Terms</a> · <a style="display:inline" href="/bot">${brand.botName}</a></span></div></div></footer>`;
 
 function render(page) {
@@ -128,6 +128,8 @@ for (const p of ALL) {
   await writeFile(join(dist, p.slug ? `${p.slug}.html` : "index.html"), render(p));
   if (!p.ogImage) await writeFile(join(dist, "og", `${p.og || (p.slug || "home")}.png`), png(ogPageSvg({ title: p.kind === "hub" ? "Find where your website leaks revenue" : p.body.match(/<h1>([^<]+)<\/h1>/)?.[1] ?? p.title, kicker: p.ogKicker || "Free · no signup · 20 seconds" })));
 }
+// The Leak Index pages are Worker-rendered from D1 (worker/src/growth/leakIndex.ts); their share image is built here.
+await writeFile(join(dist, "og", "leak-index.png"), png(ogPageSvg({ title: "The Shopify Leak Index", kicker: "Monthly · live stores · proven checks only" })));
 await writeFile(join(dist, "404.html"), render({ slug: "404", title: `Not found | ${brand.name}`, body: NOT_FOUND, noindex: true }));
 // Report share images: one per module × score, so /r/:slug can point og:image at a static PNG.
 if (!FAST) for (const m of Object.keys(brand.modules)) for (let s = 0; s <= 100; s++) await writeFile(join(dist, "og/score", `${m}-${s}.png`), png(ogScoreSvg(m, s)));
