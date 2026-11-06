@@ -6,7 +6,10 @@
   "prospect-audit-opener": 1,
   "mobile-first-screen": 1,
   "signup-field-count": 1,
-  "promo-store-audit": 1
+  "promo-store-audit": 1,
+  "reports-clients-read": 1,
+  "reviews-near-button": 1,
+  "onboarding-email-spam": 1
  },
  "published": [
   {
@@ -264,14 +267,74 @@
    "topic": "at://did:plc:psn",
    "due": "",
    "ok": true
+  },
+  {
+   "ts": "2026-11-06T11:05:27+00:00",
+   "kind": "value",
+   "platform": "bsky",
+   "topic": "reports-clients-read",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "upload",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-11-06T11:05:31+00:00",
+   "kind": "value",
+   "platform": "pinterest",
+   "topic": "reviews-near-button",
+   "due": "2026-11-06T11:20:00Z",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/b4e11e2feb37aab7284c43387a494a4c28547f7584573bf426d3be8892b7581c.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-11-06T11:05:36+00:00",
+   "kind": "value",
+   "platform": "nostrnote",
+   "topic": "onboarding-email-spam",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/c3cb77d4bc637efbfb033b8af6657aaad4055a920515261366273f4da8d4c1d0.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-11-06T11:05:49+00:00",
+   "kind": "value",
+   "platform": "mastodon",
+   "topic": "onboarding-email-spam",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "upload",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-11-06T11:05:50+00:00",
+   "kind": "value",
+   "platform": "discord",
+   "topic": "onboarding-email-spam",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/bad8dae4abe189244ae11d7bdc1d0981ff01bd59c6dd8919d8842b0187f51f83.png",
+   "img_src": "card",
+   "img_ok": true
   }
  ],
  "channel_last": {
-  "pinterest": "2026-11-06T00:23:31+00:00",
-  "bsky": "2026-11-06T00:23:31+00:00",
-  "nostrnote": "2026-11-06T00:23:33+00:00",
-  "mastodon": "2026-11-06T00:23:45+00:00",
-  "discord": "2026-11-06T00:23:47+00:00",
+  "pinterest": "2026-11-06T11:05:31+00:00",
+  "bsky": "2026-11-06T11:05:27+00:00",
+  "nostrnote": "2026-11-06T11:05:36+00:00",
+  "mastodon": "2026-11-06T11:05:49+00:00",
+  "discord": "2026-11-06T11:05:50+00:00",
   "tumblr": "2026-11-06T00:23:12+00:00"
  },
  "last_longform": null,
@@ -304,19 +367,19 @@
    "discord": 1
   },
   "2026-11-06": {
-   "bsky": 2,
-   "nostrnote": 2,
-   "mastodon": 2,
+   "bsky": 3,
+   "nostrnote": 3,
+   "mastodon": 3,
    "tumblr": 1,
-   "pinterest": 2,
-   "discord": 2
+   "pinterest": 3,
+   "discord": 3
   }
  },
  "runs_today": {
   "2026-10-27": 1,
   "2026-10-28": 1,
   "2026-11-05": 1,
-  "2026-11-06": 1
+  "2026-11-06": 2
  },
  "used_ts": {
   "shipping-shown-late": "2026-11-05T23:58:50+00:00",
@@ -325,7 +388,10 @@
   "prospect-audit-opener": "2026-11-06T00:23:13+00:00",
   "mobile-first-screen": "2026-11-06T00:23:19+00:00",
   "signup-field-count": "2026-11-06T00:23:22+00:00",
-  "promo-store-audit": "2026-11-06T00:23:48+00:00"
+  "promo-store-audit": "2026-11-06T00:23:48+00:00",
+  "reports-clients-read": "2026-11-06T11:05:29+00:00",
+  "reviews-near-button": "2026-11-06T11:05:31+00:00",
+  "onboarding-email-spam": "2026-11-06T11:05:51+00:00"
  },
  "llm_cb": {
   "github-models": {

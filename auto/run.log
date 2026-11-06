@@ -149,3 +149,20 @@
 {"ts": "2026-11-06T01:36:44+00:00", "ev": "rejected", "channel": "nostr30023", "topic": "store-leak-map", "attempt": 2, "problems": ["nostr30023: hype vocabulary ('seamless')", "longform: 457 words outside 700-1700"]}
 {"ts": "2026-11-06T01:36:44+00:00", "ev": "job_skipped", "topic": "store-leak-map"}
 {"ts": "2026-11-06T01:37:03+00:00", "ev": "whop_price_check_skipped", "note": "WHOP_COMPANY_ID unset"}
+{"ts": "2026-11-06T11:05:10+00:00", "ev": "author", "provider": "custom", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "longform", "channel": "nostr30023"}
+{"ts": "2026-11-06T11:05:10+00:00", "ev": "rejected", "channel": "nostr30023", "topic": "store-leak-map", "attempt": 1, "problems": ["nostr30023: secret-shaped string 'nsec'", "longform: 521 words outside 700-1700"]}
+{"ts": "2026-11-06T11:05:26+00:00", "ev": "author", "provider": "custom", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "longform", "channel": "nostr30023"}
+{"ts": "2026-11-06T11:05:26+00:00", "ev": "rejected", "channel": "nostr30023", "topic": "store-leak-map", "attempt": 2, "problems": ["nostr30023: hype vocabulary ('seamless')", "longform: 676 words outside 700-1700"]}
+{"ts": "2026-11-06T11:05:26+00:00", "ev": "job_skipped", "topic": "store-leak-map"}
+{"ts": "2026-11-06T11:05:27+00:00", "ev": "author", "provider": "custom", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "value", "channel": "bsky"}
+{"ts": "2026-11-06T11:05:28+00:00", "ev": "bsky_session", "mode": "refresh"}
+{"ts": "2026-11-06T11:05:29+00:00", "ev": "published", "channel": "bsky", "topic": "reports-clients-read", "live": true}
+{"ts": "2026-11-06T11:05:31+00:00", "ev": "author", "provider": "custom", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "value", "channel": "pinterest"}
+{"ts": "2026-11-06T11:05:31+00:00", "ev": "published", "channel": "pinterest", "topic": "reviews-near-button", "live": true}
+{"ts": "2026-11-06T11:05:33+00:00", "ev": "author", "provider": "custom", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "value", "channel": "nostrnote"}
+{"ts": "2026-11-06T11:05:34+00:00", "ev": "author", "provider": "custom", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "value", "channel": "mastodon"}
+{"ts": "2026-11-06T11:05:36+00:00", "ev": "author", "provider": "custom", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "value", "channel": "discord"}
+{"ts": "2026-11-06T11:05:49+00:00", "ev": "published", "channel": "nostrnote", "topic": "onboarding-email-spam", "live": true}
+{"ts": "2026-11-06T11:05:50+00:00", "ev": "published", "channel": "mastodon", "topic": "onboarding-email-spam", "live": true}
+{"ts": "2026-11-06T11:05:51+00:00", "ev": "published", "channel": "discord", "topic": "onboarding-email-spam", "live": true}
+{"ts": "2026-11-06T11:06:10+00:00", "ev": "whop_price_check_skipped", "note": "no key can list plans"}
