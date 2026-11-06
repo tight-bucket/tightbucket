@@ -47,6 +47,7 @@ export async function deleteDataFor(env: Env, rawEmail: string): Promise<{ rows:
   }
   rows += changes(await run(env, "DELETE FROM workspace_invites WHERE email = ?", email));
   rows += changes(await run(env, "DELETE FROM warm_requests WHERE email = ?", email)); // "Get this fixed" requests
+  rows += changes(await run(env, "DELETE FROM widget_leads WHERE email = ?", email)); // left via an agency's widget
   rows += changes(await run(env, "UPDATE stores SET contact_email = NULL, contact_url = NULL WHERE contact_email = ?", email));
   await run(env, "INSERT OR IGNORE INTO optouts (email, source) VALUES (?, 'deletion')", email);
   await run(env, "INSERT INTO deletion_requests (email_sha256, rows_deleted) VALUES (?, ?)", await sha256Hex(email), rows);
@@ -110,6 +111,8 @@ export async function retentionSweep(env: Env) {
   out.quotaRows = changes(await run(env, "DELETE FROM quota_daily WHERE day < date('now','-400 days')"));
   // Press cards: Buffer/Pinterest fetch them within hours of scheduling; 21 days covers queue delays and re-tries.
   out.pressImages = changes(await run(env, "DELETE FROM press_img WHERE created_at < datetime('now', ?)", `-${IMG_KEEP_DAYS} days`));
+  // Widget leads belong to the agency; we keep them 12 months (the agency can export them any time).
+  out.widgetLeads = changes(await run(env, "DELETE FROM widget_leads WHERE id IN (SELECT id FROM widget_leads WHERE created_at < datetime('now','-12 months') ORDER BY id LIMIT 300)"));
   out.staleInvites = changes(await run(env, "DELETE FROM workspace_invites WHERE accepted_at IS NULL AND created_at < datetime('now','-30 days')"));
   out.webhookPayloads = changes(await run(env, "UPDATE events SET payload_json = NULL WHERE payload_json IS NOT NULL AND received_at < datetime('now', ?)", `-${RETENTION.webhookPayloadDays} days`));
   return out;

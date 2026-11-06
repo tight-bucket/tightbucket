@@ -120,11 +120,15 @@ ${q.claims ? `<div class="tbl-meter"><span class="small muted">Active claims</sp
 <p style="margin:6px 0">${w.name ? `${e(w.name)}, ` : ""}<a href="mailto:${e(w.email)}">${e(w.email)}</a></p>${w.note ? `<div class="tbl-ev">${e(w.note)}</div>` : ""}${w.report ? `<p class="small" style="margin:6px 0 0"><a href="/r/${e(w.report)}" target="_blank" rel="noopener">Their report</a></p>` : ""}</div>`).join("")
       : `<p class="muted" style="margin:0">None yet. They arrive by email the moment an owner confirms.</p>`}</div>`
     : `<p class="small muted">Warm requests (store owners who ask for help on their report) go to Leads Pro subscribers.</p>`;
+  const widget = q.claims
+    ? `<div class="card" id="widget"><div class="tbl-head"><div><h2 style="margin:0 0 4px;font-size:20px">Audit widget</h2><p class="small muted" style="margin:0">Put this audit on your own website. Visitors check their store there, see the result under your brand, and you get the lead.</p></div><a class="btn alt sm" href="${v.base}leads/widget">${v.isOwner ? "Set up" : "Open"}</a></div></div>`
+    : `<p class="small muted">The embeddable audit widget for your own website is part of Leads Pro.</p>`;
   return `${LEADS_STYLE}<div class="card"><h1 style="margin:0 0 4px">Leads</h1>
 <p class="muted" style="margin:0">Online stores with a problem you fix, each with the evidence, the date we checked, where to reach them and an opener. ${e(v.planName)}: ${q.perMonth} leads a month in weekly packs${q.claims ? `, and ${CLAIM_DAYS}-day exclusive claims on up to ${q.claims} stores` : ""}.</p>${meters}</div>
 ${settings}
 ${ready ? `<div class="card"><div class="tbl-head"><h2 style="margin:0;font-size:20px">Pack ${e(v.week)}</h2>${v.leads.length ? `<span><a class="btn alt sm" href="${v.base}leads.csv?week=${e(v.week)}">CSV of this pack</a> <a class="btn alt sm" href="${v.base}leads.csv">CSV of all leads</a></span>` : ""}</div>${weekNav}${wl}
 <p class="small muted">Each problem was found by a public, read-only check of the store's pages and DNS on the date shown. Stores can fix things at any time, so look before you write. Stores in the EU and UK show a link to their own contact page instead of an address.</p>
 ${list}</div>` : ""}
-${ready ? warm : ""}`;
+${ready ? warm : ""}
+${widget}`;
 }

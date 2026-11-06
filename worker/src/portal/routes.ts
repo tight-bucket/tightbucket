@@ -16,6 +16,7 @@ import { leadsQuota, isoWeek, PER_RUN } from "../leads/plan";
 import { buildPack, claim, getPrefs, leadsCsv, listLeads, makeReport, release, requireLeads, savePrefs, senderOf, setStatus, usage } from "../leads/packs";
 import { leadsPage } from "../leads/page";
 import { warmFor } from "../leads/warm";
+import { ensureWidget, getWidget, listWidgetLeads, monthCount, rotateKey, saveWidget, widgetAllowed, widgetLeadsCsv, widgetPage } from "../leads/widget";
 import { enqueueJob } from "../jobs";
 
 /** Customer portal at /app: the same dashboard as the in-Whop app, on our own site, with its own sign-in.
@@ -269,7 +270,7 @@ async function workspaceRoute(req: Request, env: Env, m: PortalMember, slug: str
     if (!tok || tok.k !== "app-form" || tok.m !== m.id || tok.v !== (m.session_ver ?? 0)) return go(`${base}?err=${encodeURIComponent("That form expired. Please try again.")}`);
     const action = rest.slice(1).join("/");
     const ownerOnly = () => { if (!isOwner) throw new HttpError(403, "Only the workspace owner can do that."); };
-    const back = action.startsWith("leads/") ? `${base}leads` : base;
+    const back = action.startsWith("leads/widget") ? `${base}leads/widget` : action.startsWith("leads/") ? `${base}leads` : base;
     try {
       switch (action) {
         case "team/invite": ownerOnly(); await inviteTeammate(env, ws, owner, f.get("email") || ""); return go(`${base}?ok=1#team`);
@@ -280,6 +281,12 @@ async function workspaceRoute(req: Request, env: Env, m: PortalMember, slug: str
           ownerOnly();
           await savePrefs(env, ws.id, owner, f);
           return go(`${base}leads?ok=${encodeURIComponent(await firstPack(env, ws.id))}`);
+        }
+        case "leads/widget": case "leads/widget/rotate": {
+          ownerOnly();
+          if (!widgetAllowed(owner)) throw new HttpError(402, "The audit widget is part of Leads Pro.");
+          if (action === "leads/widget") await saveWidget(env, ws.id, f); else await rotateKey(env, ws.id);
+          return go(`${base}leads/widget?ok=${encodeURIComponent(action === "leads/widget" ? "Saved." : "New key made. Paste the new snippet on your site.")}`);
         }
         case "leads/status": case "leads/claim": case "leads/release": case "leads/report": {
           requireLeads(owner);
@@ -308,6 +315,19 @@ async function workspaceRoute(req: Request, env: Env, m: PortalMember, slug: str
   }
   const get = req.method === "GET" || req.method === "HEAD";
   const lq = leadsQuota(owner);
+  if ((route === "leads/widget" || route === "leads/widget.csv") && get) {
+    const qs = new URL(req.url).searchParams;
+    const allowed = widgetAllowed(owner);
+    if (route === "leads/widget.csv") {
+      if (!allowed) throw new HttpError(402, "The audit widget is part of Leads Pro.");
+      return new Response(widgetLeadsCsv(env, await listWidgetLeads(env, ws.id, 5000)), { headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": "attachment; filename=widget-leads.csv", "cache-control": "private, no-store" } });
+    }
+    const top = topBar(m, ` · <a href="${base}"><b style="color:var(--ink)">${escapeHtml(ws.name)}</b></a> · <a href="${base}leads">Leads</a> · Widget`);
+    const w = allowed ? (isOwner ? await ensureWidget(env, ws.id) : await getWidget(env, ws.id)) : null;
+    const body = widgetPage(env, { base, hidden: await formHidden(env, m), isOwner, allowed, w, used: allowed ? await monthCount(env, ws.id) : 0,
+      leads: allowed ? await listWidgetLeads(env, ws.id) : [], brandName: safeJson<{ name?: string }>(owner.branding_json, {})?.name || null });
+    return page(env, `Audit widget · ${ws.name}`, `${top}${note(qs)}${body}`, allowed ? 200 : 402);
+  }
   if ((route === "leads" || route === "leads.csv") && get) {
     const qs = new URL(req.url).searchParams;
     const top = topBar(m, ` · <a href="${base}"><b style="color:var(--ink)">${escapeHtml(ws.name)}</b></a> · Leads`);

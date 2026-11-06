@@ -88,7 +88,7 @@
     "leads_pro": {
       "name": "TightBucket Leads Pro",
       "price": "$99/mo",
-      "blurb": "For agency teams: 5 countries, 300 leads a month, exclusive claims and warm requests."
+      "blurb": "For agency teams: 5 countries, 300 leads a month, exclusive claims, warm requests and an audit widget for your own site."
     },
     "pro": {
       "name": "TightBucket Pro",
@@ -202,7 +202,7 @@
       "kicker": "For agency teams · Leads Pro",
       "price": "$99/mo",
       "title": "More markets, claims and warm requests",
-      "tagline": "300 leads a month across up to 5 countries, 25 exclusive 30-day claims, and owners who ask for help.",
+      "tagline": "300 leads a month across up to 5 countries, 25 exclusive 30-day claims, owners who ask for help, and an audit widget for your own site.",
       "bullets": [
         "300 leads a month, up to 5 countries",
         "25 exclusive 30-day claims",

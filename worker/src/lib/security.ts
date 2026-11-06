@@ -10,7 +10,7 @@ const CF_BEACON = "https://static.cloudflareinsights.com";
 
 /** CSP for Worker-rendered HTML. Mirrors dist/_headers (written by scripts/build-web.mjs) so static + dynamic pages
  *  behave identically. No inline scripts anywhere: behaviour lives in /assets/*.js. */
-export function cspFor(path: string): string {
+export function cspFor(path: string, frameAncestors?: string | null): string {
   const embeddable = path === "/whop" || path.startsWith("/whop/");
   return [
     "default-src 'self'",
@@ -22,7 +22,8 @@ export function cspFor(path: string): string {
     "object-src 'none'",
     "base-uri 'self'",
     // Whop renders apps inside an iframe on whop.com; everything else refuses framing (clickjacking).
-    `frame-ancestors ${embeddable ? "'self' https://whop.com https://*.whop.com" : "'none'"}`,
+    // /embed/* (the Leads Pro widget) passes its own list: only the agency's sites, never "*".
+    `frame-ancestors ${frameAncestors && path.startsWith("/embed/") ? frameAncestors : embeddable ? "'self' https://whop.com https://*.whop.com" : "'none'"}`,
     `form-action 'self'${path.startsWith("/oauth/") ? " https:" : ""}`,
     "upgrade-insecure-requests",
   ].join("; ");
@@ -34,17 +35,19 @@ export function secure(res: Response, path: string): Response {
   if (res.status === 101) return res;
   const h = new Headers(res.headers);
   const ct = h.get("content-type") || "";
+  const anc = h.get("x-frame-ancestors"); // internal: set by the widget's iframe page, never sent to the browser
+  h.delete("x-frame-ancestors");
   h.set("x-content-type-options", "nosniff");
   h.set("referrer-policy", "strict-origin-when-cross-origin");
   h.set("permissions-policy", "camera=(), microphone=(), geolocation=(), interest-cohort=()");
   h.set("strict-transport-security", "max-age=31536000; includeSubDomains");
   if (ct.includes("text/html")) {
-    h.set("content-security-policy", cspFor(path));
-    if (!(path === "/whop" || path.startsWith("/whop/"))) h.set("x-frame-options", "DENY");
+    h.set("content-security-policy", cspFor(path, anc));
+    if (!(path === "/whop" || path.startsWith("/whop/") || (anc && path.startsWith("/embed/")))) h.set("x-frame-options", "DENY");
   }
   if (ct.includes("image/svg")) h.set("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox");
   // Per-user pages and anything carrying tokens/cookies must never be stored by a browser or shared cache.
-  if (path.startsWith("/admin/") || path.startsWith("/whop") || path.startsWith("/u/") || path.startsWith("/oauth/") || path === "/app" || path.startsWith("/app/")) h.set("cache-control", "no-store");
+  if (path.startsWith("/admin/") || path.startsWith("/embed/") || path.startsWith("/whop") || path.startsWith("/u/") || path.startsWith("/oauth/") || path === "/app" || path.startsWith("/app/")) h.set("cache-control", "no-store");
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
 }
 

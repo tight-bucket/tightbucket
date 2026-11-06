@@ -22,7 +22,7 @@ directory = "../dist"
 binding = "ASSETS"
 not_found_handling = "404-page"
 html_handling = "auto-trailing-slash"
-run_worker_first = ["/api/*", "/r/*", "/fix/*", "/whop/*", "/admin/api/*", "/webhooks/*", "/u/*", "/oauth/*", "/go/*", "/p/*", "/leak-index", "/leak-index/*", "/app", "/app/*"]
+run_worker_first = ["/api/*", "/r/*", "/fix/*", "/whop/*", "/admin/api/*", "/webhooks/*", "/u/*", "/oauth/*", "/go/*", "/p/*", "/leak-index", "/leak-index/*", "/embed/*", "/app", "/app/*"]
 
 # Two cron triggers (free plan allows 5 per account). The every-minute trigger rotates between the job queue, Gmail
 # and inbox so each run stays far below the 50-subrequest limit; the quota governor (src/lib/quota.ts) decides how

@@ -152,6 +152,23 @@ It's also on your Leads page: {leadsUrl}
 
 {sig}`,
   },
+  widget_lead: {
+    subject: "New lead from your website: {site} scored {score}/100",
+    text: `Hi {name},
+
+Someone just checked their website with the audit widget on your site.
+
+Site: {site}
+Email: {email}
+{visitor}Score: {score}/100
+Biggest leak: {top}
+
+Their report, under your brand: {reportUrl}
+
+{visitorName} saw the score and the top leaks, and agreed to hear from you about it. We haven't emailed them and won't. All widget leads: {widgetUrl}
+
+{sig}`,
+  },
   workspace_ready: {
     subject: "Your {brand} workspace: {workspaceName}",
     text: `Hi {name},

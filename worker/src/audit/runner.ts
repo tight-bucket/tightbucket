@@ -20,7 +20,7 @@ import { isBotOptedOut } from "../lib/privacy";
 export interface RunOptions {
   url: string;
   module: Module;
-  source: "instant" | "auto" | "compare" | "member" | "api" | "monitor" | "manual" | "shopify";
+  source: "instant" | "auto" | "compare" | "member" | "api" | "monitor" | "manual" | "shopify" | "widget";
   memberId?: number | null;
   withLlm?: boolean;
   llmPriority?: "interactive" | "background"; // background LLM use is paced to half the AI budget
@@ -167,7 +167,8 @@ export async function persistAudit(env: Env, r: AuditResult, o: RunOptions & { s
 
   // Signals derived from the audit feed outbound scoring (score.ts).
   const stmts: [string, ...unknown[]][] = [];
-  if (company) {
+  // A widget audit is the agency's lead: it must never feed TightBucket's own prospecting (signals/contacts).
+  if (company && o.source !== "widget") {
     const psi = r.facts.psi as { performance: number | null } | null;
     const dns = r.facts.dns as { dmarc?: boolean; dmarcPolicy: string | null; failed?: string[] } | null;
     const sig = (type: string, strength: number, detail: string): [string, ...unknown[]] =>

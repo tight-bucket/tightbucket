@@ -13,6 +13,8 @@ import { badgeSvg } from "./growth/badge";
 import { shareCardSvg } from "./growth/sharecard";
 import { renderPage, pagesSitemap } from "./growth/pages";
 import { apiLeakIndex, leakIndexRoute } from "./growth/leakIndex";
+import { embedGet, embedPost } from "./leads/widget";
+import { readForm } from "./whop/view";
 import { apiAudit, apiCompare, apiDmarc, apiReport, apiRewrite, apiShare, apiSpeed, apiSubscribe, goRedirect } from "./api/public";
 import { apiV1 } from "./api/v1";
 import { adminApi } from "./admin/routes";
@@ -56,6 +58,8 @@ const router = new Router<Env>()
     return svg(shareCardSvg({ brand: BRAND.name, domain: a.domain, score: a.score, label: MODULE_LABEL[a.module], leaks: topLeaks(a.findings, 3).map((f) => f.title) }), 86400);
   })
   .get("/api/leak-index", (_q, e) => apiLeakIndex(e))
+  .get("/embed/:key", (q, e, _c, p) => embedGet(q, e, p.key))
+  .post("/embed/:key", async (q, e, _c, p) => embedPost(q, e, p.key, await readForm(q)))
   .get("/leak-index", (_q, e) => leakIndexRoute(e))
   .get("/leak-index/:period", (_q, e, _c, p) => leakIndexRoute(e, p.period))
   .get("/p/sitemap.xml", async (_q, env) => new Response(await pagesSitemap(env), { headers: { "content-type": "application/xml" } }))
@@ -141,7 +145,7 @@ async function handle(req: Request, env: Env, ctx: ExecutionContext, path: strin
       const press = await pressHook(req, env, path);
       if (press) { const h = new Headers(press.headers); for (const [k, v] of Object.entries(CORS_HEADERS)) if (!h.has(k)) h.set(k, v); return new Response(press.body, { status: press.status, headers: h }); }
       // Abuse backstop before any D1 read/write: API writes, tool calls (PSI/DNS fetches) and tracked redirects.
-      const limited = (req.method === "POST" && path.startsWith("/api/")) || path.startsWith("/api/tools/") || path.startsWith("/go/");
+      const limited = (req.method === "POST" && (path.startsWith("/api/") || path.startsWith("/embed/"))) || path.startsWith("/api/tools/") || path.startsWith("/go/");
       if (limited && (await edgeLimited(env, req, path.startsWith("/go/") ? "go" : "api"))) throw new HttpError(429, "Too many requests. Please wait a minute and try again.");
       // Dev only (forced off on production hosts): per-statement D1 cost breakdown for tuning the quota governor.
       if (path === "/__meter" && isDev(env)) {

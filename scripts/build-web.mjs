@@ -95,6 +95,8 @@ const HEADERS = `/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 /og/*
   Cache-Control: public, max-age=604800, immutable
+/w.js
+  Cache-Control: public, max-age=3600
 /icons/*
   Cache-Control: public, max-age=604800
 /covers/*
