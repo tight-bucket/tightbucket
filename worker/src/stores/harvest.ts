@@ -90,6 +90,8 @@ export function nicheOf(head: string, body = ""): string {
 // ---- builder credit: "Website by <a href=agency>" on the homepage; chat widgets and apps are not builders ----
 const CREDIT_RE = /(?:site|website|store|theme|web\s*design|designed|developed|built|made|crafted|created)\s*(?:by|with)\s*(?::\s*)?(?:<[^>]+>\s*){0,4}<a[^>]+href=["'](https?:\/\/[^"']+)["']/g;
 const NOT_BUILDERS = /(^|\.)(shopify|myshopify|facebook|instagram|twitter|x|youtube|tiktok|pinterest|linkedin|apple|google|wix|squarespace|wordpress|klaviyo|tidio|gorgias|zendesk|intercom|hubspot|judge|judgeme|yotpo|okendo|stamped|loox|tawk|crisp|livechatinc|freshchat|trustpilot|privy|omnisend|mailchimp|recharge|boldcommerce|pagefly|gempages|shogun|zipify|elfsight|powr|weglot|langify|appstle|rebuy|vitals|outofthesandbox|pixelunion|archetypethemes|maestrooo|cleancanvas|troopthemes|weareunderground|fuelthemes|kondasoft|safe\.?as\.?milk|halothemes|themeforest|envato)\.[a-z.]+$/;
+/** Theme and page-builder vendors credit themselves in the footer; they are not agencies. */
+const THEME_VENDOR = /theme|(^|\.)(github|generatepress|colorlib|elementor|wpastra|oceanwp|kadencewp|wpengine|wordpress|divi|elegantthemes|bootstrapmade|templatemonster|htmlcodex|w3layouts)\./;
 export function builderCredit(rawLower: string, domain: string): string | null {
   const own = domain.toLowerCase().replace(/^www\./, "");
   const brand = own.split(".")[0];
@@ -97,7 +99,7 @@ export function builderCredit(rawLower: string, domain: string): string | null {
     let host: string;
     try { host = new URL(m[1]).hostname.replace(/^www\./, ""); } catch { continue; }
     if (!host || host === own || host.endsWith(`.${own}`) || host.split(".")[0] === brand) continue;
-    if (NOT_BUILDERS.test(host)) continue;
+    if (NOT_BUILDERS.test(host) || THEME_VENDOR.test(host)) continue;
     return host;
   }
   return null;

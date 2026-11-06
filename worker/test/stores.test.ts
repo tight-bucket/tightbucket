@@ -54,6 +54,9 @@ describe("store facts", () => {
     expect(builderCredit(raw(`Theme by <a href="https://outofthesandbox.com">Out of the Sandbox</a>`), "acme.com")).toBeNull();
     expect(builderCredit(raw(`Made with <a href="https://www.shopify.com">Shopify</a>`), "acme.com")).toBeNull();
     expect(builderCredit(raw(`Designed by <a href="https://acme.co.uk">us</a>`), "acme.com")).toBeNull();
+    expect(builderCredit(raw(`Theme by <a href="https://colorlib.com/">Colorlib</a>`), "acme.com")).toBeNull();
+    expect(builderCredit(raw(`Built with <a href="https://generatepress.com">GeneratePress</a>`), "acme.com")).toBeNull();
+    expect(builderCredit(raw(`Designed by <a href="https://www.blazethemes.com/">BlazeThemes</a>`), "acme.com")).toBeNull();
   });
   it("keeps only a generic inbox on the store's own domain", () => {
     const f = (email: string) => ({ email, quality: 1, url: "https://acme.com/pages/contact" });

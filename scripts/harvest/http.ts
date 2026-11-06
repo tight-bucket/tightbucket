@@ -8,7 +8,7 @@
 import https from "node:https";
 import http from "node:http";
 import zlib from "node:zlib";
-import { Readable } from "node:stream";
+import { Readable, PassThrough, pipeline } from "node:stream";
 
 export class Pacer {
   private next = 0;
@@ -51,14 +51,12 @@ export function plainFetch(pacer: Pacer) {
           h.set(k, Array.isArray(v) ? v.join(", ") : String(v));
         }
         const enc = String(res.headers["content-encoding"] || "").toLowerCase();
-        let body: NodeJS.ReadableStream = res;
-        if (enc === "gzip" || enc === "x-gzip") body = res.pipe(zlib.createGunzip());
-        else if (enc === "deflate") body = res.pipe(zlib.createInflate());
-        else if (enc === "br") body = res.pipe(zlib.createBrotliDecompress());
-        body.on("error", () => {});
+        // pipeline (not .pipe) so an aborted or broken response errors the body instead of leaving it open forever.
+        const decoder = enc === "gzip" || enc === "x-gzip" ? zlib.createGunzip() : enc === "deflate" ? zlib.createInflate() : enc === "br" ? zlib.createBrotliDecompress() : new PassThrough();
+        const body = pipeline(res, decoder, () => {});
         const nobody = status === 204 || status === 304 || (status >= 300 && status < 400) || (init.method ?? "GET") === "HEAD";
         if (nobody) res.resume();
-        resolve(new Response(nobody ? null : (Readable.toWeb(body as Readable) as ReadableStream), { status: status < 200 ? 502 : status, headers: h }));
+        resolve(new Response(nobody ? null : (Readable.toWeb(body) as ReadableStream), { status: status < 200 ? 502 : status, headers: h }));
       });
       req.on("timeout", () => req.destroy(Object.assign(new Error("timeout"), { name: "TimeoutError" })));
       req.on("error", reject);
