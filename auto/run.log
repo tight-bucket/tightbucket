@@ -143,3 +143,9 @@
 {"ts": "2026-11-06T00:24:13+00:00", "ev": "author", "provider": "custom", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "reply", "channel": "bsky"}
 {"ts": "2026-11-06T00:24:14+00:00", "ev": "reply_sent", "platform": "bsky", "target": "at://did:plc:psn"}
 {"ts": "2026-11-06T00:24:15+00:00", "ev": "whop_price_check_skipped", "note": "WHOP_COMPANY_ID unset"}
+{"ts": "2026-11-06T01:36:27+00:00", "ev": "author", "provider": "custom", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "longform", "channel": "nostr30023"}
+{"ts": "2026-11-06T01:36:27+00:00", "ev": "rejected", "channel": "nostr30023", "topic": "store-leak-map", "attempt": 1, "problems": ["nostr30023: secret-shaped string 'nsec'", "longform: 562 words outside 700-1700"]}
+{"ts": "2026-11-06T01:36:44+00:00", "ev": "author", "provider": "custom", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "longform", "channel": "nostr30023"}
+{"ts": "2026-11-06T01:36:44+00:00", "ev": "rejected", "channel": "nostr30023", "topic": "store-leak-map", "attempt": 2, "problems": ["nostr30023: hype vocabulary ('seamless')", "longform: 457 words outside 700-1700"]}
+{"ts": "2026-11-06T01:36:44+00:00", "ev": "job_skipped", "topic": "store-leak-map"}
+{"ts": "2026-11-06T01:37:03+00:00", "ev": "whop_price_check_skipped", "note": "WHOP_COMPANY_ID unset"}
