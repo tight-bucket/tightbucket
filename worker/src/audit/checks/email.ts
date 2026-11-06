@@ -7,8 +7,9 @@ export const emailChecks: Check[] = [
     // Three different situations, three different claims (2026-11-06). Only "no record" puts mail at risk today:
     // Gmail/Yahoo (Feb 2024) and Microsoft (May 2025) require a DMARC record, p=none included, from bulk senders.
     // p=none is compliant; it just doesn't stop anyone spoofing the domain. Saying "missing" for it would be false.
-    run: ({ dns, domain }) => {
+    run: ({ dns, domain: host }) => {
       if (!dns || dns.failed?.includes("dmarc")) return null; // a failed lookup is not a missing record
+      const domain = dns.mailDomain ?? host;
       const p = dns.dmarcPolicy;
       const ev = `DNS TXT _dmarc.${domain}${dns.dmarc ? `: ${dns.dmarc.slice(0, 120)}` : " not found"}`;
       if ((dns.dmarcRecords ?? 0) > 1) return {
@@ -33,8 +34,9 @@ export const emailChecks: Check[] = [
   },
   {
     id: "email.spf", title: "SPF record", modules: ["sales", "agency", "saas", "ecom"], weight: 6, severity: "med",
-    run: ({ dns, domain }) => {
+    run: ({ dns, domain: host }) => {
       if (!dns || dns.failed?.includes("spf")) return null;
+      const domain = dns.mailDomain ?? host;
       if ((dns.spfRecords ?? 0) > 1) return {
         pass: false, severity: "high", metric: `${dns.spfRecords} SPF records (invalid)`,
         evidence: `${domain} publishes ${dns.spfRecords} v=spf1 TXT records. More than one makes SPF fail with a permanent error (RFC 7208, 4.5).`,

@@ -8,7 +8,7 @@ import { randomId } from "../lib/crypto";
 import { domainOf, emailOnDomain, normalizeUrl, safeJson } from "../lib/util";
 import { generate } from "../llm";
 import { discoverSubpages, sameSite } from "./discover";
-import { emailAuth } from "./dns";
+import { emailAuth, orgDomain } from "./dns";
 import { fetchPage, type FetchOptions } from "./fetchPage";
 import { phraseFor } from "../leakPhrase";
 import { emailsInPage, NO_SOLICIT, pickContacts, type FoundEmail } from "./contacts";
@@ -61,7 +61,7 @@ export async function collect(env: Env, url: URL, module: Module, skipPsi = fals
   const contactUrl = findContacts && !wanted.contact ? contactPageUrl(page, domain) : null;
   const [psi, dns, extraPage, ...subs] = await Promise.all([
     skipPsi ? Promise.resolve(null) : runPsi(env, page.finalUrl),
-    emailAuth(domain),
+    emailAuth(orgDomain(domain)), // mail comes from the brand's domain, not a shop. subdomain
     contactUrl ? fetchPage(env, contactUrl, { ...fetchOpts, timeoutMs: 8000 }).catch(() => null) : Promise.resolve(null),
     ...Object.values(wanted).map((u) => fetchPage(env, u!, { ...fetchOpts, timeoutMs: 8000 }).catch(() => null)),
   ]);

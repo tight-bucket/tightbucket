@@ -25,6 +25,22 @@ export async function doh(name: string, type: "TXT" | "MX" | "CNAME"): Promise<s
   return (await dohStrict(name, type)) ?? [];
 }
 
+/** Second-level labels under a two-letter country code that are public suffixes themselves (co.uk, com.au, co.jp). */
+const CC_SLD = /^(co|com|net|org|gov|edu|ac|or|ne|go|gob|nic|ltd|plc|sch|mil|info|biz|gen|firm|ind)$/;
+/** Hosts on shared platforms: each subdomain is a different owner, so the host itself is the mail domain. */
+const SHARED = new Set(["myshopify.com", "github.io", "netlify.app", "vercel.app", "pages.dev", "workers.dev", "wixsite.com", "webflow.io", "squarespace.com", "blogspot.com", "herokuapp.com"]);
+/** The organizational domain a store's mail is sent from (RFC 7489 3.2, without the full public suffix list):
+ *  shop.dc.com -> dc.com, www.brand.co.uk -> brand.co.uk. A subdomain store's email is the brand's, and a subdomain
+ *  without its own DMARC record inherits the organizational domain's policy, so checking the bare host reported
+ *  "no DMARC record" for stores whose brand enforces DMARC (found in the Leads smoke test, 2026-11-06). */
+export function orgDomain(host: string): string {
+  const l = host.toLowerCase().replace(/\.$/, "").split(".").filter(Boolean);
+  if (l.length <= 2) return l.join(".");
+  const tld = l[l.length - 1], sld = l[l.length - 2];
+  const org = tld.length === 2 && CC_SLD.test(sld) ? l.slice(-3).join(".") : l.slice(-2).join(".");
+  return SHARED.has(org) || SHARED.has(l.slice(-2).join(".")) ? l.join(".") : org;
+}
+
 const DKIM_SELECTORS = ["google", "selector1", "selector2", "k1"];
 
 export async function emailAuth(domain: string): Promise<DnsFacts> {
@@ -44,6 +60,7 @@ export async function emailAuth(domain: string): Promise<DnsFacts> {
   const dmarc = (dmarcTxt ?? []).find((t) => t.toLowerCase().startsWith("v=dmarc1")) ?? null;
   const policy = dmarc?.match(/;\s*p\s*=\s*(none|quarantine|reject)/i)?.[1]?.toLowerCase() as DnsFacts["dmarcPolicy"] | undefined;
   return {
+    mailDomain: domain,
     ...(failed.length ? { failed } : {}),
     ...(dmarcAll.length > 1 ? { dmarcRecords: dmarcAll.length } : {}),
     ...(spfAll.length > 1 ? { spfRecords: spfAll.length } : {}),

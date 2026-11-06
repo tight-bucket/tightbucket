@@ -52,6 +52,8 @@ export interface PsiFacts {
 }
 
 export interface DnsFacts {
+  /** The domain the email checks ran on: the store's organizational domain (audit/dns.ts orgDomain). Absent on old audits. */
+  mailDomain?: string;
   /** Lookups that failed (timeout, SERVFAIL): their answers are unknown, never "missing". */
   failed?: ("spf" | "dmarc" | "mx")[];
   /** More than one v=DMARC1 / v=spf1 record is itself an error: receivers then apply no DMARC (RFC 7489 6.6.3) and

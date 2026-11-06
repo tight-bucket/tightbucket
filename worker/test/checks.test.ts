@@ -111,3 +111,23 @@ describe("scoring", () => {
     expect(s.map((f) => `${f.pass}:${f.severity}`)).toEqual(["false:high", "false:low", "true:high"]);
   });
 });
+
+describe("email checks run on the organizational domain (Leads smoke test, 2026-11-06)", () => {
+  it("orgDomain: subdomain stores use the brand's domain; country suffixes and shared platforms are kept whole", async () => {
+    const { orgDomain } = await import("../src/audit/dns");
+    expect(orgDomain("shop.dc.com")).toBe("dc.com");
+    expect(orgDomain("acme.com")).toBe("acme.com");
+    expect(orgDomain("www.brand.co.uk")).toBe("brand.co.uk");
+    expect(orgDomain("brand.com.au")).toBe("brand.com.au");
+    expect(orgDomain("store.eu.brand.de")).toBe("brand.de");
+    expect(orgDomain("acme.myshopify.com")).toBe("acme.myshopify.com");
+    expect(orgDomain("x.github.io")).toBe("x.github.io");
+  });
+  it("findings name the domain that was checked, not the shop host", () => {
+    const dns = { mailDomain: "dc.com", spf: null, dmarc: null, dmarcPolicy: null, dkimSelectors: [], mx: [] };
+    const f = evaluate(ctx("ecom", "<html><body>x</body></html>", { domain: "shop.dc.com", dns })).findings;
+    const dmarc = f.find((x) => x.checkId === "email.dmarc")!, spf = f.find((x) => x.checkId === "email.spf")!;
+    expect(dmarc.evidence).toBe("DNS TXT _dmarc.dc.com not found");
+    expect(spf.evidence).toBe("No v=spf1 TXT on dc.com");
+  });
+});
