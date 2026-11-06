@@ -97,8 +97,12 @@ export function contactsFrom(ctx: AuditContext): FoundEmail[] {
   return pickContacts(pages, ctx.domain);
 }
 
-export function templateSummary(r: Pick<AuditResult, "score" | "findings" | "domain">): string {
+const uncheckedOf = (r: { facts?: Record<string, unknown> }) => ((r.facts?.unchecked as string[] | undefined) ?? []).length;
+
+export function templateSummary(r: Pick<AuditResult, "score" | "findings" | "domain"> & { facts?: Record<string, unknown> }): string {
   const leaks = topLeaks(r.findings as Finding[], 3);
+  const n = uncheckedOf(r);
+  if (!leaks.length && n) return `${r.domain} scored ${r.score}/100: no leaks in the ${r.findings.length} checks we could run. ${n} more couldn't run, mostly because the page is longer than we read in one pass, so we don't guess about them.`;
   if (!leaks.length) return `${r.domain} scored ${r.score}/100 with no major leaks on the checks we run. Re-check monthly to catch regressions.`;
   return `${r.domain} scored ${r.score}/100. Biggest leaks: ${leaks.map((l) => { const p = phraseFor(l, ""); return `${p.leak}${p.metricText}`; }).join("; ")}. Fix the first one this week; it's usually the cheapest win.`;
 }
@@ -106,8 +110,8 @@ export function templateSummary(r: Pick<AuditResult, "score" | "findings" | "dom
 export async function llmSummary(env: Env, r: AuditResult, priority: "interactive" | "background" = "interactive"): Promise<string> {
   const facts = r.findings.slice(0, 10).map((f) => `- [${f.pass ? "PASS" : "FAIL"} ${f.severity}] ${f.title}: ${f.metric}`).join("\n");
   const out = await generate(env, {
-    system: "You write 2-3 sentence plain-English summaries of website audits for busy owners. Use ONLY the facts given. No hype, no invented numbers, no greetings. Mention the single most valuable fix first.",
-    prompt: `Site: ${r.domain} (${r.module})\nScore: ${r.score}/100\nFindings:\n${facts}`,
+    system: "You write 2-3 sentence plain-English summaries of website audits for busy owners. Use ONLY the facts given. No hype, no invented numbers, no greetings. Mention the single most valuable fix first, and only ever recommend fixing a FAIL. If there is no FAIL, say no leaks were found in the checks that ran and, if some could not run, say how many.",
+    prompt: `Site: ${r.domain} (${r.module})\nScore: ${r.score}/100\nFindings:\n${facts}${uncheckedOf(r) ? `\nChecks that could not run (page longer than we read, or a lookup failed): ${uncheckedOf(r)}` : ""}`,
     maxTokens: 160,
     priority,
   });

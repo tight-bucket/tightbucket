@@ -19,12 +19,13 @@ const SEV_ORDER = { high: 0, med: 1, low: 2 } as const;
 /** Run all checks for the module. Pure + synchronous: everything is pre-fetched into ctx. */
 export function evaluate(ctx: AuditContext): AuditResult {
   const findings: Finding[] = [];
+  const unchecked: string[] = []; // checks that said nothing (page not read in full, failed lookup, non-English wording)
   const english = [ctx.page, ...Object.values(ctx.sub)].every((p) => !p || isEnglish(p));
   for (const c of checksFor(ctx.module)) {
     let r = null;
     try { r = c.run(ctx); } catch { r = null; }
-    if (!r) continue;
-    if (!r.pass && c.needsEnglish && !english) continue; // English wording not found on a non-English page proves nothing
+    if (!r) { unchecked.push(c.title); continue; }
+    if (!r.pass && c.needsEnglish && !english) { unchecked.push(c.title); continue; } // English wording not found on a non-English page proves nothing
     findings.push({ ...r, checkId: c.id, title: c.title, severity: r.severity ?? c.severity, weight: c.weight });
   }
   return {
@@ -40,6 +41,8 @@ export function evaluate(ctx: AuditContext): AuditResult {
       dns: ctx.dns ? { spf: !!ctx.dns.spf, dmarc: !!ctx.dns.dmarc, dmarcPolicy: ctx.dns.dmarcPolicy, dkim: ctx.dns.dkimSelectors, mx: ctx.dns.mx, ...(ctx.dns.failed ? { failed: ctx.dns.failed } : {}) } : null,
       subpages: Object.fromEntries(Object.entries(ctx.sub).map(([k, p]) => [k, p?.finalUrl])),
       platform: detectPlatform(ctx.page.rawLower, ctx.page.headers),
+      unchecked,
+      readInFull: [ctx.page, ...Object.values(ctx.sub)].every((p) => !p || p.seenAll),
     },
   };
 }

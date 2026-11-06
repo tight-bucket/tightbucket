@@ -19,7 +19,10 @@ export function renderReport(env: Env, a: StoredAudit, o: { branding?: Branding 
   const passes = a.findings.filter((f) => f.pass);
   const reportUrl = `${env.SITE_URL}/r/${a.slug}`;
   const white = !!o.branding;
-  const b = band(a.score);
+  const unchecked = (a.facts?.unchecked as string[] | undefined) ?? [];
+  const band0 = band(a.score);
+  // A clean score over a partial read is not "Watertight": say what we could and couldn't check.
+  const b = unchecked.length >= 3 && fails.length === 0 ? { ...band0, label: "No leaks seen" } : band0;
   const label = MODULE_LABEL[a.module];
   const title = `${a.domain}: ${a.score}/100 ${white ? "" : `${BRAND.scoreName} `}· ${label}`;
   const psi = (a.facts as any)?.psi;
@@ -40,7 +43,7 @@ export function renderReport(env: Env, a: StoredAudit, o: { branding?: Branding 
     <a class="btn alt sm" target="_blank" rel="noopener" href="https://x.com/intent/post?url=${encodeURIComponent(reportUrl)}&text=${encodeURIComponent(`Our ${BRAND.scoreName}: ${a.score}/100 (${b.label}). What's yours?`)}">Post on X</a>
     <a class="btn alt sm" href="/r/${a.slug}?print=1">Print / PDF</a>
   </div>
-  ${a.score >= 75 ? `<p class="small" style="margin:16px 0 0"><b>${b.label}!</b> Show it off. Embed your badge:</p><pre>&lt;a href="${reportUrl}"&gt;&lt;img src="${env.SITE_URL}/r/${a.slug}/badge.svg" alt="${escapeHtml(BRAND.name)} ${escapeHtml(BRAND.scoreName)} ${a.score}" height="20"&gt;&lt;/a&gt;</pre>` : ""}
+  ${a.score >= 75 && unchecked.length < 3 ? `<p class="small" style="margin:16px 0 0"><b>${b.label}!</b> Show it off. Embed your badge:</p><pre>&lt;a href="${reportUrl}"&gt;&lt;img src="${env.SITE_URL}/r/${a.slug}/badge.svg" alt="${escapeHtml(BRAND.name)} ${escapeHtml(BRAND.scoreName)} ${a.score}" height="20"&gt;&lt;/a&gt;</pre>` : ""}
   </div>`;
 
   const upsell = white ? "" : `<div class="card upsell noprint">
@@ -72,16 +75,17 @@ export function renderReport(env: Env, a: StoredAudit, o: { branding?: Branding 
 <div class="card score-head">${ringSvg(a.score)}<div>
   <div class="small muted">${escapeHtml(label)} · ${escapeHtml(a.createdAt.slice(0, 10))}</div>
   <h1>${escapeHtml(a.domain)}</h1>
-  <div class="band-row"><span class="band ${bandClass(a.score)}">${escapeHtml(b.label)}</span><span class="small muted">${white ? "Score" : BRAND.scoreName} ${a.score}/100 · ${fails.length} leak${fails.length === 1 ? "" : "s"} · ${passes.length} passed</span></div>
+  <div class="band-row"><span class="band ${bandClass(a.score)}">${escapeHtml(b.label)}</span><span class="small muted">${white ? "Score" : BRAND.scoreName} ${a.score}/100 · ${fails.length} leak${fails.length === 1 ? "" : "s"} · ${passes.length} passed${unchecked.length ? ` · ${unchecked.length} not checked` : ""}</span></div>
   <p style="margin:0">${escapeHtml(a.summary)}</p>
   ${psi?.reportUrl ? `<p class="small muted" style="margin:6px 0 0">Speed data: <a href="${escapeHtml(psi.reportUrl)}" target="_blank" rel="noopener">Google PageSpeed report</a></p>` : ""}
 </div></div>
 ${top ? `<div class="leak-callout"><b class="k">Plug this first</b><div style="font-size:18px;font-weight:700;margin:4px 0">${escapeHtml(top.title)}: <span style="font-weight:500">${escapeHtml(top.metric)}</span></div><div>${escapeHtml(top.fix)}</div></div>` : ""}
 ${cmp}
 ${capture}
-<div class="card"><h2 style="margin:0 0 4px;font-size:22px">${fails.length} leak${fails.length === 1 ? "" : "s"} to plug</h2><p class="small muted" style="margin:0 0 6px">Ordered by impact. Each one shows what we found and how to fix it.</p>${fails.map(findingHtml).join("") || "<p>None found. Watertight.</p>"}</div>
+<div class="card"><h2 style="margin:0 0 4px;font-size:22px">${fails.length} leak${fails.length === 1 ? "" : "s"} to plug</h2><p class="small muted" style="margin:0 0 6px">Ordered by impact. Each one shows what we found and how to fix it.</p>${fails.map(findingHtml).join("") || (unchecked.length ? `<p>None found in the checks we could run. ${unchecked.length} couldn't run (listed below).</p>` : "<p>None found. Watertight.</p>")}</div>
 ${upsell}
 <div class="card"><details${o.print ? " open" : ""}><summary style="font-size:18px">${passes.length} things you're doing right</summary>${passes.map(findingHtml).join("")}</details></div>
+${unchecked.length ? `<div class="card"><details${o.print ? " open" : ""}><summary style="font-size:18px">${unchecked.length} check${unchecked.length === 1 ? "" : "s"} we couldn't run</summary><p class="small muted">We read up to 400 KB of each page and never report something as missing from a part we didn't read. Failed DNS lookups and wording checks on non-English pages are skipped too. No result here is not a pass.</p><ul class="small">${unchecked.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}</ul></details></div>` : ""}
 ${share}
 <p class="small muted">Automated checks of public pages and DNS on ${escapeHtml(a.createdAt.slice(0, 10))}. Heuristics can be wrong, so every finding shows its evidence.${white ? "" : ` <a href="/methodology">How scoring works</a>.`}</p>`;
 

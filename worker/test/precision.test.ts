@@ -3,7 +3,8 @@ import { ctx, page } from "./fixtures";
 import { evaluate } from "../src/audit/registry";
 import { decodeEntities, extractFacts } from "../src/audit/extract";
 import { factsFromHtml, fetchPage } from "../src/audit/fetchPage";
-import { persistAudit } from "../src/audit/runner";
+import { persistAudit, templateSummary } from "../src/audit/runner";
+import { renderReport } from "../src/render/report";
 import { makeD1 } from "./helpers/d1";
 import { dohStrict, emailAuth } from "../src/audit/dns";
 import { leadFinding, phraseFor } from "../src/leakPhrase";
@@ -262,5 +263,27 @@ describe("outbound signals", () => {
     expect(await run({ dmarc: false, dmarcPolicy: null })).toContain("no_dmarc");
     expect(await run({ dmarc: true, dmarcPolicy: "none" })).not.toContain("no_dmarc");
     expect(await run({ dmarc: false, dmarcPolicy: null, failed: ["dmarc"] })).not.toContain("no_dmarc");
+  });
+});
+
+describe("a clean score over a partial read", () => {
+  const big = EN(`<div>${"<span>stock</span>".repeat(30_000)}</div>`);
+  const partial = () => {
+    const r = evaluate(ctx("ecom", big, { sub: { product: page(EN(`${"<i>x</i>".repeat(60_000)}`), PRODUCT_URL) } }));
+    return { ...r, findings: r.findings.filter((f) => f.pass) };
+  };
+  it("lists the checks that said nothing", () => {
+    const r = partial();
+    expect((r.facts.unchecked as string[]).length).toBeGreaterThan(2);
+    expect(r.facts.readInFull).toBe(false);
+  });
+  it("the summary and the report say what couldn't run, and never call it Watertight", () => {
+    const r = partial();
+    expect(templateSummary(r)).toMatch(/couldn't run/);
+    const html = renderReport({ SITE_URL: "https://0x.tightbucket.workers.dev" } as any,
+      { ...r, id: 1, slug: "acme-com-abc123", summary: templateSummary(r), createdAt: "2026-11-06 10:00:00", memberId: null, source: "instant" } as any);
+    expect(html).toContain("we couldn't run");
+    expect(html).toContain("not checked");
+    expect(html).not.toContain("Watertight");
   });
 });
