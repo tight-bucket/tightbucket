@@ -102,13 +102,23 @@ def test_cycle_dry_run_writes_outbox_and_state(auto, monkeypatch):
     assert st["published"], "cycle recorded nothing"
     outs = list((auto.ADIR / "outbox").glob("*.md"))
     assert outs and all("kind:" in f.read_text() for f in outs)
-    # second immediate cycle: daily budget keeps flowing with NEW pairs, never a repeat
+    # second immediate cycle (2026-11-06): cadence min_hours_between holds every gapped rail back
+    cad = auto.load_cadence()
     n1 = len(st["published"])
     auto.cmd_cycle(live=False, draft_longform=False)
+    st_b = auto.load_state()
+    gapped = {p for p, v in cad.items() if isinstance(v, dict) and v.get("min_hours_between")}
+    assert not [p for p in st_b["published"][n1:] if p["platform"] in gapped and p["kind"] != "longform"]
+    # once the gap has passed, the daily budget keeps flowing with NEW pairs, never a repeat
+    st_b["channel_last"] = {k: (auto.now() - auto.timedelta(hours=7)).isoformat(timespec="seconds")
+                            for k in st_b["channel_last"]}
+    auto.save_state(st_b)
+    n1 = len(st_b["published"])
+    auto.cmd_cycle(live=False, draft_longform=False)
     st2 = auto.load_state()
-    run1 = {(p["topic"], p["platform"]) for p in st["published"]}
+    run1 = {(p["topic"], p["platform"]) for p in st_b["published"]}
     fresh = st2["published"][n1:]
-    assert fresh, "run 2 should still owe posts against the daily target"
+    assert fresh, "run 3 should still owe posts against the daily target"
     pairs = {(p["topic"], p["platform"]) for p in fresh}
     assert not (pairs & run1), f"same-day duplicate (topic, platform): {pairs & run1}"
     assert len(fresh) <= 6 * 2 + 6  # at most 2 topics x platforms, plus promo fan

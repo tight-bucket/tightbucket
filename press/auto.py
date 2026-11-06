@@ -1087,6 +1087,23 @@ def due_this_cycle(st: dict, topics: list, cad: dict | None = None) -> list[dict
     return out
 
 
+def _gap_ok(st: dict, cad: dict, rail: str) -> bool:
+    """cadence.json min_hours_between, enforced (2026-11-06: the field was written but never read, so a manual run 25
+    minutes after the last one posted again on every rail). Measured from the rail's last planned post in an EARLIER
+    run; inside one run a rail may still carry its value post and its promo, as designed."""
+    gap = float((cad.get(rail) or {}).get("min_hours_between", 0) or 0)
+    last = (st.get("channel_last") or {}).get(rail)
+    if not gap or not last:
+        return True
+    try:
+        then = datetime.fromisoformat(last)
+    except ValueError:
+        return True
+    if then.tzinfo is None:
+        then = then.replace(tzinfo=timezone.utc)
+    return (now() - then).total_seconds() >= gap * 3600
+
+
 def _plan_value(st, cad, out, day, todays, room, runs_left, today, rails, pool) -> None:
     cap = max(1, int(cad.get("topic_max_rails", 3)))
     # cadence.json is the single source of truth for ENABLED rails: a rail missing from it
@@ -1094,7 +1111,8 @@ def _plan_value(st, cad, out, day, todays, room, runs_left, today, rails, pool) 
     # planned at all - no cad lookup (KeyError), no push attempts, no park alerts. Re-enabling
     # is a one-line cadence edit.
     rails = [p for p in rails if p in cad]
-    hungry = [p for p in rails if _rail_armed(p) and day.get(p, 0) < int(cad[p]["per_day"]) and not _rail_off(st, p)]
+    hungry = [p for p in rails if _rail_armed(p) and day.get(p, 0) < int(cad[p]["per_day"]) and not _rail_off(st, p)
+              and _gap_ok(st, cad, p)]
     if hungry:
         shorts = sorted((t for t in pool if _used_day(st, t["id"]) != today),
                         key=lambda t: st["used_ts"].get(t["id"], "1970"))
@@ -1135,7 +1153,7 @@ def _plan_promo(st, cad, day, room, today, promos) -> list[dict]:
     # per-platform daily promo budget: promo occupies a slot in the platform's day, it never
     # inflates past per_day, and it is capped at promo_per_day promos per platform per day
     promo_hungry = [p for p in vplatforms
-                    if _rail_armed(p) and not _rail_off(st, p) and day.get(p, 0) < int(cad[p]["per_day"]) and sum(
+                    if _rail_armed(p) and not _rail_off(st, p) and _gap_ok(st, cad, p) and day.get(p, 0) < int(cad[p]["per_day"]) and sum(
                         1 for x in st["published"] if x["kind"] == "promo" and x["platform"] == p
                         and x["ts"][:10] == today) < int(cad.get("promo_per_day", 1))]
     promo_hungry = promo_hungry[:max(0, room(promos[0]["id"]))] if promos else []

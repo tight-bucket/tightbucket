@@ -117,3 +117,29 @@ def test_bsky_record_carries_hidden_tags(monkeypatch):
     assert auto.pub_bsky("text", None, audience="saas")
     assert sent["b"]["record"]["tags"][:2] == ["saas", "startups"] and len(sent["b"]["record"]["tags"]) <= 8
     assert "#" not in sent["b"]["record"]["text"]
+
+
+# ---- 2026-11-06: min_hours_between is enforced across runs ----------------------------------------
+
+def test_gap_blocks_a_rail_that_posted_in_an_earlier_run_within_its_hours():
+    cad = {"bsky": {"per_day": 3, "min_hours_between": 3}, "discord": {"per_day": 3}}
+    recent = (auto.now() - auto.timedelta(minutes=25)).isoformat(timespec="seconds")
+    old = (auto.now() - auto.timedelta(hours=3, minutes=1)).isoformat(timespec="seconds")
+    assert not auto._gap_ok({"channel_last": {"bsky": recent}}, cad, "bsky")
+    assert auto._gap_ok({"channel_last": {"bsky": old}}, cad, "bsky")
+    assert auto._gap_ok({"channel_last": {}}, cad, "bsky")                  # never posted
+    assert auto._gap_ok({"channel_last": {"discord": recent}}, cad, "discord")  # no gap configured
+
+
+def test_planner_skips_rails_inside_their_gap(monkeypatch):
+    monkeypatch.setattr(auto, "_rail_armed", lambda r: r in ("bsky", "mastodon"))
+    topics = json.loads((ROOT / "press" / "topics.json").read_text())
+    topics = topics if isinstance(topics, list) else list(topics.values())
+    cad = auto.load_cadence()
+    st = {"used": {}, "published": [], "channel_last": {}, "last_longform": auto.now().isoformat(), "day_counts": {},
+          "runs_today": {}, "used_ts": {}}
+    planned = {c for j in auto.due_this_cycle(st, topics, cad) for c in j["channels"]}
+    assert {"bsky", "mastodon"} <= planned
+    st["channel_last"] = {"bsky": auto.now().isoformat(timespec="seconds")}
+    planned = {c for j in auto.due_this_cycle(st, topics, cad) for c in j["channels"]}
+    assert "bsky" not in planned and "mastodon" in planned
