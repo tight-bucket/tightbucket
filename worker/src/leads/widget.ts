@@ -123,7 +123,7 @@ const EMBED_CSS = `*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui
 h2{font-size:19px;margin:0 0 6px}p{margin:0 0 10px}.muted{color:#5b6778}.small{font-size:13px}
 label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}input[type=url],input[type=email],input[type=text]{width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:9px;font:inherit}
 .chk{display:flex;gap:8px;align-items:flex-start;font-weight:400;font-size:13px;color:#334155}.chk input{margin-top:3px}
-.btn{display:inline-block;border:0;border-radius:9px;padding:11px 18px;font:600 15px/1 inherit;color:#fff;background:var(--c);cursor:pointer;text-decoration:none;margin-top:12px}
+.btn{display:inline-block;border:0;border-radius:9px;padding:11px 18px;font-family:inherit;font-weight:600;font-size:15px;line-height:1.2;color:#fff;background:var(--c);cursor:pointer;text-decoration:none;margin-top:12px}
 .btn.alt{background:#fff;color:var(--c);border:1px solid var(--c)}.hp{position:absolute;left:-5000px}
 .score{display:flex;gap:16px;align-items:center;margin:4px 0 12px}.num{font-size:44px;font-weight:800;line-height:1}
 .leak{border-top:1px solid #eef2f7;padding:9px 0}.leak b{display:block}.err{background:#fef2f2;color:#991b1b;border-radius:9px;padding:9px 12px;margin-bottom:10px}`;
