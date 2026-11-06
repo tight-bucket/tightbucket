@@ -4,7 +4,7 @@ name: harvest
 # -> Shopify storefronts by DNS -> whole-page audits of the stores due longest -> D1 `stores`.
 # Actions budget (owner: no business above 10-15 billable minutes a day; TB's share is 20% of 2,000 a month):
 # one run a day, hard-capped at 9 minutes, the script stops starting work at ~6.5. No npm install: esbuild only.
-# Pause it with the repository variable HARVEST_ENABLED=0. Polite by construction: robots.txt for every URL,
+# Runs while the repository variable HARVEST_ENABLED is 1 (set it to 0 to pause). Polite by construction: robots.txt for every URL,
 # bot opt-outs honoured, each store read at most once per ~3 weeks.
 
 on:
@@ -22,7 +22,7 @@ env:
 
 jobs:
   harvest:
-    if: vars.HARVEST_ENABLED != '0'
+    if: vars.HARVEST_ENABLED == '1'
     runs-on: ubuntu-latest
     timeout-minutes: 9
     steps:
