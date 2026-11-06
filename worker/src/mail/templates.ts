@@ -102,6 +102,56 @@ You never get the same store twice, and a store goes to at most three subscriber
 
 {sig}`,
   },
+  // Build step 5: "Get this fixed" (leads/warm.ts).
+  fix_confirm: {
+    subject: "Confirm: get {domain} fixed",
+    text: `Hi,
+
+You asked us to pass your {domain} report to an agency in {country} that can fix what it found. Confirm here and we'll do it:
+{confirmUrl}
+
+The link works for {days} days. If you didn't ask for this, ignore this email and nothing is shared.
+
+{sig}`,
+  },
+  fix_routed: {
+    subject: "We've passed your {domain} request to {agency}",
+    text: `Hi {name},
+
+Your request for {domain} has gone to {agency}{agencyWebsite}. They have your report, your email and your note, and they'll write to you from their own address, usually within two working days, with what they'd do and what it costs.
+
+You deal with them directly and you're under no obligation. {brand} doesn't do the work and takes nothing from you.
+
+If you don't hear from them within three working days, reply to this email and we'll look into it.
+
+{sig}`,
+  },
+  fix_expired: {
+    subject: "About your {domain} request",
+    text: `Hi {name},
+
+We're sorry: no agency in {country} could take your {domain} request within {days} days, so we've closed it and deleted your details from it.
+
+Your report and its fixes are still free, and each fix is written so you, or anyone helping you, can do it.
+
+{sig}`,
+  },
+  warm_request: {
+    subject: "A store owner asked for help: {domain}",
+    text: `Hi {name},
+
+{ownerName} asked for help fixing {domain} ({country}) and agreed to be contacted by one agency. That's you.
+
+Email: {ownerEmail}
+{note}
+Their report, with the evidence: {reportUrl}
+
+Please write to them within two working days, from your own address. They're expecting one email with what you'd do and what it costs. Other subscribers won't be sent this store for {holdDays} days.
+
+It's also on your Leads page: {leadsUrl}
+
+{sig}`,
+  },
   workspace_ready: {
     subject: "Your {brand} workspace: {workspaceName}",
     text: `Hi {name},

@@ -14,7 +14,7 @@ export const MODULE_LABEL: Record<Module, string> = {
 
 const go = (key: string, module: string) => `/go/${key}?src=report-${module}`;
 
-export function renderReport(env: Env, a: StoredAudit, o: { branding?: Branding | null; print?: boolean; compare?: StoredAudit | null; subscribed?: boolean } = {}) {
+export function renderReport(env: Env, a: StoredAudit, o: { branding?: Branding | null; print?: boolean; compare?: StoredAudit | null; subscribed?: boolean; fix?: string } = {}) {
   const fails = a.findings.filter((f) => !f.pass);
   const passes = a.findings.filter((f) => f.pass);
   const reportUrl = `${env.SITE_URL}/r/${a.slug}`;
@@ -53,7 +53,7 @@ export function renderReport(env: Env, a: StoredAudit, o: { branding?: Branding 
     <a class="btn" href="${go("free", a.module)}">Monitor free</a>
     <a class="btn alt" href="${go("pro", a.module)}">Pro, $39/mo</a>
     <a class="btn alt" href="${go("agency", a.module)}">Agency (white-label)</a>
-    ${fails.length ? `<a class="btn alt" href="${go("sprint", a.module)}">Have us fix the top ${Math.min(3, fails.length)}</a>` : ""}
+    ${!fails.length ? "" : o.fix ? `<a class="btn alt" href="#fix">Get this fixed</a>` : `<a class="btn alt" href="${go("sprint", a.module)}">Have us fix the top ${Math.min(3, fails.length)}</a>`}
   </div></div>`;
 
   const capture = white ? "" : o.subscribed
@@ -84,6 +84,7 @@ ${cmp}
 ${capture}
 <div class="card"><h2 style="margin:0 0 4px;font-size:22px">${fails.length} leak${fails.length === 1 ? "" : "s"} to plug</h2><p class="small muted" style="margin:0 0 6px">Ordered by impact. Each one shows what we found and how to fix it.</p>${fails.map(findingHtml).join("") || (unchecked.length ? `<p>None found in the checks we could run. ${unchecked.length} couldn't run (listed below).</p>` : "<p>None found. Watertight.</p>")}</div>
 ${upsell}
+${o.fix && fails.length ? o.fix : ""}
 <div class="card"><details${o.print ? " open" : ""}><summary style="font-size:18px">${passes.length} things you're doing right</summary>${passes.map(findingHtml).join("")}</details></div>
 ${unchecked.length ? `<div class="card"><details${o.print ? " open" : ""}><summary style="font-size:18px">${unchecked.length} check${unchecked.length === 1 ? "" : "s"} we couldn't run</summary><p class="small muted">We read up to 400 KB of each page and never report something as missing from a part we didn't read. Failed DNS lookups and wording checks on non-English pages are skipped too. No result here is not a pass.</p><ul class="small">${unchecked.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}</ul></details></div>` : ""}
 ${share}

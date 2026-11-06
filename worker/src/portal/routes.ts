@@ -15,6 +15,7 @@ import { TEAM_STYLE, pickerBody, sprintCard, teamCard } from "./team";
 import { leadsQuota, isoWeek, PER_RUN } from "../leads/plan";
 import { buildPack, claim, getPrefs, leadsCsv, listLeads, makeReport, release, requireLeads, savePrefs, senderOf, setStatus, usage } from "../leads/packs";
 import { leadsPage } from "../leads/page";
+import { warmFor } from "../leads/warm";
 import { enqueueJob } from "../jobs";
 
 /** Customer portal at /app: the same dashboard as the in-Whop app, on our own site, with its own sign-in.
@@ -322,7 +323,8 @@ async function workspaceRoute(req: Request, env: Env, m: PortalMember, slug: str
     const shown = week || weeks[0] || isoWeek(new Date());
     const brand = safeJson<{ name?: string }>(owner.branding_json, {})?.name || null;
     const body = leadsPage(env, { base, hidden: await formHidden(env, m), isOwner, quota: lq, planName: PLAN_NAME[owner.plan] ?? "Your plan", prefs,
-      used: await usage(env, ws.id), weeks, week: shown, leads: await listLeads(env, ws.id, { week: shown }), sender, whiteLabelName: brand });
+      used: await usage(env, ws.id), weeks, week: shown, leads: await listLeads(env, ws.id, { week: shown }), sender, whiteLabelName: brand,
+      warm: lq.claims ? await warmFor(env, ws.id) : [] });
     return page(env, `Leads · ${ws.name}`, `${top}${note(qs)}${body}`);
   }
   if (route === "api/export.csv" && get) return exportCsv(env, owner);

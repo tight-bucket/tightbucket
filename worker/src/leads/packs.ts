@@ -9,6 +9,7 @@ import { makeSlug, templateSummary } from "../audit/runner";
 import { NICHE_NAMES } from "../stores/harvest";
 import type { Finding } from "../audit/types";
 import type { Member } from "../whop/entitlements";
+import { ROUTED_HOLD_DAYS } from "./warm";
 import { BIG_BRAND_RANK, COUNTRIES, CLAIM_DAYS, FRESH_DAYS, MAX_SHARED, PER_RUN, isoWeek, leadChecks, leadsQuota, monthStart, offeredServices, showsInbox, type LeadsQuota } from "./plan";
 
 export interface Prefs { workspace_id: number; countries: string; niches: string; services: string; keyword: string | null; sender: string | null; terms_at: string | null }
@@ -95,8 +96,9 @@ export async function buildPack(env: Env, wsId: number, now = new Date(), max = 
   where += ` AND NOT EXISTS (SELECT 1 FROM lead_deliveries d WHERE d.workspace_id = ? AND d.domain = s.domain)
     AND NOT EXISTS (SELECT 1 FROM lead_claims c WHERE c.domain = s.domain AND c.until > datetime('now') AND c.workspace_id <> ?)
     AND (SELECT COUNT(*) FROM lead_deliveries d2 WHERE d2.domain = s.domain AND d2.created_at > datetime('now','-30 days')) < ?
-    AND NOT EXISTS (SELECT 1 FROM bot_optouts o WHERE o.domain = s.domain)`;
-  binds.push(wsId, wsId, MAX_SHARED);
+    AND NOT EXISTS (SELECT 1 FROM bot_optouts o WHERE o.domain = s.domain)
+    AND NOT EXISTS (SELECT 1 FROM warm_requests r WHERE r.domain = s.domain AND r.status = 'routed' AND r.workspace_id <> ? AND r.routed_at > datetime('now', ?))`;
+  binds.push(wsId, wsId, MAX_SHARED, wsId, `-${ROUTED_HOLD_DAYS} days`);
   // Stores with real traffic but below the household names first (rank = Tranco or CrUX position): the top 20k are big
   // brands with in-house teams, which a small agency rarely wins, so they come last. Some slack for rows dropped below.
   const cands = await all<{ domain: string; findings_z: string }>(env,

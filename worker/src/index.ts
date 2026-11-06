@@ -1,4 +1,5 @@
 import type { Env } from "./env";
+import { apiFix, coveredCountries, fixCard, fixConfirm } from "./leads/warm";
 import { pressHook } from "./press/hooks";
 import { isDev } from "./env";
 import { CORS_HEADERS, HttpError, html, json, Router, svg } from "./lib/http";
@@ -34,6 +35,9 @@ const router = new Router<Env>()
   .get("/api/report/:slug", (q, e, _c, p) => apiReport(q, e, p.slug))
   .post("/api/compare", (q, e) => apiCompare(q, e))
   .post("/api/subscribe", (q, e) => apiSubscribe(q, e))
+  .post("/api/fix", (q, e) => apiFix(q, e))
+  .get("/fix/confirm", (q, e) => fixConfirm(q, e))
+  .post("/fix/confirm", (q, e) => fixConfirm(q, e))
   .post("/api/share", (q, e) => apiShare(q, e))
   .get("/api/tools/dmarc", (q, e) => apiDmarc(q, e))
   .get("/api/tools/speed", (q, e) => apiSpeed(q, e))
@@ -84,7 +88,16 @@ async function reportPage(req: Request, env: Env, ctx: ExecutionContext, p: Reco
   if (!branding && a.source === "sample") branding = sampleBranding(a.facts);
   // Open tracking writes to D1, so it is skipped for bots and for anyone hammering report pages.
   if (!/bot|crawl|spider|preview|slack|whatsapp|linkedin/i.test(req.headers.get("user-agent") || "") && !(await edgeLimited(env, req, "open"))) ctx.waitUntil(markOpened(env, a.slug));
-  return html(renderReport(env, a, { branding, print: u.searchParams.has("print"), compare, subscribed: u.searchParams.has("subscribed") }));
+  // "Get this fixed" (build step 5): store reports under our brand, only where a Leads Pro subscriber covers the store's country.
+  let fix = "";
+  if (!branding && a.module === "ecom" && !["leads", "sample"].includes(a.source)) {
+    const covered = await coveredCountries(env);
+    if (covered.length || u.searchParams.get("fix") === "sent") {
+      const st = await first<{ country: string | null }>(env, "SELECT country FROM stores WHERE domain = ?", a.domain);
+      fix = fixCard(a, covered, st?.country ?? null, u.searchParams.get("fix"));
+    }
+  }
+  return html(renderReport(env, a, { branding, print: u.searchParams.has("print"), compare, subscribed: u.searchParams.has("subscribed"), fix }));
 }
 
 function errorResponse(env: Env, req: Request, e: unknown): Response {

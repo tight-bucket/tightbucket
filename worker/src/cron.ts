@@ -1,4 +1,5 @@
 import type { Env } from "./env";
+import { warmSweep } from "./leads/warm";
 import { discoverAgencies } from "./growth/agencies";
 import { logError, setSetting } from "./lib/db";
 import { canBackground, flushMeter, reconcileWithCloudflare } from "./lib/quota";
@@ -92,6 +93,7 @@ export async function dailyPhase(env: Env, phase: number) {
       await step(env, "gates", () => evaluateGates(env));
       await step(env, "lane_health", () => enforceLaneHealth(env));
       await step(env, "monitors", () => scheduleMonitors(env));
+      await step(env, "warm_requests", () => warmSweep(env));
       break;
     case 6: await step(env, "queue", () => buildDailyQueue(env)); break;
     case 7:

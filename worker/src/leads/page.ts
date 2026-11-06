@@ -5,6 +5,7 @@ import { NICHE_NAMES } from "../stores/harvest";
 import type { Finding } from "../audit/types";
 import { COUNTRIES, CLAIM_DAYS, countryName, offeredServices, showsInbox, type LeadsQuota } from "./plan";
 import { STATUSES, opener, type Lead, type Prefs } from "./packs";
+import { ROUTED_HOLD_DAYS, type WarmItem } from "./warm";
 
 export const LEADS_STYLE = `<style>
 .tbl-meters{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:12px 0 0}
@@ -27,6 +28,8 @@ const day = (s: string | null | undefined) => (s || "").slice(0, 10);
 export interface LeadsView {
   base: string; hidden: string; isOwner: boolean; quota: LeadsQuota; planName: string; prefs: Prefs | null;
   used: { week: number; month: number; claims: number }; weeks: string[]; week: string; leads: Lead[]; sender: string; whiteLabelName: string | null;
+  /** "Get this fixed" requests routed to this workspace (Leads Pro only). */
+  warm?: WarmItem[];
 }
 
 export function settingsForm(v: LeadsView): string {
@@ -111,10 +114,17 @@ ${q.claims ? `<div class="tbl-meter"><span class="small muted">Active claims</sp
   const list = !ready ? "" : v.leads.length
     ? v.leads.map((l) => leadCard(v, l)).join("")
     : `<p class="muted">No leads ${v.weeks.length ? "in this pack" : "yet"}. ${v.used.month >= q.perMonth ? "You've had this month's leads; the next pack comes with the new month." : "New stores are checked every day, so the Monday pack often finds more. A wider niche or a second kind of work also helps."}</p>`;
+  const warm = q.claims
+    ? `<div class="card" id="warm"><h2 style="margin:0 0 4px;font-size:20px">Warm requests</h2><p class="small muted" style="margin:0 0 10px">Store owners in your countries who pressed "Get this fixed" on their free report and agreed to hear from one agency: you. Write to them within two working days. Other subscribers aren't sent the store for ${ROUTED_HOLD_DAYS} days.</p>${(v.warm || []).length
+      ? (v.warm || []).map((w) => `<div class="tbl-lead"><div class="tbl-head"><h3>${e(w.domain)}</h3><span class="small muted">${e(day(w.routed_at))} · ${e(countryName(w.country))}</span></div>
+<p style="margin:6px 0">${w.name ? `${e(w.name)}, ` : ""}<a href="mailto:${e(w.email)}">${e(w.email)}</a></p>${w.note ? `<div class="tbl-ev">${e(w.note)}</div>` : ""}${w.report ? `<p class="small" style="margin:6px 0 0"><a href="/r/${e(w.report)}" target="_blank" rel="noopener">Their report</a></p>` : ""}</div>`).join("")
+      : `<p class="muted" style="margin:0">None yet. They arrive by email the moment an owner confirms.</p>`}</div>`
+    : `<p class="small muted">Warm requests (store owners who ask for help on their report) go to Leads Pro subscribers.</p>`;
   return `${LEADS_STYLE}<div class="card"><h1 style="margin:0 0 4px">Leads</h1>
 <p class="muted" style="margin:0">Online stores with a problem you fix, each with the evidence, the date we checked, where to reach them and an opener. ${e(v.planName)}: ${q.perMonth} leads a month in weekly packs${q.claims ? `, and ${CLAIM_DAYS}-day exclusive claims on up to ${q.claims} stores` : ""}.</p>${meters}</div>
 ${settings}
 ${ready ? `<div class="card"><div class="tbl-head"><h2 style="margin:0;font-size:20px">Pack ${e(v.week)}</h2>${v.leads.length ? `<span><a class="btn alt sm" href="${v.base}leads.csv?week=${e(v.week)}">CSV of this pack</a> <a class="btn alt sm" href="${v.base}leads.csv">CSV of all leads</a></span>` : ""}</div>${weekNav}${wl}
 <p class="small muted">Each problem was found by a public, read-only check of the store's pages and DNS on the date shown. Stores can fix things at any time, so look before you write. Stores in the EU and UK show a link to their own contact page instead of an address.</p>
-${list}</div>` : ""}`;
+${list}</div>` : ""}
+${ready ? warm : ""}`;
 }

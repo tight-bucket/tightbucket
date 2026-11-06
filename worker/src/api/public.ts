@@ -20,7 +20,7 @@ import { aiRewrite } from "../tools/rewrite";
 
 /** Request body as a flat map of STRINGS whatever the client sent: JSON numbers become strings, objects/arrays/null
  *  become "", and non-object JSON bodies are a 400. Form bodies are read through the same 64 KB byte cap. */
-async function body(req: Request): Promise<Record<string, string>> {
+export async function body(req: Request): Promise<Record<string, string>> {
   const ct = req.headers.get("content-type") || "";
   const out: Record<string, string> = {};
   if (ct.includes("application/json")) {
@@ -44,7 +44,7 @@ const wantsHtml = (req: Request) => !(req.headers.get("content-type") || "").inc
 
 /** Per-IP daily quota in D1. Reads first and refuses WITHOUT writing once the caller is over, so a flood of
  *  rejected requests costs reads (5M/day free) rather than writes (100k/day). */
-async function ipLimit(env: Env, req: Request, bucket: string, max: number) {
+export async function ipLimit(env: Env, req: Request, bucket: string, max: number) {
   const key = `ip:${clientIp(req)}:${bucket}`;
   const over = () => new HttpError(429, `Daily limit reached (${max}/day). Join free for more: ${env.SITE_URL}/go/free`);
   if ((await getUsage(env, key, "day")) >= max) throw over();

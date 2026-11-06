@@ -46,6 +46,7 @@ export async function deleteDataFor(env: Env, rawEmail: string): Promise<{ rows:
     rows += changes(await run(env, "UPDATE lead_prefs SET sender = NULL WHERE sender IS NOT NULL AND workspace_id IN (SELECT id FROM workspaces WHERE owner_member_id = ?)", member.id));
   }
   rows += changes(await run(env, "DELETE FROM workspace_invites WHERE email = ?", email));
+  rows += changes(await run(env, "DELETE FROM warm_requests WHERE email = ?", email)); // "Get this fixed" requests
   rows += changes(await run(env, "UPDATE stores SET contact_email = NULL, contact_url = NULL WHERE contact_email = ?", email));
   await run(env, "INSERT OR IGNORE INTO optouts (email, source) VALUES (?, 'deletion')", email);
   await run(env, "INSERT INTO deletion_requests (email_sha256, rows_deleted) VALUES (?, ?)", await sha256Hex(email), rows);
