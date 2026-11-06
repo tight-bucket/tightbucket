@@ -9,7 +9,7 @@ import { makeSlug, templateSummary } from "../audit/runner";
 import { NICHE_NAMES } from "../stores/harvest";
 import type { Finding } from "../audit/types";
 import type { Member } from "../whop/entitlements";
-import { COUNTRIES, CLAIM_DAYS, FRESH_DAYS, MAX_SHARED, PER_RUN, isoWeek, leadChecks, leadsQuota, monthStart, offeredServices, showsInbox, type LeadsQuota } from "./plan";
+import { BIG_BRAND_RANK, COUNTRIES, CLAIM_DAYS, FRESH_DAYS, MAX_SHARED, PER_RUN, isoWeek, leadChecks, leadsQuota, monthStart, offeredServices, showsInbox, type LeadsQuota } from "./plan";
 
 export interface Prefs { workspace_id: number; countries: string; niches: string; services: string; keyword: string | null; sender: string | null; terms_at: string | null }
 export type LeadFinding = Pick<Finding, "checkId" | "title" | "severity" | "metric" | "evidence" | "fix">;
@@ -97,9 +97,11 @@ export async function buildPack(env: Env, wsId: number, now = new Date(), max = 
     AND (SELECT COUNT(*) FROM lead_deliveries d2 WHERE d2.domain = s.domain AND d2.created_at > datetime('now','-30 days')) < ?
     AND NOT EXISTS (SELECT 1 FROM bot_optouts o WHERE o.domain = s.domain)`;
   binds.push(wsId, wsId, MAX_SHARED);
-  // Best-known stores first (rank = Tranco or CrUX position); some slack for rows dropped below.
+  // Stores with real traffic but below the household names first (rank = Tranco or CrUX position): the top 20k are big
+  // brands with in-house teams, which a small agency rarely wins, so they come last. Some slack for rows dropped below.
   const cands = await all<{ domain: string; findings_z: string }>(env,
-    `SELECT s.domain, s.findings_z FROM stores s WHERE ${where} ORDER BY s.rank IS NULL, s.rank LIMIT ?`, ...binds, need + 5);
+    `SELECT s.domain, s.findings_z FROM stores s WHERE ${where}
+     ORDER BY CASE WHEN s.rank IS NULL THEN 2 WHEN s.rank < ? THEN 1 ELSE 0 END, s.rank LIMIT ?`, ...binds, BIG_BRAND_RANK, need + 5);
 
   // Opt-outs registered for a parent domain ("shop.acme.com" opted out via "acme.com"): one query for all candidates.
   const suffixes = [...new Set(cands.flatMap((c) => domainSuffixes(c.domain)))].slice(0, 90);

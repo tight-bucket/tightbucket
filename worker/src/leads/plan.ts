@@ -20,6 +20,8 @@ export const MAX_SHARED = 3;
 export const FRESH_DAYS = 60;
 /** Leads per pack-building run (each one unpacks one findings blob; Workers Free has 10 ms of CPU). */
 export const PER_RUN = 25;
+/** Stores ranked above this are household names with in-house teams: offered after everyone else. */
+export const BIG_BRAND_RANK = 20_000;
 
 /** What the agency fixes. Only checks proven at >= 95% precision can carry a lead (step 1, audit/precision.json), so a
  *  group with no proven check yet is not offered. */

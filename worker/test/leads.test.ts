@@ -164,6 +164,15 @@ describe("settings and the first pack", () => {
     expect(param(r.location, "ok")).toMatch(/Monday/);
   });
 
+  it("household names come after the long tail of stores with traffic", async () => {
+    const o = await owner("plan_LEADS");
+    q("INSERT INTO lead_prefs (workspace_id, countries, services, terms_at) VALUES (?, 'US', 'cro', datetime('now'))", o.ws);
+    await store("big-brand.com"); await store("mid-store.com"); await store("no-rank.com");
+    q("UPDATE stores SET rank = CASE domain WHEN 'big-brand.com' THEN 900 WHEN 'mid-store.com' THEN 150000 ELSE NULL END");
+    for (let i = 0; i < 3; i++) await buildPack(env, o.ws, new Date(), 1);
+    expect(q("SELECT domain FROM lead_deliveries ORDER BY id").map((x) => x.domain)).toEqual(["mid-store.com", "big-brand.com", "no-rank.com"]);
+  });
+
   it("niche, keyword and the kind of work narrow the pack", async () => {
     const o = await owner("plan_LEADS");
     await store("vegan-glow.com", { niche: "beauty", about: "Vegan skincare", fails: [["ecom.reviews", "med"]] });
