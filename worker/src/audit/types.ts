@@ -14,6 +14,8 @@ export interface PageFacts {
   headers: Record<string, string>;
   title: string;
   metaDescription: string;
+  /** How many meta description tags the page has (more than one is its own finding). */
+  metaDescriptions: number;
   viewport: boolean;
   canonical: string;
   lang: string;
@@ -26,9 +28,18 @@ export interface PageFacts {
   images: { src: string; alt: string | null; loading: string | null }[];
   jsonLd: unknown[];
   jsonLdTypes: string[];
+  /** @types claimed by ld+json blocks that are not valid JSON (search engines may ignore them). */
+  invalidJsonLdTypes: string[];
+  /** schema.org itemtypes found as microdata. */
+  microdataTypes: string[];
   text: string;            // visible text (collapsed whitespace, capped)
   mailtos: string[];
   rawLower: string;        // lowercased HTML (capped) for vendor/script detection
+  /** True when rawLower holds the whole document (not truncated, not longer than the raw window). A check that reports
+   *  a script/vendor/markup literal as ABSENT must say nothing when this is false: we did not look everywhere. */
+  seenAll: boolean;
+  /** Visible text was longer than the kept text: wording past the cut was not searched. */
+  textCapped: boolean;
 }
 
 export interface PsiFacts {
@@ -41,6 +52,12 @@ export interface PsiFacts {
 }
 
 export interface DnsFacts {
+  /** Lookups that failed (timeout, SERVFAIL): their answers are unknown, never "missing". */
+  failed?: ("spf" | "dmarc" | "mx")[];
+  /** More than one v=DMARC1 / v=spf1 record is itself an error: receivers then apply no DMARC (RFC 7489 6.6.3) and
+   *  SPF returns permerror (RFC 7208 4.5). Absent = one or none. */
+  dmarcRecords?: number;
+  spfRecords?: number;
   spf: string | null;
   dmarc: string | null;
   dmarcPolicy: "none" | "quarantine" | "reject" | null;
@@ -78,6 +95,9 @@ export interface Check {
   modules: Module[] | "all";
   weight: number;
   severity: Severity;
+  /** The check reports ABSENCE by matching English wording. On a page that isn't in English a failure is not
+   *  evidence of anything, so evaluate() drops it (2026-11-06: 12 false claims on 78 stores came from this). */
+  needsEnglish?: boolean;
   /** Return null when the check is not applicable / data missing (excluded from score). */
   run(ctx: AuditContext): CheckResult | null;
 }

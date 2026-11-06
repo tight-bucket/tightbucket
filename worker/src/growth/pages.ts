@@ -24,7 +24,7 @@ export async function renderPage(env: Env, slug: string): Promise<string | null>
   const mod = (d.byModule ?? []).find((x: any) => x.module === d.module) ?? {};
   const rows = (d.topFailures ?? []).map((f: any) => `<tr><td>${escapeHtml(f.title)}</td><td align="right">${f.failRate}%</td><td align="right" class="muted">${f.sample}</td></tr>`).join("");
   const body = `<div class="card"><h1>${escapeHtml(p.title)}</h1>
-<p>We ran <b>${mod.n ?? "–"}</b> automated audits in ${escapeHtml(d.period)}. Average score: <b>${mod.avg ?? "–"}/100</b>.${d.noDmarcPct != null ? ` ${d.noDmarcPct}% of all audited domains had no DMARC record.` : ""}</p>
+<p>We ran <b>${mod.n ?? "–"}</b> automated audits in ${escapeHtml(d.period)}. Average score: <b>${mod.avg ?? "–"}/100</b>.${d.noDmarcPct != null ? ` ${d.noDmarcPct}% of audited domains had no DMARC record at all.` : ""}</p>
 <table style="width:100%;border-collapse:collapse"><tr><th align="left">Most-failed check</th><th align="right">Fail rate</th><th align="right">Sample</th></tr>${rows}</table>
 <p class="small muted">Method: public pages + DNS, automated checks, sites self-submitted or discovered via public signals. Aggregated, no site named.</p>
 <p><a class="btn" href="/${d.module === "ecom" ? "store-audit" : d.module === "saas" ? "saas-audit" : d.module === "sales" ? "pipeline-audit" : "agency-audit"}">Check your own site free</a></p></div>`;

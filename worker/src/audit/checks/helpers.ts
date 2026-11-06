@@ -13,6 +13,10 @@ export function hasSub(ctx: AuditContext, kind: SubpageKind): boolean {
 }
 export const textOf = (ps: PageFacts[]) => ps.map((p) => p.text.toLowerCase()).join(" \n ");
 export const rawOf = (ps: PageFacts[]) => ps.map((p) => p.rawLower).join("\n");
+/** Raw-HTML absence is provable only when every byte of every page was searched (see PageFacts.seenAll). */
+export const allSeen = (ps: PageFacts[]) => ps.every((p) => p.seenAll);
+/** Visible-text absence is provable only when no page was cut off before extraction. */
+export const anyTruncated = (ps: PageFacts[]) => ps.some((p) => p.truncated || p.textCapped);
 
 export function findMatch(text: string, re: RegExp): string | null {
   const m = text.match(re);
@@ -34,6 +38,18 @@ export function mainForm(p: PageFacts | undefined) {
 
 export function vendorHit(raw: string, vendors: Record<string, string>): string[] {
   return Object.entries(vendors).filter(([needle]) => raw.includes(needle)).map(([, name]) => name).filter((v, i, a) => a.indexOf(v) === i);
+}
+
+const EN_STOP = new Set(["the", "and", "you", "your", "to", "of", "for", "with", "our", "is", "are", "on", "in", "we", "this", "it", "all", "free"]);
+/** English page? The lang attribute must not say otherwise AND common English words must make up a real share of
+ *  the text (stores often keep lang="en" from the theme while writing in another language). */
+export function isEnglish(p: PageFacts): boolean {
+  const lang = (p.lang || "").toLowerCase();
+  if (lang && !lang.startsWith("en")) return false;
+  const words = p.text.toLowerCase().match(/[a-z\u00c0-\u024f\u0370-\uffff]+/g) ?? [];
+  if (words.length < 40) return !!lang; // too little text to judge: trust an explicit lang="en" only
+  const sample = words.slice(0, 3000);
+  return sample.filter((w) => EN_STOP.has(w)).length / sample.length >= 0.05;
 }
 
 export const pageLabel = (p: PageFacts) => { try { return new URL(p.finalUrl).pathname || "/"; } catch { return p.finalUrl; } };

@@ -5,10 +5,16 @@ import { normalizeUrl } from "../lib/util";
 import { extractFacts } from "./extract";
 import type { PageFacts } from "./types";
 
-/** Cap keeps regex extraction inside the Workers CPU budget (10ms on Free; bursts are tolerated,
- *  sustained overruns error → upgrade to Workers Paid $5/mo if you see CPU-limit errors). */
-const MAX_BYTES = 400_000;
+/** Full regex extraction stops here to stay inside the Workers CPU budget (10ms on Free): about 4-8 ms at 400 KB,
+ *  about 20 ms at 1.5 MB (measured 2026-11-06 on 6 large Shopify product pages). A literal search of the rest costs
+ *  about 5 ms per MB even as one regex, plus 3.5 ms per MB to decode, so the Worker does not read past the cap.
+ *  Checks therefore never report something MISSING from a page that was cut off (PageFacts.seenAll / truncated).
+ *  The Actions harvest (no CPU cap) passes larger maxBytes/rawBytes and sees whole pages. */
+export const MAX_BYTES = 400_000;
+
 const MAX_REDIRECTS = 5;
+
+export interface FetchOptions { timeoutMs?: number; maxBytes?: number; rawBytes?: number; textChars?: number }
 
 /** Hosts we never fetch: ourselves (prevents audit loops / self-amplification). */
 function blocked(env: Env, host: string): boolean {
@@ -28,7 +34,10 @@ export function safeTarget(env: Env, raw: string, base?: string): URL {
   return u;
 }
 
-export async function fetchPage(env: Env, url: string, timeoutMs = 12000): Promise<PageFacts> {
+/** Callers outside the Worker (the Actions harvest) can raise maxBytes so text checks see whole pages too. */
+export async function fetchPage(env: Env, url: string, timeoutOrOpts: number | FetchOptions = 12000): Promise<PageFacts> {
+  const o: FetchOptions = typeof timeoutOrOpts === "number" ? { timeoutMs: timeoutOrOpts } : timeoutOrOpts;
+  const timeoutMs = o.timeoutMs ?? 12000, maxBytes = o.maxBytes ?? MAX_BYTES;
   const deadline = AbortSignal.timeout(timeoutMs);
   let current = safeTarget(env, url);
   let res: Response | null = null;
@@ -52,7 +61,7 @@ export async function fetchPage(env: Env, url: string, timeoutMs = 12000): Promi
   const headers: Record<string, string> = {};
   res.headers.forEach((v, k) => { if (["content-type", "strict-transport-security", "server", "x-powered-by", "x-shopify-stage", "cache-control"].includes(k)) headers[k] = v; });
 
-  let bytes = 0, truncated = false;
+  let bytes = 0, complete = true;
   const chunks: Uint8Array[] = [];
   if (res.body) {
     const reader = res.body.getReader();
@@ -60,7 +69,7 @@ export async function fetchPage(env: Env, url: string, timeoutMs = 12000): Promi
       const { done, value } = await reader.read();
       if (done) break;
       bytes += value.byteLength;
-      if (bytes > MAX_BYTES) { truncated = true; chunks.push(value.slice(0, value.byteLength - (bytes - MAX_BYTES))); await reader.cancel(); break; }
+      if (bytes > maxBytes) { complete = false; chunks.push(value.slice(0, value.byteLength - (bytes - maxBytes))); await reader.cancel().catch(() => {}); break; }
       chunks.push(value);
     }
   }
@@ -68,5 +77,15 @@ export async function fetchPage(env: Env, url: string, timeoutMs = 12000): Promi
   let off = 0;
   for (const c of chunks) { buf.set(c, off); off += c.byteLength; }
   const html = (headers["content-type"] || "text/html").includes("html") ? new TextDecoder().decode(buf) : "";
-  return extractFacts(html, { url, finalUrl: current.toString(), status: res.status, headers, bytes, truncated });
+  return factsFromHtml(html, { url, finalUrl: current.toString(), status: res.status, headers, bytes, complete, maxBytes, rawBytes: o.rawBytes, textChars: o.textChars });
+}
+
+/** Facts from a fetched (or saved) document. complete = the whole response was read. Exported for tests and for the
+ *  precision harness, which feeds it saved pages. */
+export function factsFromHtml(html: string, m: { url: string; finalUrl: string; status: number; headers: Record<string, string>; bytes: number; complete: boolean; maxBytes?: number; rawBytes?: number; textChars?: number }): PageFacts {
+  const cap = m.maxBytes ?? MAX_BYTES;
+  const truncated = !m.complete || html.length > cap;
+  return extractFacts(truncated ? html.slice(0, cap) : html, {
+    url: m.url, finalUrl: m.finalUrl, status: m.status, headers: m.headers, bytes: m.bytes, truncated, rawBytes: m.rawBytes, textChars: m.textChars,
+  });
 }

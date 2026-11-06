@@ -1,0 +1,248 @@
+{
+ "date": "2026-11-06",
+ "bar": 0.95,
+ "minCases": 20,
+ "sample": {
+  "source": "random Shopify stores from the top 1M domains (Tranco)",
+  "drawn": 330,
+  "audited": 322,
+  "withProductPage": 263
+ },
+ "method": "Every failure was re-judged on the same bytes by an independent checker (different parser, wider evidence rules, a different DNS resolver), and every store-page failure was re-checked in a real browser after scripts ran. Every disagreement was read by a person.",
+ "checks": {
+  "ecom.atc_cta": {
+   "full": {
+    "judged": 4,
+    "correct": 4,
+    "referenceErrors": 0,
+    "auditErrors": 0,
+    "precision": 1.0
+   },
+   "worker": {
+    "judged": 2,
+    "correct": 2,
+    "referenceErrors": 0,
+    "auditErrors": 0,
+    "precision": 1.0
+   },
+   "status": "too-few-cases"
+  },
+  "ecom.payment_trust": {
+   "full": {
+    "judged": 5,
+    "correct": 5,
+    "referenceErrors": 0,
+    "auditErrors": 0,
+    "precision": 1.0
+   },
+   "worker": {
+    "judged": 3,
+    "correct": 3,
+    "referenceErrors": 0,
+    "auditErrors": 0,
+    "precision": 1.0
+   },
+   "status": "too-few-cases"
+  },
+  "ecom.product_schema": {
+   "full": {
+    "judged": 91,
+    "correct": 91,
+    "referenceErrors": 0,
+    "auditErrors": 0,
+    "precision": 1.0
+   },
+   "worker": {
+    "judged": 33,
+    "correct": 33,
+    "referenceErrors": 0,
+    "auditErrors": 0,
+    "precision": 1.0
+   },
+   "status": "proven"
+  },
+  "ecom.returns": {
+   "full": {
+    "judged": 84,
+    "correct": 84,
+    "referenceErrors": 0,
+    "auditErrors": 0,
+    "precision": 1.0
+   },
+   "worker": {
+    "judged": 14,
+    "correct": 14,
+    "referenceErrors": 0,
+    "auditErrors": 0,
+    "precision": 1.0
+   },
+   "status": "proven"
+  },
+  "ecom.reviews": {
+   "full": {
+    "judged": 28,
+    "correct": 27,
+    "referenceErrors": 0,
+    "auditErrors": 1,
+    "renderedErrors": 1,
+    "precision": 0.964
+   },
+   "worker": {
+    "judged": 6,
+    "correct": 6,
+    "referenceErrors": 0,
+    "auditErrors": 0,
+    "precision": 1.0
+   },
+   "status": "proven"
+  },
+  "ecom.shipping_clarity": {
+   "full": {
+    "judged": 30,
+    "correct": 27,
+    "referenceErrors": 2,
+    "auditErrors": 3,
+    "renderedErrors": 3,
+    "precision": 0.9
+   },
+   "worker": {
+    "judged": 11,
+    "correct": 9,
+    "referenceErrors": 0,
+    "auditErrors": 2,
+    "renderedErrors": 2,
+    "precision": 0.818
+   },
+   "status": "below-bar"
+  },
+  "email.dmarc": {
+   "full": {
+    "judged": 226,
+    "correct": 226,
+    "referenceErrors": 0,
+    "auditErrors": 0,
+    "precision": 1.0
+   },
+   "worker": {
+    "judged": 226,
+    "correct": 226,
+    "referenceErrors": 0,
+    "auditErrors": 0,
+    "precision": 1.0
+   },
+   "status": "proven"
+  },
+  "email.spf": {
+   "full": {
+    "judged": 49,
+    "correct": 49,
+    "referenceErrors": 0,
+    "auditErrors": 0,
+    "precision": 1.0
+   },
+   "worker": {
+    "judged": 49,
+    "correct": 49,
+    "referenceErrors": 0,
+    "auditErrors": 0,
+    "precision": 1.0
+   },
+   "status": "proven"
+  },
+  "img.alt": {
+   "full": {
+    "judged": 18,
+    "correct": 18,
+    "referenceErrors": 0,
+    "auditErrors": 0,
+    "precision": 1.0
+   },
+   "worker": {
+    "judged": 3,
+    "correct": 3,
+    "referenceErrors": 0,
+    "auditErrors": 0,
+    "precision": 1.0
+   },
+   "status": "too-few-cases"
+  },
+  "mobile.viewport": {
+   "full": {
+    "judged": 2,
+    "correct": 2,
+    "referenceErrors": 0,
+    "auditErrors": 0,
+    "precision": 1.0
+   },
+   "worker": {
+    "judged": 2,
+    "correct": 2,
+    "referenceErrors": 0,
+    "auditErrors": 0,
+    "precision": 1.0
+   },
+   "status": "too-few-cases"
+  },
+  "seo.structured_data": {
+   "full": {
+    "judged": 29,
+    "correct": 29,
+    "referenceErrors": 0,
+    "auditErrors": 0,
+    "precision": 1.0
+   },
+   "worker": {
+    "judged": 12,
+    "correct": 12,
+    "referenceErrors": 0,
+    "auditErrors": 0,
+    "precision": 1.0
+   },
+   "status": "proven"
+  },
+  "seo.title_meta": {
+   "full": {
+    "judged": 158,
+    "correct": 158,
+    "referenceErrors": 0,
+    "auditErrors": 0,
+    "precision": 1.0
+   },
+   "worker": {
+    "judged": 138,
+    "correct": 138,
+    "referenceErrors": 0,
+    "auditErrors": 0,
+    "precision": 1.0
+   },
+   "status": "proven"
+  },
+  "social.og_image": {
+   "full": {
+    "judged": 69,
+    "correct": 69,
+    "referenceErrors": 0,
+    "auditErrors": 0,
+    "precision": 1.0
+   },
+   "worker": {
+    "judged": 15,
+    "correct": 15,
+    "referenceErrors": 0,
+    "auditErrors": 0,
+    "precision": 1.0
+   },
+   "status": "proven"
+  }
+ },
+ "proven": [
+  "ecom.product_schema",
+  "ecom.returns",
+  "ecom.reviews",
+  "email.dmarc",
+  "email.spf",
+  "seo.structured_data",
+  "seo.title_meta",
+  "social.og_image"
+ ]
+}

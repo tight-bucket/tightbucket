@@ -1,4 +1,5 @@
 import { loadAudit } from "./audit/runner";
+import { leadFinding, phraseFor } from "./leakPhrase";
 import type { Env, Module } from "./env";
 import { all, first, getSetting, run } from "./lib/db";
 import { fill, today, truncate } from "./lib/util";
@@ -30,11 +31,11 @@ export const COST: Record<Module, string> = {
 export const COLD: Record<"A" | "B", { subject: string; text: string }> = {
   A: {
     subject: "{domain}: {leakShort}",
-    text: "Hi {firstName},\n\nI ran {domain} through our free {label} and wanted you to have what it found. It scored {score}/100, and the biggest leak is {leak} ({metric}).\n\nThat kind of leak quietly costs you {cost}, and it rarely shows up in a dashboard.\n\nThe full report, with the evidence and the fix, no login: {reportUrl}\n\nHappy to answer questions. If it isn't useful, no reply needed.\n\n{sig}",
+    text: "Hi {firstName},\n\nI ran {domain} through our free {label} and wanted you to have what it found. It scored {score}/100, and the biggest leak is {leak}{metricText}.\n\nThat kind of leak quietly costs you {cost}, and it rarely shows up in a dashboard.\n\nThe full report, with the evidence and the fix, no login: {reportUrl}\n\nHappy to answer questions. If it isn't useful, no reply needed.\n\n{sig}",
   },
   B: {
     subject: "quick find on {domain}",
-    text: "Hi {firstName},\n\nQuick one: {leak} on {domain} ({metric}). It quietly costs {cost}, and it's usually under an hour to fix: {fix}\n\nThe other findings are here: {reportUrl}\n\nWant the top 3 fixes in order?\n\n{sig}",
+    text: "Hi {firstName},\n\nQuick one: {leak} on {domain}{metricText}. It quietly costs {cost}, and it's usually under an hour to fix: {fix}\n\nThe other findings are here: {reportUrl}\n\nWant the top 3 fixes in order?\n\n{sig}",
   },
 };
 export const FOLLOWUPS = [
@@ -46,11 +47,11 @@ export const FOLLOWUPS = [
 export const COLD_P: Record<"P1" | "P2", { subject: string; text: string }> = {
   P1: {
     subject: "{leakShort} on {domain}",
-    text: "Hi {firstName},\n\nI ran a quick check on {domain} and found {leak} ({metric}). It's the kind of leak no dashboard shows: from the inside the site looks fine, while it quietly turns away {cost}, day after day.\n\nThe good news is it's usually a quick fix once you know where to look. I've written up the evidence and the fix{moreText}. Want me to send it over?\n\n{sig}",
+    text: "Hi {firstName},\n\nI ran a quick check on {domain} and found {leak}{metricText}. It's the kind of leak no dashboard shows: from the inside the site looks fine, while it quietly turns away {cost}, day after day.\n\nThe good news is it's usually a quick fix once you know where to look. I've written up the evidence and the fix{moreText}. Want me to send it over?\n\n{sig}",
   },
   P2: {
     subject: "quick question about {domain}",
-    text: "Hi {firstName},\n\nWhile looking at {domain} I noticed {leak} ({metric}). You've worked hard to get people to that page, and this is where some of {cost} slip away without a word.\n\nI put together a short report with the evidence and how to fix it{moreText}. Should I send it to you, or is someone else better placed to look at it?\n\n{sig}",
+    text: "Hi {firstName},\n\nWhile looking at {domain} I noticed {leak}{metricText}. You've worked hard to get people to that page, and this is where some of {cost} slip away without a word.\n\nI put together a short report with the evidence and how to fix it{moreText}. Should I send it to you, or is someone else better placed to look at it?\n\n{sig}",
   },
 };
 /** Owner 2026-11-04: the first touch carries no link or attachment; the link goes out when they reply (triage.ts → link_request)
@@ -115,7 +116,7 @@ export function nextSendTime(domain: string, now = new Date(), rnd = Math.random
 
 export const LINKEDIN_MSG: Record<"A" | "B", string> = {
   A: "Thanks for connecting, {firstName}. I ran {domain} through our free audit: {score}/100, and the biggest leak is {leak}. Report (no login): {reportUrl}. Useful?",
-  B: "Hi {firstName}, I noticed {leak} on {domain} ({metric}). Wrote it up with the fix here: {reportUrl}. Happy to answer questions.",
+  B: "Hi {firstName}, I noticed {leak} on {domain}{metricText}. Wrote it up with the fix here: {reportUrl}. Happy to answer questions.",
 };
 
 export const linkedinSearchUrl = (module: Module, company: string) =>
@@ -125,14 +126,15 @@ export async function vars(env: Env, companyId: number) {
   const a = await first<any>(env, "SELECT a.slug, a.score, a.module, a.domain, c.name FROM audits a JOIN companies c ON c.id = a.company_id WHERE a.company_id = ? AND a.created_at > datetime('now','-14 days') ORDER BY a.id DESC LIMIT 1", companyId);
   if (!a) return null;
   const fails = (await loadAudit(env, a.slug))?.findings.filter((f) => !f.pass) ?? []; // report order: failing, worst first
-  const leak = fails[0];
-  if (!leak) return null; // nothing to say → don't contact
+  const leak = leadFinding(fails);
+  if (!leak) return null; // nothing worth a stranger's time → don't contact
   const more = fails.length - 1;
+  const ph = phraseFor(leak, COST[a.module as Module] ?? COST.saas);
   return {
     slug: a.slug, module: a.module as Module, domain: a.domain, company: a.name || a.domain, score: a.score,
-    label: MODULE_LABEL[a.module as Module].toLowerCase(), leak: leak.title.toLowerCase(), leakShort: truncate(leak.title.toLowerCase(), 40),
-    metric: leak.metric, fix: truncate(leak.fix, 160), reportUrl: `${env.SITE_URL}/r/${a.slug}?utm_source=outreach`, owner: signer(env), sig: signature(env), site: siteHost(env),
-    cost: COST[a.module as Module] ?? COST.saas,
+    label: MODULE_LABEL[a.module as Module].toLowerCase(), leak: ph.leak, leakShort: truncate(ph.leakShort, 40),
+    metric: leak.metric, metricText: ph.metricText, fix: truncate(leak.fix, 160), reportUrl: `${env.SITE_URL}/r/${a.slug}?utm_source=outreach`, owner: signer(env), sig: signature(env), site: siteHost(env),
+    cost: ph.cost,
     moreText: more > 0 ? `, plus ${more} smaller finding${more === 1 ? "" : "s"}` : "",
   };
 }

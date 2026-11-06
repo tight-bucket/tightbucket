@@ -9,7 +9,8 @@ import { domainOf, emailOnDomain, normalizeUrl, safeJson } from "../lib/util";
 import { generate } from "../llm";
 import { discoverSubpages, sameSite } from "./discover";
 import { emailAuth } from "./dns";
-import { fetchPage } from "./fetchPage";
+import { fetchPage, type FetchOptions } from "./fetchPage";
+import { phraseFor } from "../leakPhrase";
 import { emailsInPage, NO_SOLICIT, pickContacts, type FoundEmail } from "./contacts";
 import { runPsi } from "./psi";
 import { evaluate, topLeaks } from "./registry";
@@ -37,12 +38,13 @@ export interface StoredAudit extends AuditResult {
 }
 
 /** Collect facts (network) → evaluate (pure) → persist. */
-export async function collect(env: Env, url: URL, module: Module, skipPsi = false, findContacts = false): Promise<AuditContext> {
+/** fetchOpts: the Worker uses the defaults (CPU-capped); the Actions harvest passes larger caps to read whole pages. */
+export async function collect(env: Env, url: URL, module: Module, skipPsi = false, findContacts = false, fetchOpts: FetchOptions = {}): Promise<AuditContext> {
   const domain = domainOf(url);
   if (await isBotOptedOut(env, domain)) throw new HttpError(403, "This site's owner has opted out of automated audits.");
   let page: PageFacts;
   try {
-    page = await fetchPage(env, url.toString());
+    page = await fetchPage(env, url.toString(), fetchOpts);
   } catch (e) {
     if (e instanceof HttpError) throw e; // already user-facing (e.g. redirect to a private address)
     const timeout = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
@@ -60,8 +62,8 @@ export async function collect(env: Env, url: URL, module: Module, skipPsi = fals
   const [psi, dns, extraPage, ...subs] = await Promise.all([
     skipPsi ? Promise.resolve(null) : runPsi(env, page.finalUrl),
     emailAuth(domain),
-    contactUrl ? fetchPage(env, contactUrl, 8000).catch(() => null) : Promise.resolve(null),
-    ...Object.values(wanted).map((u) => fetchPage(env, u!, 8000).catch(() => null)),
+    contactUrl ? fetchPage(env, contactUrl, { ...fetchOpts, timeoutMs: 8000 }).catch(() => null) : Promise.resolve(null),
+    ...Object.values(wanted).map((u) => fetchPage(env, u!, { ...fetchOpts, timeoutMs: 8000 }).catch(() => null)),
   ]);
   const sub: Partial<Record<SubpageKind, PageFacts>> = {};
   // A subpage that redirected back to the homepage is NOT that subpage. Keeping it meant every check that looks
@@ -98,7 +100,7 @@ export function contactsFrom(ctx: AuditContext): FoundEmail[] {
 export function templateSummary(r: Pick<AuditResult, "score" | "findings" | "domain">): string {
   const leaks = topLeaks(r.findings as Finding[], 3);
   if (!leaks.length) return `${r.domain} scored ${r.score}/100 with no major leaks on the checks we run. Re-check monthly to catch regressions.`;
-  return `${r.domain} scored ${r.score}/100. Biggest leaks: ${leaks.map((l) => `${l.title.toLowerCase()} (${l.metric})`).join("; ")}. Fix the first one this week; it's usually the cheapest win.`;
+  return `${r.domain} scored ${r.score}/100. Biggest leaks: ${leaks.map((l) => { const p = phraseFor(l, ""); return `${p.leak}${p.metricText}`; }).join("; ")}. Fix the first one this week; it's usually the cheapest win.`;
 }
 
 export async function llmSummary(env: Env, r: AuditResult, priority: "interactive" | "background" = "interactive"): Promise<string> {
@@ -163,11 +165,12 @@ export async function persistAudit(env: Env, r: AuditResult, o: RunOptions & { s
   const stmts: [string, ...unknown[]][] = [];
   if (company) {
     const psi = r.facts.psi as { performance: number | null } | null;
-    const dns = r.facts.dns as { dmarcPolicy: string | null } | null;
+    const dns = r.facts.dns as { dmarc?: boolean; dmarcPolicy: string | null; failed?: string[] } | null;
     const sig = (type: string, strength: number, detail: string): [string, ...unknown[]] =>
       ["INSERT OR IGNORE INTO signals (company_id, type, strength, detail, evidence_url) VALUES (?, ?, ?, ?, ?)", company.id, type, strength, detail, `${env.SITE_URL}/r/${slug}`];
     if (psi?.performance != null && psi.performance < 40) stmts.push(sig("slow_mobile", 0.6, `psi:${psi.performance}`));
-    if (dns && !dns.dmarcPolicy) stmts.push(sig("no_dmarc", 0.5, "no_dmarc"));
+    // "no_dmarc" means no record at all, seen by a lookup that worked (not p=none, not a DNS timeout).
+    if (dns && dns.dmarc === false && !dns.failed?.includes("dmarc")) stmts.push(sig("no_dmarc", 0.5, "no_dmarc"));
     const dnsMx = (r.facts.dns as { mx?: string[] } | null)?.mx;
     for (const c of (o.contacts ?? []).slice(0, 2)) {
       const email = c.email.trim().toLowerCase();

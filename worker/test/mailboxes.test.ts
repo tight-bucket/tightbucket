@@ -338,7 +338,7 @@ describe("daily queue with a mailbox lane", () => {
   const F = (id: string, pass: boolean): Finding => ({ checkId: id, title: `Missing ${id}`, pass, severity: "high", weight: 1, metric: `m-${id}`, evidence: "e", fix: "f" });
   it("link-free permission ask, pinned to the lane, timed for the recipient; DE domains go to LinkedIn", async () => {
     for (const [domain, email] of [["acme.io", "sam@acme.io"], ["firma.de", "info@firma.de"]] as const) {
-      await persistAudit(env, { module: "saas", url: `https://${domain}/`, domain, score: 50, findings: [F("dmarc", false), F("x", false), F("y", true)], checksVersion: "t", facts: { dns: { dmarcPolicy: null, mx: ["mx.x"] } } } as any,
+      await persistAudit(env, { module: "saas", url: `https://${domain}/`, domain, score: 50, findings: [F("email.dmarc", false), F("x", false), F("y", true)], checksVersion: "t", facts: { dns: { dmarcPolicy: null, mx: ["mx.x"] } } } as any,
         { url: domain, module: "saas", source: "auto", summary: "s", contacts: [{ email, quality: 3, url: `https://${domain}/contact` }] });
     }
     q("UPDATE companies SET status = 'new', audience = 'saas'");
@@ -381,7 +381,7 @@ describe("daily queue with a mailbox lane", () => {
   it("the ramp caps the day: no more cold than the week allows", async () => {
     for (let i = 0; i < 12; i++) {
       const domain = `co${i}.io`;
-      await persistAudit(env, { module: "saas", url: `https://${domain}/`, domain, score: 50, findings: [F("dmarc", false)], checksVersion: "t", facts: { dns: { dmarcPolicy: null, mx: ["mx.x"] } } } as any,
+      await persistAudit(env, { module: "saas", url: `https://${domain}/`, domain, score: 50, findings: [F("email.dmarc", false)], checksVersion: "t", facts: { dns: { dmarcPolicy: null, mx: ["mx.x"] } } } as any,
         { url: domain, module: "saas", source: "auto", summary: "s", contacts: [{ email: `a@${domain}`, quality: 3, url: `https://${domain}/contact` }] });
     }
     q("UPDATE companies SET status = 'new', audience = 'saas'");

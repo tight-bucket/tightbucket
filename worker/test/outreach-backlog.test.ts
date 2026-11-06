@@ -20,7 +20,7 @@ beforeEach(async () => {
 });
 
 async function seedProspects(n: number) {
-  const findings = await packFindings([{ checkId: "ecom.product_images", title: "Product images too heavy", pass: false, severity: "high", metric: "4.2 MB of images", evidence: "measured on /products", fix: "compress and serve WebP", weight: 8 } as any]);
+  const findings = await packFindings([{ checkId: "ecom.returns", title: "Returns window stated", pass: false, severity: "high", metric: "no returns window on the product page", evidence: "checked /products", fix: "state the returns window next to the price", weight: 8 } as any]);
   for (let i = 0; i < n; i++) {
     q("INSERT INTO companies (domain, name, status, audience) VALUES (?, ?, 'new', 'ecom')", `shop${i}.com`, `Shop ${i}`);
     const cid = q("SELECT id FROM companies WHERE domain = ?", `shop${i}.com`)[0].id;
@@ -64,7 +64,8 @@ describe("the copy deck", () => {
       expect(item.reportUrl).toContain("/r/");
       expect(item.score).toBe(42);
       expect(item.findings.length).toBeGreaterThan(0);
-      expect(item.findings[0].title).toBe("Product images too heavy");
+      expect(item.findings[0].title).toBe("Returns window stated");
+      expect(item.findings[0].metric).toBe("no returns window on the product page");
     }
   });
 

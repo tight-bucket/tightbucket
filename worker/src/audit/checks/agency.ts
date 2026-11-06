@@ -5,7 +5,7 @@ const NICHES = /\bfor (e-?commerce|shopify|saas|b2b|startups?|dentists?|law(yers
 
 export const agencyChecks: Check[] = [
   {
-    id: "agency.niche", title: "Clear niche / ideal client", modules: ["agency"], weight: 7, severity: "med",
+    id: "agency.niche", title: "Clear niche / ideal client", modules: ["agency"], weight: 7, severity: "med", needsEnglish: true,
     run: ({ page }) => {
       const blob = [page.title, ...page.h1, ...page.h2.slice(0, 4), page.metaDescription].join(" · ");
       const m = blob.match(NICHES);
@@ -13,14 +13,14 @@ export const agencyChecks: Check[] = [
     },
   },
   {
-    id: "agency.case_studies", title: "Case studies linked", modules: ["agency"], weight: 8, severity: "high",
+    id: "agency.case_studies", title: "Case studies linked", modules: ["agency"], weight: 8, severity: "high", needsEnglish: true,
     run: (ctx) => {
       const l = findLink([ctx.page], /case stud(y|ies)|our work|portfolio|results|success stories|client stories/i) ?? (ctx.sub.cases ? { text: "case study page" } : null);
       return { pass: !!l, metric: l ? "linked" : "not found", evidence: "Homepage navigation/sections.", fix: "Publish 3 case studies in Problem → What we did → Numbers format and link them from the nav." };
     },
   },
   {
-    id: "agency.proof_numbers", title: "Quantified results", modules: ["agency"], weight: 8, severity: "high",
+    id: "agency.proof_numbers", title: "Quantified results", modules: ["agency"], weight: 8, severity: "high", needsEnglish: true,
     run: (ctx) => {
       const t = textOf(pages(ctx, ["cases"]));
       const nums = t.match(/\b\d+(\.\d+)?\s?%|[$€£]\s?\d[\d,.]*\s?(k|m|million)?\b|\b\d+(\.\d+)?x\b/gi) ?? [];
@@ -28,7 +28,7 @@ export const agencyChecks: Check[] = [
     },
   },
   {
-    id: "agency.testimonials", title: "Testimonials / third-party reviews", modules: ["agency"], weight: 5, severity: "med",
+    id: "agency.testimonials", title: "Testimonials / third-party reviews", modules: ["agency"], weight: 5, severity: "med", needsEnglish: true,
     run: (ctx) => {
       const ps = pages(ctx, ["cases"]);
       const hit = findMatch(textOf(ps), /testimonial|what (our )?clients say|clutch|google reviews|5\.0|★★★★★|“[^”]{20,}”/) ?? (ps.some((p) => p.jsonLdTypes.includes("Review")) ? "Review schema" : null);
@@ -36,14 +36,14 @@ export const agencyChecks: Check[] = [
     },
   },
   {
-    id: "agency.cta", title: "Low-friction next step", modules: ["agency"], weight: 6, severity: "med",
+    id: "agency.cta", title: "Low-friction next step", modules: ["agency"], weight: 6, severity: "med", needsEnglish: true,
     run: (ctx) => {
       const l = findLink([ctx.page], /book (a|your) (call|consult|strategy)|free (audit|consult|strategy)|get (a )?(proposal|quote)|schedule a call|let'?s talk|contact us|work with us/i);
       return { pass: !!l, metric: l ? `"${l.text}"` : "none found", evidence: "Homepage links/buttons.", fix: "Offer a specific, valuable next step ('Get a free 10-point audit') instead of a generic contact form." };
     },
   },
   {
-    id: "agency.contact_visible", title: "Direct contact details", modules: ["agency"], weight: 2, severity: "low",
+    id: "agency.contact_visible", title: "Direct contact details", modules: ["agency"], weight: 2, severity: "low", needsEnglish: true,
     run: ({ page }) => {
       const phone = /\+?\d[\d\s().-]{8,}\d/.test(page.text);
       const ok = page.mailtos.length > 0 || phone;

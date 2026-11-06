@@ -13,7 +13,7 @@ import { siteHost } from "./sequences";
  *  Gmail's message. A lane whose mail lands in Gmail spam is paused: cold mail from it would be wasted. */
 
 const body = (env: Env, token: string) =>
-  `Hi,\n\nI ran a quick check on ${siteHost(env)} and found a missing DMARC record (p=none). It's usually a quick fix once you know where to look.\n\nI've written up the evidence and the fix. Want me to send it over?\n\nRef ${token}`;
+  `Hi,\n\nI ran a quick check on ${siteHost(env)} and found its DMARC record set to monitoring only (p=none). It's usually a quick fix once you know where to look.\n\nI've written up the evidence and the fix. Want me to send it over?\n\nRef ${token}`;
 
 export async function placementProbe(env: Env): Promise<number> {
   if ((await getSetting(env, "google_status")) !== "ok") return 0;

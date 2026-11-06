@@ -1,4 +1,4 @@
-# 38 checks · version 2026.10.1
+# 38 checks · version 2026.11.1
 
 _Generated from `worker/src/audit/checks/` — do not edit by hand._
 
@@ -11,9 +11,9 @@ _Generated from `worker/src/audit/checks/` — do not edit by hand._
 | Mobile speed score | `speed.mobile_score` | 14 | 14% | high |
 | DMARC policy | `email.dmarc` | 10 | 10% | high |
 | Shipping cost/time visible | `ecom.shipping_clarity` | 8 | 8% | high |
-| Product reviews / social proof | `ecom.reviews` | 8 | 8% | high |
+| Product reviews on the product page | `ecom.reviews` | 8 | 8% | high |
 | Largest Contentful Paint (mobile) | `speed.lcp` | 8 | 8% | med |
-| Returns / guarantee visible | `ecom.returns` | 6 | 6% | med |
+| Returns window stated | `ecom.returns` | 6 | 6% | med |
 | SPF record | `email.spf` | 6 | 6% | med |
 | Express / trusted payments shown | `ecom.payment_trust` | 5 | 5% | med |
 | Clear Add-to-Cart on product page | `ecom.atc_cta` | 5 | 5% | high |

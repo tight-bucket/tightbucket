@@ -13,8 +13,12 @@ export async function buildDataReport(env: Env, period: string) {
      GROUP BY j.key HAVING n >= 20 ORDER BY (fails * 1.0 / n) DESC LIMIT 15`, from, to))
     .map((r) => ({ ...r, title: CHECK_TITLE.get(r.check_id) ?? r.check_id }));
   const dmarc = await first<{ n: number; none: number }>(env,
-    `SELECT COUNT(*) AS n, SUM(CASE WHEN json_extract(facts_json,'$.dns.dmarcPolicy') IS NULL THEN 1 ELSE 0 END) AS none
-     FROM audits WHERE created_at BETWEEN ? AND ?`, from, to);
+    // Published as "% with no DMARC record": count only audits whose DNS lookup worked, and only a missing record
+    // (rows from checks 2026.11.1 on carry dns.dmarc; older rows fall back to "no policy parsed").
+    `SELECT COUNT(*) AS n, SUM(CASE WHEN json_type(facts_json,'$.dns.dmarc') IS NOT NULL
+         THEN json_extract(facts_json,'$.dns.dmarc') = 0 ELSE json_extract(facts_json,'$.dns.dmarcPolicy') IS NULL END) AS none
+     FROM audits WHERE created_at BETWEEN ? AND ? AND json_type(facts_json,'$.dns') = 'object'
+       AND json_type(facts_json,'$.dns.failed') IS NULL`, from, to);
   const stats = {
     period, byModule,
     topFailures: failRates.map((r) => ({ check: r.check_id, title: r.title, sample: r.n, failRate: Math.round((100 * r.fails) / r.n) })),

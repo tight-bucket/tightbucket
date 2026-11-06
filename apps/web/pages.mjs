@@ -17,6 +17,36 @@ const CONTACT = (() => {
   if (host) console.warn(`! contact address ${configured} can't receive mail until ${brand.domain} is live: set CONTACT_FALLBACK`);
   return configured;
 })();
+// Measured precision of each check (scripts/precision → worker/src/audit/precision.json), shown on /methodology.
+const PRECISION = (() => { try { return JSON.parse(readFileSync(new URL("../../worker/src/audit/precision.json", import.meta.url), "utf8")); } catch { return null; } })();
+const CHECK_LABEL = {
+  "email.dmarc": "DMARC policy", "email.spf": "SPF record", "seo.title_meta": "Title and meta description", "social.og_image": "Social share preview",
+  "mobile.viewport": "Mobile viewport tag", "seo.structured_data": "Structured data (homepage)", "img.alt": "Image alt text",
+  "ecom.product_schema": "Product structured data", "ecom.returns": "Returns window stated", "ecom.shipping_clarity": "Shipping cost/time shown",
+  "ecom.reviews": "Reviews on the product page", "ecom.payment_trust": "Express payments shown", "ecom.atc_cta": "Add-to-cart button",
+};
+const precisionSection = () => {
+  if (!PRECISION) return "";
+  const pct = (v) => (v == null ? "n/a" : `${Math.round(v * 100)}%`);
+  const status = { proven: "Proven", "too-few-cases": "Too few cases yet", "below-bar": "Below the bar" };
+  const rows = Object.entries(PRECISION.checks).map(([id, c]) =>
+    `<tr><td>${CHECK_LABEL[id] || id}</td><td>${c.full.judged}</td><td>${c.full.correct}</td><td>${pct(c.full.precision)}</td><td>${status[c.status] || c.status}</td></tr>`).join("");
+  const WHY = {
+    "ecom.shipping_clarity": "Shipping cost/time: some stores add their shipping banner with a script after the page loads, which a plain fetch can't see (3 of 30 in this sample). Until we re-check those pages in a real browser, this finding never opens an email.",
+    "ecom.atc_cta": "Add-to-cart: almost every store passes, so 4 failures are too few to measure.",
+    "ecom.payment_trust": "Express payments: almost every store passes, so 5 failures are too few to measure.",
+    "img.alt": "Alt text: 18 failures so far; we report it, but it's low priority and needs more cases.",
+    "mobile.viewport": "Viewport: nearly every store has one.",
+  };
+  const notes = Object.entries(PRECISION.checks).filter(([, c]) => c.status !== "proven").map(([id]) => WHY[id] ? `<li>${WHY[id]}</li>` : "").join("");
+  return `<h2 id="precision">How often we're right</h2>
+<p>A finding that says something is missing is a claim about your business, so we measure how often each claim is true. On ${PRECISION.date} we audited ${PRECISION.sample.audited} randomly drawn Shopify stores (${PRECISION.sample.withProductPage} with a product page reached). ${PRECISION.method}</p>
+<p>A check counts as proven when at least ${Math.round(PRECISION.bar * 100)}% of at least ${PRECISION.minCases} judged failures were confirmed. Only proven checks can open an email from us. Checks for SaaS, sales-team and agency sites have not been measured this way yet: their findings still show the evidence, but they never open an email.</p>
+<table><thead><tr><th>Check</th><th>Failures judged</th><th>Confirmed</th><th>Precision</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table>
+${notes ? `<ul class="small">${notes}</ul>` : ""}
+<h3>When we say nothing</h3><ul><li>Pages longer than we read (big storefronts pass 400 KB): we never report something as missing from a page we didn't read in full.</li><li>Pages not in English: our wording checks only report absence on English pages.</li><li>DNS lookups that fail: a failed lookup is not a missing record.</li><li>Ambiguous evidence (a "Guarantee" link, alt text at 75-79%): no finding.</li></ul>`;
+};
+
 export const SITE = {
   brand: brand.name,
   domain: brand.domain,
@@ -195,6 +225,7 @@ ${checklist([["Affiliates: 30% recurring", "Join our Whop affiliate program. Who
 <h2>Scoring</h2><p>Each check has a weight between 2 and 14. Your score is the weighted share of the applicable checks you pass, from 0 to 100. Checks we can't evaluate (for example, no signup page found) are left out, not counted as fails.</p>
 <p>${bandsRow}</p>
 <h2>Open checks</h2><p>The full list of checks and weights is generated from the code that scores your site, and published as open source. Each report records the checks version it ran under.</p>
+${precisionSection()}
 <h2>Limits</h2><ul><li>Heuristics can be wrong. Every finding shows its evidence so you can check us.</li><li>We don't log in, submit forms or run your checkout.</li><li>DKIM can exist under custom selectors we don't probe.</li><li>PageSpeed scores vary run to run by a few points; we show Google's number as-is.</li></ul></div>`,
   },
   {

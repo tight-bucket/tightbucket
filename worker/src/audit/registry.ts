@@ -6,8 +6,9 @@ import { ecomChecks } from "./checks/ecom";
 import { saasChecks } from "./checks/saas";
 import { salesChecks } from "./checks/sales";
 import { agencyChecks } from "./checks/agency";
+import { isEnglish } from "./checks/helpers";
 
-export const CHECKS_VERSION = "2026.10.1";
+export const CHECKS_VERSION = "2026.11.1";
 export const ALL_CHECKS: Check[] = [...sharedChecks, ...emailChecks, ...ecomChecks, ...saasChecks, ...salesChecks, ...agencyChecks];
 
 export const CHECK_TITLE = new Map(ALL_CHECKS.map((c) => [c.id, c.title]));
@@ -18,10 +19,12 @@ const SEV_ORDER = { high: 0, med: 1, low: 2 } as const;
 /** Run all checks for the module. Pure + synchronous: everything is pre-fetched into ctx. */
 export function evaluate(ctx: AuditContext): AuditResult {
   const findings: Finding[] = [];
+  const english = [ctx.page, ...Object.values(ctx.sub)].every((p) => !p || isEnglish(p));
   for (const c of checksFor(ctx.module)) {
     let r = null;
     try { r = c.run(ctx); } catch { r = null; }
     if (!r) continue;
+    if (!r.pass && c.needsEnglish && !english) continue; // English wording not found on a non-English page proves nothing
     findings.push({ ...r, checkId: c.id, title: c.title, severity: r.severity ?? c.severity, weight: c.weight });
   }
   return {
@@ -34,7 +37,7 @@ export function evaluate(ctx: AuditContext): AuditResult {
     facts: {
       title: ctx.page.title,
       psi: ctx.psi,
-      dns: ctx.dns ? { spf: !!ctx.dns.spf, dmarcPolicy: ctx.dns.dmarcPolicy, dkim: ctx.dns.dkimSelectors, mx: ctx.dns.mx } : null,
+      dns: ctx.dns ? { spf: !!ctx.dns.spf, dmarc: !!ctx.dns.dmarc, dmarcPolicy: ctx.dns.dmarcPolicy, dkim: ctx.dns.dkimSelectors, mx: ctx.dns.mx, ...(ctx.dns.failed ? { failed: ctx.dns.failed } : {}) } : null,
       subpages: Object.fromEntries(Object.entries(ctx.sub).map(([k, p]) => [k, p?.finalUrl])),
       platform: detectPlatform(ctx.page.rawLower, ctx.page.headers),
     },

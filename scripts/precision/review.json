@@ -1,0 +1,56 @@
+[
+ {
+  "domain": "cycleexchange.co.uk",
+  "check": "ecom.shipping_clarity",
+  "verdict": "audit-correct",
+  "note": "Reference matched 'delivery options collect in store': a link label, no cost or time. The pages state no shipping cost or delivery time."
+ },
+ {
+  "domain": "urbanjngl.com",
+  "check": "ecom.shipping_clarity",
+  "verdict": "audit-correct",
+  "note": "Reference matched a gift card 'delivered to your inbox within 10 seconds'. Not shipping. No cost or time for physical orders on either page."
+ },
+ {
+  "domain": "belcasi.com",
+  "check": "ecom.shipping_clarity",
+  "verdict": "audit-wrong",
+  "stage": "rendered",
+  "note": "Rendered page shows 'FREE delivery from \u20ac200' in a banner injected by script; not in the static HTML."
+ },
+ {
+  "domain": "brainwavzaudio.com",
+  "check": "ecom.shipping_clarity",
+  "verdict": "audit-wrong",
+  "stage": "rendered",
+  "note": "Rendered announcement bar: '2 - 4 days delivery' (script-injected)."
+ },
+ {
+  "domain": "tatesbakeshop.com",
+  "check": "ecom.shipping_clarity",
+  "verdict": "audit-wrong",
+  "stage": "rendered",
+  "note": "Headless storefront; rendered page shows 'Free Standard Shipping on Orders $25+'."
+ },
+ {
+  "domain": "cheapsleep.net",
+  "check": "ecom.reviews",
+  "verdict": "audit-wrong",
+  "stage": "rendered",
+  "note": "Rendered product page shows a customer-reviews bar injected by script."
+ },
+ {
+  "domain": "ahmeds.co.za",
+  "check": "ecom.shipping_clarity",
+  "verdict": "audit-correct",
+  "stage": "rendered",
+  "note": "Rendered match was store pickup 'usually ready in 2-4 days', not shipping; 'shipping calculated at checkout' stands."
+ },
+ {
+  "domain": "pohheng.com.sg",
+  "check": "ecom.reviews",
+  "verdict": "audit-correct",
+  "stage": "rendered",
+  "note": "Rendered match was a product link '50% off', not a review."
+ }
+]
