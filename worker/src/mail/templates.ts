@@ -90,6 +90,18 @@ After that: {workspaceUrl}
 
 {sig}`,
   },
+  leads_ready: {
+    subject: "{count} new leads in {workspaceName}",
+    text: `Hi {name},
+
+This week's Leads pack is in: {count} online stores with a problem you fix, each with the evidence, the date we checked it, where to reach them and an opener in your voice.
+
+{leadsUrl}
+
+You never get the same store twice, and a store goes to at most three subscribers a month.
+
+{sig}`,
+  },
   workspace_ready: {
     subject: "Your {brand} workspace: {workspaceName}",
     text: `Hi {name},

@@ -30,7 +30,7 @@ export const SPRINT_STEPS: SprintStatus[] = ["intake", "scheduled", "in_progress
 export const SPRINT_LABEL: Record<SprintStatus, string> = { intake: "Intake", scheduled: "Scheduled", in_progress: "In progress", delivered: "Delivered" };
 
 /** People per workspace, including the owner. */
-export const SEATS: Record<string, number> = { free: 1, pro: 3, agency: 10 };
+export const SEATS: Record<string, number> = { free: 1, pro: 3, agency: 10, leads: 3, leads_pro: 10 };
 export const SPRINT_SEATS = 3;
 export const INVITE_TTL = 7 * 86400;
 export const HANDOVER_TTL = 7 * 86400;
@@ -40,7 +40,7 @@ const DAY = 86_400_000;
 
 type Owner = Pick<Member, "id" | "plan" | "status"> & { comped?: number | null };
 
-export const paidLive = (m: Owner) => (m.plan === "pro" || m.plan === "agency") && LIVE.includes(m.status);
+export const paidLive = (m: Owner) => ["pro", "agency", "leads", "leads_pro"].includes(m.plan) && LIVE.includes(m.status);
 /** Should this member own a workspace even without a sprint? */
 export const qualifies = (m: Owner) => paidLive(m) || !!m.comped;
 const sqlDate = (s: string | null) => (s ? Date.parse(`${s.replace(" ", "T")}Z`) : NaN);

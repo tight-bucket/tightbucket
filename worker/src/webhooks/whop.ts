@@ -1,3 +1,5 @@
+import { LEADS_QUOTA } from "../leads/plan";
+import type { Plan } from "../lib/usage";
 import type { Env, Module } from "../env";
 import { MODULES } from "../env";
 import { all, first, logError, run } from "../lib/db";
@@ -62,7 +64,8 @@ export function extract(evt: any) {
   };
 }
 
-const RANK: Record<string, number> = { free: 0, pro: 1, agency: 2 };
+const RANK: Record<string, number> = { free: 0, pro: 1, leads: 2, agency: 3, leads_pro: 4 };
+const PLAN_TITLE: Record<string, string> = { pro: "Pro", agency: "Agency", leads: "Leads", leads_pro: "Leads Pro" };
 const LIVE = ["active", "trialing", "past_due"];
 type MemberRow = { id: number; plan: string; status: string; email: string | null; audience: string | null; whop_membership_id: string | null; comped: number; comp_plan: string | null };
 const MEMBER_COLS = "id, plan, status, email, audience, whop_membership_id, comped, comp_plan";
@@ -125,7 +128,7 @@ async function recompute(env: Env, m: MemberRow, reactivate: boolean): Promise<M
 
 /** Keep the plan's allowance (+ referral bonus) of monitors, oldest first; pause the rest. */
 async function pauseExtraMonitors(env: Env, memberId: number, plan: string) {
-  const keep = (PLAN_LIMITS[plan as "free" | "pro" | "agency"] ?? PLAN_LIMITS.free).monitors + (await bonusMonitors(env, memberId));
+  const keep = (PLAN_LIMITS[plan as Plan] ?? PLAN_LIMITS.free).monitors + (await bonusMonitors(env, memberId));
   await run(env,
     `UPDATE monitors SET active = 0 WHERE member_id = ? AND active = 1 AND id NOT IN (SELECT id FROM monitors WHERE member_id = ? AND active = 1 ORDER BY id LIMIT ?)`,
     memberId, memberId, keep);
@@ -184,7 +187,7 @@ export async function handleEvent(env: Env, evt: any) {
       if (RANK[after.plan] > 0 && LIVE.includes(after.status)) {
         // Paid: the tenant workspace is created now, and handed over in the welcome email.
         const { ws, created } = await ensureWorkspace(env, after.id);
-        if (changed || created) await sendHandover(env, ws, "welcome_paid", { name: x.name || "there", plan: after.plan === "pro" ? "Pro" : "Agency", perks: perks(after.plan) });
+        if (changed || created) await sendHandover(env, ws, "welcome_paid", { name: x.name || "there", plan: PLAN_TITLE[after.plan] ?? "Pro", perks: perks(after.plan) });
       } else if (changed && after.email && plan === "free") {
         await startOnboarding(env, (after.audience as Module) || "saas", after.email, { name: x.name || "there" }, after.id);
       }
@@ -197,7 +200,7 @@ export async function handleEvent(env: Env, evt: any) {
         const { after } = await grant(env, x, mapped);
         if (RANK[after.plan] > 0 && LIVE.includes(after.status)) {
           const { ws, created } = await ensureWorkspace(env, after.id);
-          if (created) await sendHandover(env, ws, "welcome_paid", { name: x.name || "there", plan: after.plan === "pro" ? "Pro" : "Agency", perks: perks(after.plan) });
+          if (created) await sendHandover(env, ws, "welcome_paid", { name: x.name || "there", plan: PLAN_TITLE[after.plan] ?? "Pro", perks: perks(after.plan) });
         }
       }
       return;
@@ -236,6 +239,7 @@ export async function handleEvent(env: Env, evt: any) {
 }
 
 function perks(plan: string) {
-  const l = PLAN_LIMITS[plan as "pro" | "agency"];
-  return [`- ${l.monitors} monitored sites (weekly re-scans + alerts)`, `- ${l.auditsPerPeriod} on-demand audits / month`, "- Full history + CSV export", ...(l.whiteLabel ? ["- White-label reports with your logo"] : [])].join("\n");
+  const l = PLAN_LIMITS[plan as Plan];
+  const q = LEADS_QUOTA[plan];
+  return [...(q ? [`- ${q.perMonth} evidence leads a month (a weekly pack), CSV and ready openers`, ...(q.claims ? [`- 30-day exclusive claims on up to ${q.claims} stores`] : [])] : []),`- ${l.monitors} monitored sites (weekly re-scans + alerts)`, `- ${l.auditsPerPeriod} on-demand audits / month`, "- Full history + CSV export", ...(l.whiteLabel ? ["- White-label reports with your logo"] : [])].join("\n");
 }

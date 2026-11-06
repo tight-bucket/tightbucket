@@ -2,7 +2,7 @@
 // Creates (or resets) a complimentary customer account for the /app portal: no Whop purchase, plan set directly.
 // Comped accounts are excluded from revenue/conversion numbers and are never touched by Whop webhooks.
 //
-//   node scripts/comp-member.mjs --email you@example.com [--plan agency|pro] [--name "Sam"] [--password "…"] [--remote]
+//   node scripts/comp-member.mjs --email you@example.com [--plan agency|pro|leads|leads_pro] [--name "Sam"] [--password "…"] [--remote]
 //
 // Without --remote it writes to the local dev database. Re-running for the same email resets the password and
 // signs that account out everywhere. Credentials are printed and saved to .owner-login/ (git-ignored): put them in
@@ -23,7 +23,7 @@ const email = (opt("--email") || "").trim().toLowerCase();
 const plan = opt("--plan") || "agency";
 const name = (opt("--name") || "").trim();
 if (!/^[^@\s<>"']+@[^@\s<>"']+\.[a-z]{2,}$/i.test(email)) { console.error("Give a valid --email"); process.exit(1); }
-if (!["pro", "agency"].includes(plan)) { console.error("--plan must be pro or agency"); process.exit(1); }
+if (!["pro", "agency", "leads", "leads_pro"].includes(plan)) { console.error("--plan must be pro, agency, leads or leads_pro"); process.exit(1); }
 if (!/^[\p{L}\p{N} .'-]{0,60}$/u.test(name)) { console.error("--name: letters, numbers, spaces, . ' - only (max 60)"); process.exit(1); }
 
 const ALPHA = "abcdefghjkmnpqrstuvwxyzACDEFGHJKLMNPQRTUVWXY34679"; // same readable alphabet as owner-login.mjs

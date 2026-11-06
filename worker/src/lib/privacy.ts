@@ -43,6 +43,7 @@ export async function deleteDataFor(env: Env, rawEmail: string): Promise<{ rows:
     // Also signs the member out everywhere and drops their portal password (the account can no longer be reached by email).
     rows += changes(await run(env, "UPDATE members SET email = NULL, branding_json = NULL, password_hash = NULL, session_ver = session_ver + 1 WHERE id = ?", member.id));
     rows += changes(await run(env, "DELETE FROM workspace_members WHERE member_id = ? AND role != 'owner'", member.id)); // teammate seats
+    rows += changes(await run(env, "UPDATE lead_prefs SET sender = NULL WHERE sender IS NOT NULL AND workspace_id IN (SELECT id FROM workspaces WHERE owner_member_id = ?)", member.id));
   }
   rows += changes(await run(env, "DELETE FROM workspace_invites WHERE email = ?", email));
   rows += changes(await run(env, "UPDATE stores SET contact_email = NULL, contact_url = NULL WHERE contact_email = ?", email));
@@ -74,6 +75,10 @@ export async function addBotOptout(env: Env, domain: string, source: string) {
   await run(env, "INSERT OR IGNORE INTO bot_optouts (domain, source) VALUES (?, ?)", d, source);
   // Harvested store research about the site goes too (scripts/harvest skips opted-out domains from now on).
   await run(env, "DELETE FROM stores WHERE domain = ? OR domain LIKE ?", d, `%.${d}`);
+  // ...and so does every Leads copy of it: packs, claims and reports made from the harvested evidence.
+  await run(env, "DELETE FROM lead_deliveries WHERE domain = ? OR domain LIKE ?", d, `%.${d}`);
+  await run(env, "DELETE FROM lead_claims WHERE domain = ? OR domain LIKE ?", d, `%.${d}`);
+  await run(env, "DELETE FROM audits WHERE source = 'leads' AND (domain = ? OR domain LIKE ?)", d, `%.${d}`);
   // Stop any outreach already planned for that company.
   await run(env, "UPDATE companies SET status = 'optout', updated_at = datetime('now') WHERE domain = ? OR domain LIKE ?", d, `%.${d}`);
   await run(env, "UPDATE touches SET status = 'skipped' WHERE status = 'queued' AND company_id IN (SELECT id FROM companies WHERE domain = ? OR domain LIKE ?)", d, `%.${d}`);

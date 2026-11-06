@@ -25,7 +25,8 @@ import { flushMeter } from "./lib/quota";
 const url_ = (req: Request) => new URL(req.url);
 import { assertBodySize, edgeLimited, isProdHost, secure } from "./lib/security";
 import { safeJson } from "./lib/util";
-import { effectivePlan } from "./whop/entitlements";
+import { effectivePlan, type Member } from "./whop/entitlements";
+import { PLAN_LIMITS } from "./lib/usage";
 import { BRAND } from "./brand";
 
 const router = new Router<Env>()
@@ -64,11 +65,11 @@ async function reportPage(req: Request, env: Env, ctx: ExecutionContext, p: Reco
   const u = new URL(req.url);
   const vs = u.searchParams.get("vs");
   const compare = vs ? await loadAudit(env, vs) : null;
-  // White-label: audits requested by an active Agency member render with their branding.
+  // White-label: audits requested by an active member on a white-label plan (Agency, Leads) render with their branding.
   let branding: Branding | null = null;
   if (a.memberId) {
-    const m = await first<{ plan: "free" | "pro" | "agency"; status: string; branding_json: string | null }>(env, "SELECT plan, status, branding_json FROM members WHERE id = ?", a.memberId);
-    if (m && effectivePlan(m) === "agency") { const b = safeJson<Branding | null>(m.branding_json, null); if (b && typeof b.name === "string" && b.name) branding = b; }
+    const m = await first<{ plan: Member["plan"]; status: string; branding_json: string | null }>(env, "SELECT plan, status, branding_json FROM members WHERE id = ?", a.memberId);
+    if (m && PLAN_LIMITS[effectivePlan(m)].whiteLabel) { const b = safeJson<Branding | null>(m.branding_json, null); if (b && typeof b.name === "string" && b.name) branding = b; }
   }
   // Open tracking writes to D1, so it is skipped for bots and for anyone hammering report pages.
   if (!/bot|crawl|spider|preview|slack|whatsapp|linkedin/i.test(req.headers.get("user-agent") || "") && !(await edgeLimited(env, req, "open"))) ctx.waitUntil(markOpened(env, a.slug));

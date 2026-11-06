@@ -152,10 +152,10 @@ async function shopMeta(domain: string): Promise<ShopMeta | null> {
 }
 
 const UPDATE = `UPDATE stores SET audited_at = datetime('now'), status = ?, errors = ?, error = ?, name = ?, country = ?, currency = ?,
-  products = ?, niche = ?, about = ?, score = ?, checks_version = ?, fails = ?, read_full = ?, findings_z = ?, contact_email = ?, contact_url = ?, credit = ?
+  products = ?, niche = ?, about = ?, score = ?, checks_version = ?, fails = ?, hard_fails = ?, read_full = ?, findings_z = ?, contact_email = ?, contact_url = ?, credit = ?
   WHERE domain = ?`;
 const blank = (status: string, errors: number, error: string | null, domain: string): Stmt =>
-  ({ sql: UPDATE, params: [status, errors, error, null, null, null, null, null, null, null, null, null, null, null, null, null, null, domain] });
+  ({ sql: UPDATE, params: [status, errors, error, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, domain] });
 
 async function auditOne(domain: string, errors: number) {
   try {
@@ -167,7 +167,7 @@ async function auditOne(domain: string, errors: number) {
       const r = evaluate(ctx);
       const row = storeRow(ctx, r, meta, contactsFrom(ctx).filter((c) => !emailOptouts.has(c.email.toLowerCase())));
       return { sql: UPDATE, params: [row.status, 0, null, row.name, row.country, row.currency, row.products, row.niche, row.about, row.score, row.checksVersion,
-        row.fails, row.readFull, await packFindings(row.findings), row.contactEmail, row.contactUrl, row.credit, domain] } as Stmt & { status?: string };
+        row.fails, row.hardFails, row.readFull, await packFindings(row.findings), row.contactEmail, row.contactUrl, row.credit, domain] } as Stmt & { status?: string };
     })();
     const stmt = await Promise.race([run, new Promise<never>((_, rej) => setTimeout(() => rej(new Error("store took over 40 s")), 40_000))]);
     stats[(stmt.params![0] as "ok" | "closed")]++;

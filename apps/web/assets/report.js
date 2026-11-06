@@ -13,6 +13,13 @@
     if (!e.persisted) return;
     document.querySelectorAll("form[data-once] button[type=submit][disabled]").forEach((b) => { b.disabled = false; if (b.dataset.label) b.textContent = b.dataset.label; });
   });
+  // [data-copy="id"] → copy that field's text (Leads openers).
+  document.addEventListener("click", (ev) => {
+    const b = ev.target.closest && ev.target.closest("[data-copy]");
+    const t = b && document.getElementById(b.getAttribute("data-copy"));
+    if (!t || !navigator.clipboard) return;
+    navigator.clipboard.writeText(t.value || t.textContent || "").then(() => { b.textContent = "Copied"; setTimeout(() => { b.textContent = "Copy"; }, 1500); });
+  });
   // ?print=1 → open the print dialog once the page has rendered.
   if (document.querySelector('meta[name="tb-print"]')) addEventListener("load", () => setTimeout(() => print(), 300));
 })();

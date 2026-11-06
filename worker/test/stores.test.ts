@@ -84,12 +84,15 @@ describe("the stores row", () => {
     const failing = r.findings.filter((f) => !f.pass).map((f) => f.checkId);
     expect(row.fails).toBe(failing.length ? `,${failing.join(",")},` : "");
     expect(row.fails).not.toContain("ecom.shipping_clarity");
+    const hard = r.findings.filter((f) => !f.pass && f.severity !== "low").map((f) => f.checkId);
+    expect(row.hardFails).toBe(hard.length ? `,${hard.join(",")},` : "");
+    for (const f of r.findings.filter((x) => !x.pass && x.severity === "low")) expect(row.hardFails).not.toContain(`,${f.checkId},`);
   });
   it("a password page is closed: no findings, no score", () => {
     const c = ctx("ecom", home);
     c.page.finalUrl = "https://luna.com/password";
     const row = storeRow(c, evaluate(c), null, []);
-    expect(row).toMatchObject({ status: "closed", score: null, fails: "", credit: null });
+    expect(row).toMatchObject({ status: "closed", score: null, fails: "", hardFails: "", credit: null });
   });
 });
 

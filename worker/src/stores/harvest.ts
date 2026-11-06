@@ -73,6 +73,8 @@ const NICHES: [string, RegExp][] = [
   ["tools & hardware", /\b(tools|hardware|machinists?|irrigation|fasteners|welding|power tools)\b/g],
   ["auto & moto", /\b(car parts|auto ?parts|automotive|motorcycles?|motorbikes?|car care|car mats|tyres|tires|detailing)\b/g],
 ];
+/** The labels a store can get, for the Leads niche picker (plus "other"). */
+export const NICHE_NAMES: string[] = NICHES.map(([n]) => n);
 const ADULT = /\b(sex toys?|dildos?|vibrators?|adult toys?|bdsm|butt plugs?|erotic)\b/;
 const ADULT_G = new RegExp(ADULT.source, "g");
 /** The store's main category from its own words. `head` = title, meta description, H1s (weighted 3x); `body` = the
@@ -125,13 +127,17 @@ export interface StoreRow {
   /** The store's own title and description, for keyword search in Leads (the niche is only a coarse hint). */
   about: string | null;
   name: string | null; country: string | null; currency: string | null; products: number | null; niche: string;
-  score: number | null; checksVersion: string; fails: string; readFull: number; findings: Finding[];
+  score: number | null; checksVersion: string; fails: string;
+  /** Failing checks that are not low severity: what a lead can be made of (migration 0014). */
+  hardFails: string; readFull: number; findings: Finding[];
   contactEmail: string | null; contactUrl: string | null; credit: string | null;
 }
 
 export function storeRow(ctx: AuditContext, r: AuditResult, meta: ShopMeta | null, contacts: FoundEmail[]): StoreRow {
   const closed = /\/password\b/.test(ctx.page.finalUrl);
-  const fails = closed ? [] : r.findings.filter((f) => !f.pass).map((f) => f.checkId);
+  const failing = closed ? [] : r.findings.filter((f) => !f.pass);
+  const fails = failing.map((f) => f.checkId);
+  const hard = failing.filter((f) => f.severity !== "low").map((f) => f.checkId);
   const inbox = genericInbox(contacts, ctx.domain);
   const str = (v: unknown, n: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, n) : null);
   return {
@@ -145,6 +151,7 @@ export function storeRow(ctx: AuditContext, r: AuditResult, meta: ShopMeta | nul
     score: closed ? null : r.score,
     checksVersion: r.checksVersion,
     fails: fails.length ? `,${fails.join(",")},` : "",
+    hardFails: hard.length ? `,${hard.join(",")},` : "",
     readFull: r.facts.readInFull ? 1 : 0,
     findings: closed ? [] : r.findings,
     contactEmail: inbox?.email ?? null,

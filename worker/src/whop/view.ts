@@ -161,7 +161,7 @@ export async function handleAction(env: Env, m: Member, action: string[], f: URL
       return;
     }
     case "branding": {
-      if (!ent.whiteLabel) throw new HttpError(402, "White-label is on the Agency plan.");
+      if (!ent.whiteLabel) throw new HttpError(402, "White-label is on the Agency and Leads plans.");
       const color = f.get("color") || "";
       const logo = f.get("logoUrl") || "";
       const branding = {
@@ -199,7 +199,7 @@ export async function dashboard(env: Env, m: Member, qs: URLSearchParams, ctx: D
   const { hidden, action } = ctx;
   const owner = (ctx.role ?? "owner") === "owner";
   const msg = qs.get("err") ? `<div class="card" role="alert" style="border-color:#FECACA;background:#FEF2F2">${escapeHtml(qs.get("err"))}</div>` : qs.get("ok") ? `<div class="card" role="status" style="border-color:#B9E2DC;background:var(--tint)">${qs.get("ok") === "1" ? "Done." : escapeHtml(qs.get("ok")!.slice(0, 300))}</div>` : "";
-  const planName = { anon: "Free", free: "Free", pro: "Pro", agency: "Agency" }[ent.plan];
+  const planName = { anon: "Free", free: "Free", pro: "Pro", agency: "Agency", leads: "Leads", leads_pro: "Leads Pro" }[ent.plan];
   const h2 = (t: string, sub = "") => `<h2 style="margin:0 0 4px;font-size:20px">${t}</h2>${sub ? `<p class="small muted" style="margin:0 0 12px">${sub}</p>` : ""}`;
   const scorePill = (n: number | null) => n == null ? `<span class="small muted">pending</span>` : `<span class="band ${bandClass(n)}" style="font-size:12px;padding:3px 10px">${n} · ${escapeHtml(band(n).label)}</span>`;
   const upgradeKey = ent.plan === "pro" ? "agency" : "pro";
@@ -236,8 +236,8 @@ export async function dashboard(env: Env, m: Member, qs: URLSearchParams, ctx: D
 <div class="card tbm-hero">
   <div><span class="tbm-plan">${planName} plan</span>${ctx.title ? ` <span class="small" style="color:#9FB3C8;margin-left:6px">${escapeHtml(ctx.title)}</span>` : ""}
   <h1>${firstName ? `Welcome back, ${escapeHtml(firstName)}` : "Your leak dashboard"}</h1>
-  <p class="muted" style="margin:0">${ent.plan === "agency" ? "White-label reports, 25 client sites and the API." : ent.plan === "pro" ? "Weekly monitoring, exports and the API." : "Instant audits plus a monthly re-check of one site."}</p>
-  ${ent.plan !== "agency" && !m.comped && owner ? `<a class="btn" target="_blank" rel="noopener" href="${site}/go/${upgradeKey}?src=${ctx.src}">Upgrade to ${upgradeKey === "pro" ? "Pro" : "Agency"}</a>` : ""}<a class="btn alt" target="_blank" rel="noopener" href="${site}/guides/member-dashboard">How this works</a></div>
+  <p class="muted" style="margin:0">${ent.plan === "leads" || ent.plan === "leads_pro" ? "Weekly evidence leads, white-label reports and ready openers." : ent.plan === "agency" ? "White-label reports, 25 client sites and the API." : ent.plan === "pro" ? "Weekly monitoring, exports and the API." : "Instant audits plus a monthly re-check of one site."}</p>
+  ${(ent.plan === "free" || ent.plan === "anon" || ent.plan === "pro") && !m.comped && owner ? `<a class="btn" target="_blank" rel="noopener" href="${site}/go/${upgradeKey}?src=${ctx.src}">Upgrade to ${upgradeKey === "pro" ? "Pro" : "Agency"}</a>` : ""}<a class="btn alt" target="_blank" rel="noopener" href="${site}/guides/member-dashboard">How this works</a></div>
   <div>${meter(`Audits this ${ent.period}`, ent.auditsUsed, ent.auditsPerPeriod)}${meter("Monitored sites", ent.monitorsUsed, ent.monitorsAllowed)}
   <p class="small muted" style="margin:0">${!owner ? "Billing and plan changes are handled by the workspace owner." : m.comped ? "Complimentary plan: nothing to pay, nothing to cancel." : `Billing, receipts and cancellation: <a style="color:#5EEAD4" target="_blank" rel="noopener" href="https://whop.com/@me/settings/memberships">your Whop memberships</a>`}</p></div>
 </div>
@@ -250,7 +250,7 @@ ${stepsLeft ? `<div class="card">${h2("Get set up", `${steps.length - stepsLeft}
   <input name="url" placeholder="example.com" required aria-label="Website" style="flex:2;min-width:200px"><select name="module" aria-label="Audit type" style="flex:1;min-width:180px">${moduleOpts(m.audience)}</select>
   <button class="btn" type="submit">Check it</button></form></div>
 
-<div class="card" id="monitors">${h2("Monitored sites", `${ent.plan === "pro" || ent.plan === "agency" ? "Re-checked weekly." : "Re-checked monthly (weekly on Pro)."} You only get an email when something changes.`)}
+<div class="card" id="monitors">${h2("Monitored sites", `${ent.plan !== "free" && ent.plan !== "anon" ? "Re-checked weekly." : "Re-checked monthly (weekly on Pro)."} You only get an email when something changes.`)}
 ${monitors.length ? monitors.map((x) => `<div class="f" style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap">
   <div><strong>${escapeHtml(x.domain)}</strong> <span class="muted small">${MODULE_LABEL[x.module as Module]}</span><br>
   ${scorePill(x.last_score)} <span class="small muted">last check ${escapeHtml(x.last_run?.slice(0, 10) ?? "pending")}</span>

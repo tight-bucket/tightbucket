@@ -1,9 +1,9 @@
 import type { Env } from "../env";
-import { first, logError, run } from "../lib/db";
+import { all, first, logError, run } from "../lib/db";
 import { HttpError, clientIp, html, redirect } from "../lib/http";
 import { b64url, b64urlToStr, sha256Hex, signToken, verifyToken } from "../lib/crypto";
 import { bumpUsage, getUsage } from "../lib/usage";
-import { escapeHtml } from "../lib/util";
+import { escapeHtml, safeJson } from "../lib/util";
 import { layout } from "../render/layout";
 import { BRAND } from "../brand";
 import { hashPassword, readCookie, verifyPassword } from "../admin/owner-auth";
@@ -12,6 +12,10 @@ import { dashboard, exportCsv, handleAction, readForm } from "../whop/view";
 import { sendTransactional } from "../mail/sequences";
 import { acceptInvite, ensureWorkspace, inviteTeammate, openWorkspace, qualifies, removeTeammate, renameWorkspace, revokeInvite, teamOf, workspaceActive, workspacesFor, type WorkspaceRow } from "./workspaces";
 import { TEAM_STYLE, pickerBody, sprintCard, teamCard } from "./team";
+import { leadsQuota, isoWeek, PER_RUN } from "../leads/plan";
+import { buildPack, claim, getPrefs, leadsCsv, listLeads, makeReport, release, requireLeads, savePrefs, senderOf, setStatus, usage } from "../leads/packs";
+import { leadsPage } from "../leads/page";
+import { enqueueJob } from "../jobs";
 
 /** Customer portal at /app: the same dashboard as the in-Whop app, on our own site, with its own sign-in.
  *  Separate from the owner cockpit (/admin) and the public site.
@@ -264,12 +268,30 @@ async function workspaceRoute(req: Request, env: Env, m: PortalMember, slug: str
     if (!tok || tok.k !== "app-form" || tok.m !== m.id || tok.v !== (m.session_ver ?? 0)) return go(`${base}?err=${encodeURIComponent("That form expired. Please try again.")}`);
     const action = rest.slice(1).join("/");
     const ownerOnly = () => { if (!isOwner) throw new HttpError(403, "Only the workspace owner can do that."); };
+    const back = action.startsWith("leads/") ? `${base}leads` : base;
     try {
       switch (action) {
         case "team/invite": ownerOnly(); await inviteTeammate(env, ws, owner, f.get("email") || ""); return go(`${base}?ok=1#team`);
         case "team/revoke": ownerOnly(); await revokeInvite(env, ws, Number(f.get("id")) || 0); return go(`${base}?ok=1#team`);
         case "team/remove": ownerOnly(); await removeTeammate(env, ws, Number(f.get("id")) || 0); return go(`${base}?ok=1#team`);
         case "workspace/rename": ownerOnly(); await renameWorkspace(env, ws, f.get("name") || ""); return go(`${base}?ok=1#team`);
+        case "leads/prefs": {
+          ownerOnly();
+          await savePrefs(env, ws.id, owner, f);
+          return go(`${base}leads?ok=${encodeURIComponent(await firstPack(env, ws.id))}`);
+        }
+        case "leads/status": case "leads/claim": case "leads/release": case "leads/report": {
+          requireLeads(owner);
+          const domain = (f.get("domain") || "").trim().toLowerCase();
+          if (!/^[a-z0-9.-]{3,253}$/.test(domain)) throw new HttpError(400, "Unknown store");
+          let ok = "Saved.";
+          if (action === "leads/status") await setStatus(env, ws.id, domain, f.get("status") || "");
+          else if (action === "leads/claim") { await claim(env, ws.id, owner, domain); ok = `${domain} is yours for 30 days: no other subscriber will be sent it.`; }
+          else if (action === "leads/release") { await release(env, ws.id, domain); ok = "Claim released."; }
+          else { await makeReport(env, ws.id, owner, domain); ok = `Report ready for ${domain}.`; }
+          const d = await first<{ id: number; week: string }>(env, "SELECT id, week FROM lead_deliveries WHERE workspace_id = ? AND domain = ?", ws.id, domain);
+          return go(`${base}leads?${d ? `week=${d.week}&` : ""}ok=${encodeURIComponent(ok)}${d ? `#lead-${d.id}` : ""}`);
+        }
         case "team/leave":
           if (isOwner) throw new HttpError(400, "The owner can't leave their own workspace.");
           await removeTeammate(env, ws, m.id);
@@ -280,10 +302,29 @@ async function workspaceRoute(req: Request, env: Env, m: PortalMember, slug: str
       }
     } catch (e) {
       if (!(e instanceof HttpError)) await logError(env, `portal:ws:${action}`, e);
-      return go(`${base}?err=${encodeURIComponent(e instanceof HttpError ? e.message : "Something went wrong")}`);
+      return go(`${back}?err=${encodeURIComponent(e instanceof HttpError ? e.message : "Something went wrong")}`);
     }
   }
   const get = req.method === "GET" || req.method === "HEAD";
+  const lq = leadsQuota(owner);
+  if ((route === "leads" || route === "leads.csv") && get) {
+    const qs = new URL(req.url).searchParams;
+    const top = topBar(m, ` · <a href="${base}"><b style="color:var(--ink)">${escapeHtml(ws.name)}</b></a> · Leads`);
+    if (!lq) return page(env, "Leads", `${top}<div class="card tbp-auth"><h1>Leads isn't on this plan</h1><p class="muted">TightBucket Leads sends agencies a weekly pack of online stores with a proven problem they fix. It isn't part of this workspace's plan.</p><p><a class="btn alt" href="${base}">Back to the workspace</a></p></div>`, 402);
+    const week = /^\d{4}-W\d{2}$/.test(qs.get("week") || "") ? qs.get("week")! : "";
+    const prefs = await getPrefs(env, ws.id);
+    const sender = senderOf(prefs, owner);
+    if (route === "leads.csv") {
+      const leads = await listLeads(env, ws.id, { week: week || undefined });
+      return new Response(leadsCsv(env, leads, sender), { headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename=tightbucket-leads${week ? `-${week}` : ""}.csv`, "cache-control": "private, no-store" } });
+    }
+    const weeks = (await all<{ week: string }>(env, "SELECT DISTINCT week FROM lead_deliveries WHERE workspace_id = ? ORDER BY week DESC LIMIT 12", ws.id)).map((r) => r.week);
+    const shown = week || weeks[0] || isoWeek(new Date());
+    const brand = safeJson<{ name?: string }>(owner.branding_json, {})?.name || null;
+    const body = leadsPage(env, { base, hidden: await formHidden(env, m), isOwner, quota: lq, planName: PLAN_NAME[owner.plan] ?? "Your plan", prefs,
+      used: await usage(env, ws.id), weeks, week: shown, leads: await listLeads(env, ws.id, { week: shown }), sender, whiteLabelName: brand });
+    return page(env, `Leads · ${ws.name}`, `${top}${note(qs)}${body}`);
+  }
   if (route === "api/export.csv" && get) return exportCsv(env, owner);
   if (route === "" && get) {
     const hidden = await formHidden(env, m);
@@ -293,8 +334,8 @@ async function workspaceRoute(req: Request, env: Env, m: PortalMember, slug: str
     return dashboard(env, owner, new URL(req.url).searchParams, {
       action: (a) => `${base}api/${a}`, hidden, src: "app", top, account: accountCard(m, hidden), role: ws.role,
       viewerName: m.id === owner.id ? undefined : m.name || "", title: ws.name,
-      nav: [...(ws.sprint_status ? [["sprint", "Fix Sprint"]] : []), ["team", "Team"], ["account", "Account"]],
-      extra: TEAM_STYLE + sprintCard(ws) + teamCard({ ws, team, viewerId: m.id, action: (a) => `${base}api/${a}`, hidden }),
+      nav: [...(lq ? [["leads", "Leads"]] : []), ...(ws.sprint_status ? [["sprint", "Fix Sprint"]] : []), ["team", "Team"], ["account", "Account"]],
+      extra: TEAM_STYLE + (lq ? await leadsCard(env, ws.id, base, lq) : "") + sprintCard(ws) + teamCard({ ws, team, viewerId: m.id, action: (a) => `${base}api/${a}`, hidden }),
     });
   }
   throw new HttpError(404, "Not found");
@@ -446,4 +487,23 @@ async function whopCallback(req: Request, env: Env, ctx: ExecutionContext): Prom
     await logError(env, "portal:whop_oauth", e);
     return fail("Whop sign-in didn't complete. Please try again, or use your email.");
   }
+}
+
+const PLAN_NAME: Record<string, string> = { leads: "Leads", leads_pro: "Leads Pro", agency: "Agency" };
+
+/** After the first save (or a save with nothing delivered this week yet), the pack is started at once: one run here,
+ *  the rest by the job queue. Later saves apply from the next Monday pack. */
+async function firstPack(env: Env, wsId: number): Promise<string> {
+  if ((await usage(env, wsId)).week > 0) return "Settings saved. They apply from Monday's pack.";
+  const r = await buildPack(env, wsId, new Date(), PER_RUN);
+  if (r.more) await enqueueJob(env, "leads_pack", { ws: wsId, added: r.added });
+  if (r.added) return `Your first ${r.added} leads are below${r.more ? ", and more are on the way in the next few minutes" : ""}.`;
+  return "Settings saved. No stores match right now. The harvest checks new stores every day; a wider niche, no keyword or another kind of work will find more.";
+}
+
+async function leadsCard(env: Env, wsId: number, base: string, q: { perWeek: number; perMonth: number }) {
+  const u = await usage(env, wsId);
+  return `<div class="card" id="leads"><h2 style="margin:0 0 4px;font-size:20px">Leads</h2>
+<p class="small muted" style="margin:0 0 10px">Stores with a proven problem you fix, with evidence and an opener. ${u.week} of ${q.perWeek} this week, ${u.month} of ${q.perMonth} this month.</p>
+<a class="btn" href="${base}leads">Open Leads</a></div>`;
 }

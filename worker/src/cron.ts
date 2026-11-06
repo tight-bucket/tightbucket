@@ -19,7 +19,7 @@ import { buildDataReport } from "./growth/dataReport";
 import { draftBenchmarkPages } from "./growth/pages";
 import { weeklyContentDrafts } from "./growth/content";
 import { enqueueJob } from "./jobs";
-import { all } from "./lib/db";
+import { all, changes, run } from "./lib/db";
 import { retentionSweep } from "./lib/privacy";
 
 const step = async (env: Env, name: string, fn: () => Promise<unknown>) => {
@@ -97,6 +97,7 @@ export async function dailyPhase(env: Env, phase: number) {
       if (now.getUTCDay() === 1) {
         await step(env, "content", () => weeklyContentDrafts(env));
         await step(env, "placement_probe", () => placementProbe(env));
+        await step(env, "leads_packs", () => queueLeadPacks(env));
       }
       if (now.getUTCDay() === 2) await step(env, "placement_check", () => placementCheck(env));
       if (now.getUTCDate() === 1) {
@@ -116,7 +117,7 @@ export async function dailyPhase(env: Env, phase: number) {
 /** Free members: monthly re-scan; Pro/Agency: weekly. Spread across the day by the job queue. */
 async function scheduleMonitors(env: Env) {
   const due = await all<{ id: number }>(env, `SELECT mo.id FROM monitors mo JOIN members me ON me.id = mo.member_id
-    WHERE mo.active = 1 AND (mo.last_run IS NULL OR mo.last_run < datetime('now', CASE WHEN me.plan IN ('pro','agency') AND me.status IN ('active','trialing','past_due') THEN '-7 days' ELSE '-30 days' END))
+    WHERE mo.active = 1 AND (mo.last_run IS NULL OR mo.last_run < datetime('now', CASE WHEN me.plan IN ('pro','agency','leads','leads_pro') AND me.status IN ('active','trialing','past_due') THEN '-7 days' ELSE '-30 days' END))
       AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.type = 'monitor' AND j.status IN ('pending','running') AND json_extract(j.payload_json,'$.monitorId') = mo.id)
     ORDER BY mo.last_run LIMIT 150`);
   for (const [i, m] of due.entries()) await enqueueJob(env, "monitor", { monitorId: m.id }, i * 60);
@@ -127,4 +128,13 @@ async function scheduleMonitors(env: Env) {
     LIMIT 100`);
   for (const [i, s] of shops.entries()) await enqueueJob(env, "shopify_monitor", { shop: s.shop }, (due.length + i) * 60);
   return due.length + shops.length;
+}
+
+/** Monday: one Leads pack job per workspace that set Leads up and is on a Leads plan (one statement, one write each). */
+export async function queueLeadPacks(env: Env) {
+  const r = await run(env, `INSERT INTO jobs (type, payload_json)
+    SELECT 'leads_pack', json_object('ws', p.workspace_id, 'mail', 1) FROM lead_prefs p
+    JOIN workspaces w ON w.id = p.workspace_id JOIN members m ON m.id = w.owner_member_id
+    WHERE p.terms_at IS NOT NULL AND m.plan IN ('leads','leads_pro','agency') AND m.status IN ('active','trialing','past_due')`);
+  return changes(r);
 }

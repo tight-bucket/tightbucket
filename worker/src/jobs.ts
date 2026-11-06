@@ -7,13 +7,14 @@ import { bumpUsage, getUsage } from "./lib/usage";
 import { addSignal } from "./sources/companies";
 import { HttpError } from "./lib/http";
 import { canBackground, canInteractive } from "./lib/quota";
+import { buildPack } from "./leads/packs";
 
 export async function enqueueJob(env: Env, type: string, payload: Record<string, unknown>, delaySec = 0) {
   await run(env, "INSERT INTO jobs (type, payload_json, run_after) VALUES (?, ?, ?)", type, JSON.stringify(payload), sqlIn(new Date(Date.now() + delaySec * 1000)));
 }
 
 /** Jobs that serve paying customers run whenever the full 20% budget allows; prospecting jobs are paced by the governor. */
-const CUSTOMER_JOBS = ["monitor", "shopify_monitor"];
+const CUSTOMER_JOBS = ["monitor", "shopify_monitor", "leads_pack"];
 
 /** Claim + run up to `max` jobs. An audit uses ~15 external subrequests → keep max ≤ 2 (Free: 50 per invocation). */
 export async function runJobs(env: Env, max = 2): Promise<{ done: number; failed: number; paused?: string }> {
@@ -49,6 +50,19 @@ export async function runJobs(env: Env, max = 2): Promise<{ done: number; failed
 }
 
 const HANDLERS: Record<string, (env: Env, p: any) => Promise<void>> = {
+  /** A workspace's weekly Leads pack, PER_RUN leads per run (re-queued until the week's share is in), then one email. */
+  async leads_pack(env, p: { ws: number; added?: number; mail?: number }) {
+    const ws = Number(p.ws);
+    if (!Number.isInteger(ws) || ws <= 0) throw new HttpError(422, "leads_pack without a workspace");
+    const r = await buildPack(env, ws);
+    const added = (Number(p.added) || 0) + r.added;
+    if (r.more) return enqueueJob(env, "leads_pack", { ...p, added });
+    if (!p.mail || !added) return;
+    const o = await first<{ email: string | null; name: string | null; slug: string; wsname: string }>(env,
+      "SELECT m.email, m.name, w.slug, w.name AS wsname FROM workspaces w JOIN members m ON m.id = w.owner_member_id WHERE w.id = ?", ws);
+    if (o?.email) await sendTransactional(env, "leads_ready", o.email, { name: (o.name || "").split(/\s+/)[0] || "there", count: added, workspaceName: o.wsname, leadsUrl: `${env.SITE_URL}/app/w/${o.slug}/leads` });
+  },
+
   async audit(env, p: { companyId: number; domain: string; module: Module }) {
     await runAudit(env, { url: p.domain, module: p.module, source: "auto", reuseHours: 24 * 14 }); // prospects get the template summary: no AI spend on cold leads
     // Only queue enrichment that can actually run (each queued job costs ~6 billed row writes).

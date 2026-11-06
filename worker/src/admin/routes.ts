@@ -61,7 +61,7 @@ r.get("/admin/api/today", async (_q, env) => {
     (SELECT COUNT(*) FROM audits WHERE created_at > datetime('now','-1 day')) AS audits24h,
     (SELECT COUNT(*) FROM audits WHERE source = 'instant' AND created_at > datetime('now','-7 days')) AS instant7d,
     (SELECT COUNT(*) FROM members WHERE created_at > datetime('now','-7 days')) AS members7d,
-    (SELECT COUNT(*) FROM members WHERE plan IN ('pro','agency') AND status = 'active' AND comped = 0) AS paying,
+    (SELECT COUNT(*) FROM members WHERE plan IN ('pro','agency','leads','leads_pro') AND status = 'active' AND comped = 0) AS paying,
     (SELECT COALESCE(SUM(amount_cents),0) FROM payments WHERE status = 'succeeded' AND created_at > datetime('now','-30 days')) AS revenue30d_cents,
     (SELECT COUNT(*) FROM shares WHERE created_at > datetime('now','-7 days')) AS shares7d,
     (SELECT COUNT(*) FROM compares WHERE created_at > datetime('now','-7 days')) AS compares7d`);

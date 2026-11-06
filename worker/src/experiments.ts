@@ -34,7 +34,7 @@ export async function evaluateGates(env: Env): Promise<Gate[]> {
   const instant = await n("SELECT COUNT(*) AS n FROM audits WHERE source = 'instant' AND created_at > datetime('now','-30 days')");
   const captured = await n("SELECT COUNT(*) AS n FROM contacts WHERE email_source = 'optin' AND created_at > datetime('now','-30 days')");
   const members = await n("SELECT COUNT(*) AS n FROM members WHERE comped = 0 AND created_at > datetime('now','-60 days')");
-  const paid = await n("SELECT COUNT(*) AS n FROM members WHERE plan IN ('pro','agency') AND comped = 0 AND created_at > datetime('now','-60 days')");
+  const paid = await n("SELECT COUNT(*) AS n FROM members WHERE plan IN ('pro','agency','leads','leads_pro') AND comped = 0 AND created_at > datetime('now','-60 days')");
   const errors = await n("SELECT COUNT(*) AS n FROM errors WHERE at > datetime('now','-1 day')");
   const gmail = await getSetting(env, "google_status");
   const postal = await getSetting(env, "postal_address");
