@@ -1,0 +1,62 @@
+name: harvest
+
+# Daily store harvest for TightBucket Leads (scripts/harvest/run.ts): today's 1/28 of the Tranco + CrUX top lists
+# -> Shopify storefronts by DNS -> whole-page audits of the stores due longest -> D1 `stores`.
+# Actions budget (owner: no business above 10-15 billable minutes a day; TB's share is 20% of 2,000 a month):
+# one run a day, hard-capped at 9 minutes, the script stops starting work at ~6.5. No npm install: esbuild only.
+# Pause it with the repository variable HARVEST_ENABLED=0. Polite by construction: robots.txt for every URL,
+# bot opt-outs honoured, each store read at most once per ~3 weeks.
+
+on:
+  schedule:
+    - cron: "40 2 * * *"   # 04:40 Harare, away from the press slot
+  workflow_dispatch:
+    inputs:
+      budget: { description: "Seconds of work (default 390)", required: false, default: "390" }
+
+concurrency: { group: harvest, cancel-in-progress: false }
+permissions: { contents: read, actions: read }
+
+env:
+  CAP: ${{ vars.ACTIONS_MINUTES_CAP || '400' }}
+
+jobs:
+  harvest:
+    if: vars.HARVEST_ENABLED != '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - name: Actions minutes guard (leave the last 15% of the month for deploys)
+        id: guard
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          since=$(date -u +%Y-%m-01)
+          used=$(gh api --paginate "repos/${{ github.repository }}/actions/runs?created=>=${since}&per_page=100" \
+            --jq '.workflow_runs[] | select(.id != ${{ github.run_id }} and .run_started_at != null and .updated_at != null) | ((((.updated_at|fromdateiso8601) - (.run_started_at|fromdateiso8601)) / 60) | ceil)' \
+            | awk '{s+=$1} END {print s+0}')
+          echo "### Actions minutes this month: ~${used} / ${CAP}" >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$used" -ge $(( CAP * 85 / 100 )) ]; then
+            echo "Harvest paused for the rest of the month (minutes guard)." >> "$GITHUB_STEP_SUMMARY"; echo "go=false" >> "$GITHUB_OUTPUT"
+          else echo "go=true" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.guard.outputs.go == 'true'
+        uses: actions/checkout@v4
+      - if: steps.guard.outputs.go == 'true'
+        uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Top-site lists (Tranco, CrUX)
+        if: steps.guard.outputs.go == 'true'
+        run: |
+          mkdir -p /tmp/h && cd /tmp/h
+          curl -fsSL --retry 3 -o tranco.zip https://tranco-list.eu/top-1m.csv.zip && unzip -q -o tranco.zip
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/zakird/crux-top-lists/main/data/global/current.csv.gz | gunzip > crux.csv
+          wc -l top-1m.csv crux.csv
+      - name: Harvest
+        if: steps.guard.outputs.go == 'true'
+        env:
+          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          D1_ID: 4b6ffce6-6623-429b-8f15-e10d34855b3b
+          TB_SITE_URL: ${{ vars.SITE_URL }}
+        run: |
+          npx --yes esbuild@0.21.5 scripts/harvest/run.ts --bundle --platform=node --format=esm --outfile=/tmp/h/harvest.mjs --log-level=warning
+          node /tmp/h/harvest.mjs --tranco /tmp/h/top-1m.csv --crux /tmp/h/crux.csv --budget "${{ inputs.budget || '390' }}" --discover 120 --concurrency 24

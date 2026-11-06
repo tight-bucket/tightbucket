@@ -45,6 +45,7 @@ export async function deleteDataFor(env: Env, rawEmail: string): Promise<{ rows:
     rows += changes(await run(env, "DELETE FROM workspace_members WHERE member_id = ? AND role != 'owner'", member.id)); // teammate seats
   }
   rows += changes(await run(env, "DELETE FROM workspace_invites WHERE email = ?", email));
+  rows += changes(await run(env, "UPDATE stores SET contact_email = NULL, contact_url = NULL WHERE contact_email = ?", email));
   await run(env, "INSERT OR IGNORE INTO optouts (email, source) VALUES (?, 'deletion')", email);
   await run(env, "INSERT INTO deletion_requests (email_sha256, rows_deleted) VALUES (?, ?)", await sha256Hex(email), rows);
   return { rows, activeMember };
@@ -71,6 +72,8 @@ export async function addBotOptout(env: Env, domain: string, source: string) {
   const d = normDomain(domain);
   if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(d)) throw new HttpError(400, "Invalid domain");
   await run(env, "INSERT OR IGNORE INTO bot_optouts (domain, source) VALUES (?, ?)", d, source);
+  // Harvested store research about the site goes too (scripts/harvest skips opted-out domains from now on).
+  await run(env, "DELETE FROM stores WHERE domain = ? OR domain LIKE ?", d, `%.${d}`);
   // Stop any outreach already planned for that company.
   await run(env, "UPDATE companies SET status = 'optout', updated_at = datetime('now') WHERE domain = ? OR domain LIKE ?", d, `%.${d}`);
   await run(env, "UPDATE touches SET status = 'skipped' WHERE status = 'queued' AND company_id IN (SELECT id FROM companies WHERE domain = ? OR domain LIKE ?)", d, `%.${d}`);

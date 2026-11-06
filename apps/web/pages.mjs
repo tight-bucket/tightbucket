@@ -17,6 +17,8 @@ const CONTACT = (() => {
   if (host) console.warn(`! contact address ${configured} can't receive mail until ${brand.domain} is live: set CONTACT_FALLBACK`);
   return configured;
 })();
+// The address the crawler names in its user agent (worker/src/audit/fetchPage.ts: +SITE_URL/bot).
+const SITE_BASE = (process.env.SITE_URL || (() => { try { return readFileSync(new URL("../../worker/wrangler.toml", import.meta.url), "utf8").match(/^SITE_URL\s*=\s*"([^"]+)"/m)?.[1] || ""; } catch { return ""; } })() || `https://${brand.domain}`).replace(/\/$/, "");
 // Measured precision of each check (scripts/precision → worker/src/audit/precision.json), shown on /methodology.
 const PRECISION = (() => { try { return JSON.parse(readFileSync(new URL("../../worker/src/audit/precision.json", import.meta.url), "utf8")); } catch { return null; } })();
 const CHECK_LABEL = {
@@ -230,7 +232,12 @@ ${precisionSection()}
   },
   {
     slug: "bot", kind: "static", title: `${brand.botName}`, description: `About ${brand.botName}, our audit crawler.`,
-    body: `<div class="card prose"><h1>${brand.botName}</h1><p>${brand.botName} fetches at most three pages per audit, only when someone requests an audit of your site or the site is being monitored by its owner. It identifies itself with the user agent <code>${brand.botName}/1.0 (+https://${brand.domain}/bot)</code>, never submits forms and never logs in.</p><p><b>Opt out:</b> email <a href="mailto:${CONTACT}?subject=Bot%20opt-out">${CONTACT}</a> with your domain and we'll block it from future audits within 2 business days.</p></div>`,
+    body: `<div class="card prose"><h1>${brand.botName}</h1>
+<p>${brand.botName} reads public web pages in two situations, and identifies itself every time with the user agent <code>Mozilla/5.0 (compatible; ${brand.botName}/1.0; +${SITE_BASE}/bot)</code>.</p>
+<h2>1. Audits</h2><p>When someone requests an audit of your site, or the site's owner monitors it: at most three pages per audit.</p>
+<h2>2. Store research</h2><p>Every three to four weeks it visits public Shopify storefronts listed in two public top-site lists (Tranco and the Chrome UX Report). Per store it reads <code>/robots.txt</code>, the homepage, one product page, the contact page and Shopify's public <code>/meta.json</code>, plus public DNS records. The results feed our published statistics and TightBucket Leads, which shows web agencies which stores have a specific, evidenced problem they can fix. If a store publishes a generic business inbox (like hello@ or info@) on its own site, we note it with the page it came from; we never guess addresses or collect names.</p>
+<h2>Rules it follows</h2><ul><li>It obeys <code>robots.txt</code> (rules for ${brand.botName}, otherwise those for <code>*</code>). If your robots.txt can't be reached, it reads nothing.</li><li>It never submits forms, logs in, adds to cart or runs checkout.</li><li>Each store is read at most once per cycle, a few pages at a time.</li></ul>
+<h2>Opt out</h2><p>Add <code>User-agent: ${brand.botName}</code> / <code>Disallow: /</code> to your robots.txt, or email <a href="mailto:${CONTACT}?subject=Bot%20opt-out">${CONTACT}</a> with your domain. We block it from audits and research within 2 business days and delete what we stored about it.</p></div>`,
   },
   {
     slug: "privacy", kind: "static", title: `Privacy policy | ${brand.name}`, description: `How ${brand.name} collects, uses and protects data.`,
@@ -238,6 +245,7 @@ ${precisionSection()}
 <p>${brand.legal.entity} ("we") runs ${brand.domain}. This policy explains what we collect, why, and your choices. Questions: <a href="mailto:${CONTACT}">${CONTACT}</a>.</p>
 <h2>What we collect</h2><ul>
 <li><b>Audits:</b> the website address you submit, the public data we read from it (page content, PageSpeed metrics, public DNS records) and the resulting report. Reports are public at an unguessable link and marked <code>noindex</code>.</li>
+<li><b>Store research:</b> for public Shopify storefronts in the public Tranco and Chrome UX Report top-site lists, the public pages and records described on <a href="/bot">our bot page</a>, the resulting findings, and any generic business inbox (such as hello@ or info@) the store publishes on its own site, with the page it came from. No names, no guessed addresses. Basis: legitimate interest in showing businesses evidenced, fixable problems. Each record is replaced on the next visit (every three to four weeks) and deleted on opt-out or request.</li>
 <li><b>Rate limiting:</b> your IP address, used only as a daily counter key to stop abuse. Counters are deleted after 35 days.</li>
 <li><b>Email address:</b> only if you give it to us (to receive a report, monitoring alerts or a reply). We use it for what you asked for, plus occasional related tips. Every marketing email has a one-click unsubscribe.</li>
 <li><b>Account data:</b> if you join via Whop, we receive your Whop user ID, name, email and plan to provide the service.</li>

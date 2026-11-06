@@ -213,6 +213,10 @@ r.get("/admin/api/health", async (_q, env) => {
     errors: await all(env, "SELECT * FROM errors ORDER BY id DESC LIMIT 25"),
     webhooks: await all(env, "SELECT webhook_id, type, received_at, processed_at, error FROM events ORDER BY id DESC LIMIT 10"),
     mail: await mailboxReport(env),
+    // Store harvest (scripts/harvest, daily in Actions). Index range reads only: no full scan of ~40k rows per load.
+    harvest: await first(env, `SELECT MAX(audited_at) AS last, SUM(audited_at > datetime('now','-1 day')) AS day,
+      COUNT(*) AS week, SUM(status = 'ok') AS weekOk, SUM(contact_email IS NOT NULL) AS weekInbox
+      FROM stores WHERE audited_at > datetime('now','-7 days')`),
     devMode: env.DEV_MODE === "true",
   });
 });
