@@ -2255,7 +2255,9 @@ def cmd_autoreply(live: bool) -> int:
 # ---------- CLI ----------
 
 def leak_index_cycle(st: dict, live: bool, draft_longform: bool) -> None:
-    """Build step 7: once per monthly edition, the Shopify Leak Index on every armed rail, in each rail's shape.
+    """Build step 7: the monthly Shopify Leak Index, once on each armed rail, in each rail's shape. It follows the same
+    topic_max_rails limit as every other post (owner, 2026-11-06): at most that many rails a day, the rest on the
+    following days while the edition is current.
     Copy comes from the edition's numbers (press/leak_index.py), not a model. Live runs only (or TB_LEAK_INDEX_FETCH=1),
     so tests and dry runs never touch the network. Never fatal."""
     import leak_index as li
@@ -2269,19 +2271,38 @@ def leak_index_cycle(st: dict, live: bool, draft_longform: bool) -> None:
         _page, ed = got
         if not li.due(st, ed):
             return
+        tid = li.topic(ed)["id"]
+        today = now().date().isoformat()
+        if any(p["topic"] == tid and p["ts"][:10] == today for p in st["published"]):
+            return                                       # today's batch already went out
+        done = set(st.setdefault(li.RAILS_KEY, {}).get(ed["period"], []))
         rails = [r for r in (armed_rails() or []) if not _rail_off(st, r)]
-        texts = li.texts_for(ed, LINKS["leak_index"], rails, rail_family, LIMITS)
+        pending = [r for r in rails if r not in done]
+        if not pending:
+            if rails:
+                st.setdefault(li.STATE_KEY, {})[ed["period"]] = now().isoformat(timespec="seconds")
+                save_state(st)
+            return
+        cap = max(1, int(load_cadence().get("topic_max_rails", 3)))
+        pick = li.pick_rails(pending, rail_family, cap)
+        texts = li.texts_for(ed, LINKS["leak_index"], pick, rail_family, LIMITS)
+        no_fit = [r for r in pick if r not in texts]     # no honest text fits this rail: don't retry it every day
         if not texts:
-            log("leak_index_no_rail", period=ed["period"], rails=rails)
+            st[li.RAILS_KEY][ed["period"]] = sorted(done | set(no_fit))
+            log("leak_index_no_rail", period=ed["period"], rails=pick)
+            save_state(st)
             return
         job = {"topic": li.topic(ed), "kind": "value", "channels": list(texts),
                "due": {ch: next_slot(st, ch) for ch in texts if rail_family(ch) in BUFFER_FAMILIES}}
         before = len(st["published"])
         publish(st, job, texts, live, draft_longform)
         landed = [r["platform"] for r in st["published"][before:] if r.get("ok")]
-        if landed or not live:
+        carried = set(landed) if live else set(texts)    # a failed rail is retried on a later day
+        st[li.RAILS_KEY][ed["period"]] = sorted(done | carried | set(no_fit))
+        if not [r for r in rails if r not in st[li.RAILS_KEY][ed["period"]]]:
             st.setdefault(li.STATE_KEY, {})[ed["period"]] = now().isoformat(timespec="seconds")
-        log("leak_index_posted" if landed else "leak_index_failed", period=ed["period"], rails=landed or list(texts))
+        log("leak_index_posted" if landed else "leak_index_failed", period=ed["period"], rails=landed or list(texts),
+            left=len([r for r in rails if r not in st[li.RAILS_KEY][ed["period"]]]))
         save_state(st)
     except Exception as e:  # noqa: BLE001 - the data post must never stop the daily press
         log("leak_index_error", err=repr(e)[:200])

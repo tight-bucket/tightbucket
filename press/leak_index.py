@@ -12,7 +12,8 @@ import re
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
-STATE_KEY = "leak_index_posted"     # {period: iso time} in the press ledger
+STATE_KEY = "leak_index_posted"     # {period: iso time} in the press ledger: every armed rail has had this edition
+RAILS_KEY = "leak_index_rails"      # {period: [rails]} rails that already carried it (owner 2026-11-06: same cap as other posts)
 
 # How each proven check reads after "N% of stores ..." (short) and on a chart bar (bar).
 PHRASE = {
@@ -263,6 +264,20 @@ def texts_for(ed: dict, url: str, rails: list[str], family, limits: dict, margin
             t = long_text(ed, url, (lim or 1500) - margin)
         if not problems(t, ed, lim):
             out[r] = t
+    return out
+
+
+def pick_rails(pending: list[str], family, cap: int) -> list[str]:
+    """Today's batch: at most `cap` rails (the topic_max_rails limit every post follows), one per platform family
+    first so a day's batch reaches different kinds of audience, keeping the armed-rail order otherwise."""
+    out: list[str] = []
+    seen: set = set()
+    for r in pending:
+        if len(out) < cap and family(r) not in seen:
+            out.append(r); seen.add(family(r))
+    for r in pending:
+        if len(out) < cap and r not in out:
+            out.append(r)
     return out
 
 
