@@ -21,6 +21,7 @@ PH = re.compile(r"\{\{\s*([a-z_]+)\s*\}\}")
 USDAMT = re.compile(r"\$\s?(\d{1,3}(?:,\d{3})+|\d+)(?:\.\d\d)?(?![\d,])")
 # "5 sites", "25 client sites", "500 audits": counts the reader could hold us to
 SITES = re.compile(r"\b(\d{1,4})\s+(?:monitored\s+)?(?:client\s+)?(?:web)?sites?\b", re.IGNORECASE)
+LEADS = re.compile(r"\b(\d{1,5})\s+(?:evidence\s+)?leads?\s+(?:a|per|each)\s+month\b", re.IGNORECASE)
 AUDITS = re.compile(r"\b(\d{1,5})\s+(?:instant\s+|free\s+)?audits?\b(?!\s+(?:found|showed|show))", re.IGNORECASE)
 SECONDS = re.compile(r"\b(\d{1,3})[- ]seconds?\s+(?:leak\s+|free\s+)?(?:audits?|scans?|checks?)\b", re.IGNORECASE)
 # kept for the shared tests/engine (the STPI board-count gate has no TightBucket equivalent)
@@ -70,21 +71,22 @@ def billing() -> dict:
     """Prices, plan limits and checkout links (every checkout goes through the Worker's /go/<key>,
     which redirects to the Whop plan and counts the click)."""
     b, site = brand(), site_url()
-    free, pro, agency, sprint, shop = (_cat(k) for k in ("free", "pro", "agency", "sprint", "shopify"))
+    # On sale since 2026-11-06: Free, and for agencies TightBucket Leads + Leads Pro. Pro, Agency and the
+    # Fix Sprint are retired (gone from brand.json's catalog), so the press can never quote them again.
+    free, leads, lpro, shop = (_cat(k) for k in ("free", "leads", "leads_pro", "shopify"))
     bullets = lambda c: " | ".join(c.get("bullets") or [])
     return {
-        "free_price": free["price"], "pro_price": pro["price"], "agency_price": agency["price"],
-        "sprint_price": sprint["price"], "shopify_price": shop["price"],
-        "usd": {"pro": int(_amount(pro["price"])[1:]), "agency": int(_amount(agency["price"])[1:]),
-                "sprint": int(_amount(sprint["price"])[1:])},
+        "free_price": free["price"], "leads_price": leads["price"], "leads_pro_price": lpro["price"],
+        "founding_price": leads["founding"], "shopify_price": shop["price"],
+        "usd": {"leads": int(_amount(leads["price"])[1:]), "leads_pro": int(_amount(lpro["price"])[1:])},
         "free_daily": _num(bullets(free), r"(\d+) instant audits a day"),
-        "pro_sites": _num(bullets(pro), r"(\d+) monitored sites"),
-        "pro_audits": _num(bullets(pro), r"(\d+) audits a month"),
-        "agency_sites": _num(bullets(agency), r"(\d+) monitored client sites"),
+        "leads_month": _num(bullets(leads), r"(\d+) leads a month"),
+        "leads_pro_month": _num(bullets(lpro), r"(\d+) leads a month"),
+        "leads_pro_countries": _num(bullets(lpro), r"up to (\d+) countries"),
+        "leads_pro_claims": _num(bullets(lpro), r"(\d+) exclusive"),
         "audit_seconds": _num(b["promise"], r"(\d+)-second"),
         "whop_url": f"{site}/go/free",
-        "whop_free": f"{site}/go/free", "whop_pro": f"{site}/go/pro",
-        "whop_agency": f"{site}/go/agency", "whop_sprint": f"{site}/go/sprint",
+        "whop_free": f"{site}/go/free", "whop_leads": f"{site}/go/leads", "whop_leads_pro": f"{site}/go/leads_pro",
     }
 
 
@@ -94,12 +96,13 @@ def facts() -> dict[str, str]:
     mods = br["modules"]
     return {
         "brand": br["name"], "tagline": br["tagline"], "promise": br["promise"], "score_name": br["scoreName"],
-        "free_price": b["free_price"], "pro_price": b["pro_price"], "agency_price": b["agency_price"],
-        "sprint_price": b["sprint_price"], "shopify_price": b["shopify_price"],
-        "pro_amount": _amount(b["pro_price"]), "agency_amount": _amount(b["agency_price"]),
-        "sprint_amount": _amount(b["sprint_price"]),
-        "free_daily": b["free_daily"], "pro_sites": b["pro_sites"], "pro_audits": b["pro_audits"],
-        "agency_sites": b["agency_sites"], "audit_seconds": b["audit_seconds"],
+        "free_price": b["free_price"], "leads_price": b["leads_price"], "leads_pro_price": b["leads_pro_price"],
+        "founding_price": b["founding_price"], "shopify_price": b["shopify_price"],
+        "leads_amount": _amount(b["leads_price"]), "leads_pro_amount": _amount(b["leads_pro_price"]),
+        "founding_amount": _amount(b["founding_price"]),
+        "free_daily": b["free_daily"], "leads_month": b["leads_month"], "leads_pro_month": b["leads_pro_month"],
+        "leads_pro_countries": b["leads_pro_countries"], "leads_pro_claims": b["leads_pro_claims"],
+        "audit_seconds": b["audit_seconds"], "leads_url": f"{site}/leads", "pricing_url": f"{site}/pricing",
         "store": b["whop_url"].split("://", 1)[-1],
         "site": site,
         "ecom_audit": mods["ecom"]["audit"], "saas_audit": mods["saas"]["audit"],
@@ -121,7 +124,7 @@ def render(text: str) -> str:
 def allowed_usd() -> set[str]:
     b = billing()
     out = {"$0"}
-    for k in ("free_price", "pro_price", "agency_price", "sprint_price", "shopify_price"):
+    for k in ("free_price", "leads_price", "leads_pro_price", "founding_price", "shopify_price"):
         out |= {"$" + m for m in USDAMT.findall(b[k])}
     return out
 
@@ -133,11 +136,11 @@ def check_claims(text: str) -> list[str]:
     blocked = (
         (r"\bguarantee[sd]?\b.{0,40}\b(?:revenue|sales|conversions?|signups?|meetings|replies|roi|results)\b"
          r"|\b(?:revenue|sales|conversions?|signups?)\b.{0,30}\bguaranteed\b",
-         "outcome guarantees are not offered (the Fix Sprint refunds undelivered work, nothing more)"),
+         "outcome guarantees are not offered"),
         (r"\b(?:increase|boost|lift|grow|double|triple)s?\b.{0,40}\b(?:by\s+)?\d{1,4}\s?%",
          "invented uplift percentage"),
         (r"\b(?:fix(?:es|ed)?|repair(?:s|ed)?)\b.{0,30}\b(?:automatically|for you)\b.{0,30}\bfree\b",
-         "fixes are a paid Fix Sprint; the free tier finds leaks, it does not fix them"),
+         "we don't fix sites: the free tier finds leaks; the owner or their agency fixes them"),
     )
     for pattern, reason in blocked:
         if re.search(pattern, text, re.I):
@@ -146,13 +149,15 @@ def check_claims(text: str) -> list[str]:
         if "$" + m.group(1) not in usd:
             p.append(f"price {m.group(0)!r} is not a current brand.json price ({', '.join(sorted(usd))})")
     for m in SITES.finditer(text):
-        if m.group(1) not in ("1", f["pro_sites"], f["agency_sites"]):
-            p.append(f"site count {m.group(0)!r} drifts from the plans (1 free, {f['pro_sites']} Pro, "
-                     f"{f['agency_sites']} Agency)")
+        if m.group(1) != "1":
+            p.append(f"site count {m.group(0)!r} drifts from the plans (the free plan monitors 1 site)")
     for m in AUDITS.finditer(text):
-        if m.group(1) not in (f["free_daily"], f["pro_audits"]):
-            p.append(f"audit count {m.group(0)!r} drifts from the plans ({f['free_daily']} a day free, "
-                     f"{f['pro_audits']} a month Pro)")
+        if m.group(1) != f["free_daily"]:
+            p.append(f"audit count {m.group(0)!r} drifts from the plans ({f['free_daily']} a day free)")
+    for m in LEADS.finditer(text):
+        if m.group(1) not in (f["leads_month"], f["leads_pro_month"]):
+            p.append(f"lead count {m.group(0)!r} drifts from the plans ({f['leads_month']} a month on Leads, "
+                     f"{f['leads_pro_month']} on Leads Pro)")
     for m in SECONDS.finditer(text):
         if m.group(1) != f["audit_seconds"]:
             p.append(f"audit speed {m.group(0)!r} is not the stated {f['audit_seconds']}-second audit")

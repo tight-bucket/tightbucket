@@ -57,17 +57,17 @@ add(E, P, "short", "promo-shopify-app", "The leak check inside Shopify",
     "For Shopify owners: the free app checks speed, shipping clarity, reviews, express checkout and schema in the admin.",
     ["What it checks, in one line", "Leaks ranked by impact", "Free to install; weekly monitoring is a paid add-on"], asset="{{ecom_url}}")
 add(E, P, "short", "promo-store-monitor", "Leaks come back after updates",
-    "Monthly monitoring on the free plan, weekly on Pro, so a theme update cannot quietly undo a fix.",
-    ["Why a one-time audit decays", "Free: monthly re-check of 1 site", "Pro {{pro_price}}: {{pro_sites}} sites weekly, alerts only when something breaks"], asset="{{ecom_url}}")
-add(E, P, "short", "promo-store-sprint", "Have the top store leaks fixed for a fixed price",
-    "The Fix Sprint: scoped in writing before paying, re-audited after, refund for anything undelivered.",
-    ["For owners who would rather not touch the theme", "Fix Sprint {{sprint_price}}", "Start with the free audit so the scope is concrete"], asset="{{ecom_url}}")
+    "The free plan re-checks your store every month, so a theme update cannot quietly undo a fix.",
+    ["Why a one-time audit decays", "Free: monthly re-check of 1 site, an email only when the score drops", "Re-run the audit after any theme or app change"], asset="{{ecom_url}}")
+add(E, P, "short", "promo-store-compare", "Put your store next to a competitor's",
+    "Run the free audit on your store and your closest rival, then compare the two reports side by side.",
+    ["Same checks, same evidence, two stores", "See which leaks they have already fixed", "Free, no signup"], asset="{{ecom_url}}")
 add(E, P, "short", "promo-chrome-store", "See the score of any store page you open",
     "The free Chrome extension shows the score and top leaks of the page you are on, including competitors' pages.",
     ["Useful when comparing your product page with a rival's", "One click from the toolbar", "Free"], asset="{{tools_url}}")
-add(E, P, "short", "promo-plans-store", "Free, Pro and Agency, side by side",
-    "A plain summary of the plans for store owners deciding whether monitoring is worth it.",
-    ["Free covers instant audits and 1 site monthly", "Pro {{pro_price}} for {{pro_sites}} sites weekly", "Checkout on Whop"], asset="{{ecom_url}}")
+add(E, P, "short", "promo-plans-store", "What store owners pay: nothing",
+    "A plain summary for store owners: the audit, the report, every fix and the monthly re-check are free.",
+    ["Instant audits with no signup", "Free monthly re-check of 1 site", "Join free on Whop"], asset="{{ecom_url}}")
 
 # ---------------- SaaS ----------------
 S = "saas"
@@ -110,17 +110,14 @@ add(S, P, "short", "promo-dmarc-checker", "Check your sending domain for free",
     "The free DMARC/SPF/DKIM checker shows what your domain publishes and what is missing.",
     ["Runs in the browser", "Plain explanations next to each record", "Link once"], asset="{{tools_url}}")
 add(S, P, "short", "promo-saas-monitor", "Catch a broken signup before users do",
-    "Pro re-checks {{pro_sites}} sites weekly and alerts only when something breaks.",
-    ["Why releases quietly break marketing pages", "Pro {{pro_price}} with API and exports", "Free plan covers 1 site monthly"], asset="{{saas_url}}")
+    "The free plan re-checks your site every month and emails you only when the score drops.",
+    ["Why releases quietly break marketing pages", "Free monthly re-check of 1 site", "Re-run the audit after every launch"], asset="{{saas_url}}")
 add(S, P, "short", "promo-saas-graders", "Free graders for pricing and demo pages",
     "Paste a pricing page or demo form and get a plain checklist back.",
     ["Most run privately in the browser", "No signup", "Link once"], asset="{{tools_url}}")
-add(S, P, "short", "promo-saas-sprint", "Fixed-price fixes for your signup flow",
-    "The Fix Sprint for founders short on time: scoped before paying, re-audited after.",
-    ["Start from the free audit", "Fix Sprint {{sprint_price}}", "Refund for anything undelivered"], asset="{{saas_url}}")
-add(S, P, "short", "promo-plans-saas", "What each TightBucket plan covers",
-    "A plain plan summary for founders.",
-    ["Free: instant audits, 1 site monthly", "Pro {{pro_price}}: {{pro_sites}} sites weekly, API", "Checkout on Whop"], asset="{{saas_url}}")
+add(S, P, "short", "promo-plans-saas", "What the free plan covers for founders",
+    "A plain summary for founders: instant audits, every finding with its evidence and fix, and a monthly re-check.",
+    ["Free: instant audits, no signup", "Monthly re-check of 1 site", "Join free on Whop"], asset="{{saas_url}}")
 
 # ---------------- sales ----------------
 SL = "sales"
@@ -166,14 +163,11 @@ add(SL, P, "short", "promo-sales-dmarc", "Is your sending domain authenticated",
     "The free checker reads SPF, DKIM and DMARC for any domain in seconds.",
     ["Plain explanation per record", "Free", "Link once"], asset="{{tools_url}}")
 add(SL, P, "short", "promo-sales-monitor", "Know when the demo page breaks",
-    "Pro watches {{pro_sites}} sites weekly and alerts only when something breaks.",
-    ["Forms break silently after site updates", "Pro {{pro_price}}", "Free covers 1 site monthly"], asset="{{sales_url}}")
-add(SL, P, "short", "promo-sales-sprint", "Fixed-price fixes for the pipeline leaks",
-    "The Fix Sprint: forms, authentication records and proof pages fixed for a price agreed up front.",
-    ["Scoped in writing before paying", "Fix Sprint {{sprint_price}}", "Refund for anything undelivered"], asset="{{sales_url}}")
-add(SL, P, "short", "promo-plans-sales", "Plans for sales teams",
-    "Plain summary of Free, Pro and Agency for sales leaders.",
-    ["Free audits, no signup", "Pro {{pro_price}}, Agency {{agency_price}}", "Checkout on Whop"], asset="{{sales_url}}")
+    "The free plan re-checks your site every month and emails you only when the score drops.",
+    ["Forms break silently after site updates", "Free monthly re-check of 1 site", "Check SPF, DKIM and DMARC any time, free"], asset="{{sales_url}}")
+add(SL, P, "short", "promo-plans-sales", "Free tools for sales teams",
+    "Plain summary for sales leaders: the pipeline audit, the DMARC checker and the graders are free.",
+    ["Free audits, no signup", "Free DMARC, demo-form and cold-email checks", "Join free on Whop"], asset="{{sales_url}}")
 
 # ---------------- agencies ----------------
 A = "agency"
@@ -212,21 +206,21 @@ add(A, V, "longform", "agency-reporting-system", "A reporting system clients ren
 add(A, P, "short", "promo-agency-audit", "Audit a prospect's site before the first message",
     "Point agency owners at the free agency audit: findings with evidence, ready to open a conversation.",
     ["One finding beats a deck", "Free, about {{audit_seconds}} seconds", "Link once"], asset="{{agency_url}}")
-add(A, P, "short", "promo-agency-whitelabel", "White-label leak reports for client sites",
-    "Agency plan: {{agency_sites}} monitored client sites, reports under your logo and colours, prospect audits.",
-    ["Your brand on every report", "Agency {{agency_price}}", "Checkout on Whop"], asset="{{agency_url}}")
-add(A, P, "short", "promo-agency-monitor", "Watch client sites without logging in to each",
-    "Weekly checks across client sites, alerts only when something breaks.",
-    ["Agency covers {{agency_sites}} client sites", "Exports and API", "Agency {{agency_price}}"], asset="{{agency_url}}")
+add(A, P, "short", "promo-agency-leads", "Stores that need your work, every Monday",
+    "TightBucket Leads: online stores in your country with a problem you fix, each with the evidence, the date checked and a report under your logo.",
+    ["{{leads_month}} leads a month, Leads {{leads_price}}", "First 50 agencies: {{founding_price}} for life with code FOUNDING29", "Checkout on Whop"], asset="{{leads_url}}")
+add(A, P, "short", "promo-agency-leads-pro", "Owners who ask for help, sent to one agency",
+    "Leads Pro: warm requests from store owners who asked for help on their free report, plus exclusive 30-day claims.",
+    ["{{leads_pro_month}} leads a month across up to {{leads_pro_countries}} countries", "{{leads_pro_claims}} exclusive 30-day claims", "Leads Pro {{leads_pro_price}}"], asset="{{leads_url}}")
 add(A, P, "short", "promo-agency-chrome", "Score any prospect page from the toolbar",
     "The free Chrome extension shows the score and top leaks of the page you are on.",
     ["Useful during prospect research", "Free", "Link once"], asset="{{tools_url}}")
 add(A, P, "short", "promo-agency-wordpress", "A leak monitor inside wp-admin",
     "The free WordPress plugin runs an audit in the dashboard and re-checks weekly.",
     ["Handy for client sites on WordPress", "Dashboard widget with the score", "Free"], asset="{{tools_url}}")
-add(A, P, "short", "promo-plans-agency", "Plans for agencies",
-    "Plain summary for agency owners comparing Pro and Agency.",
-    ["Pro {{pro_price}}: {{pro_sites}} sites", "Agency {{agency_price}}: {{agency_sites}} client sites, white-label", "Checkout on Whop"], asset="{{agency_url}}")
+add(A, P, "short", "promo-plans-agency", "Leads and Leads Pro for agencies",
+    "Plain summary for agency owners comparing the two Leads plans.",
+    ["Leads {{leads_price}}: {{leads_month}} leads a month, 1 country", "Leads Pro {{leads_pro_price}}: {{leads_pro_month}} a month, claims and warm requests", "Checkout on Whop"], asset="{{leads_url}}")
 
 if __name__ == "__main__":
     ids = [t["id"] for t in T]

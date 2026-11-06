@@ -203,6 +203,7 @@ export async function agencyVars(env: Env, companyId: number): Promise<Record<st
   if (!p) return null;
   const group = SERVICES.find((s) => s.checks.includes(p.check))?.id ?? "cro";
   return {
+    leadsUrl: `${env.SITE_URL}/go/agencies?src=ag-email`,
     company: p.name, domain: p.domain, creditStore: p.credited[0], slug: p.slug ?? "",
     count: p.count, period: p.days === 7 ? "In the last 7 days" : "In the last 30 days", periodShort: p.days === 7 ? "this week" : "this month",
     where: p.country ? ` in ${countryName(p.country)}` : "",

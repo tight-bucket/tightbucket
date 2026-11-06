@@ -72,6 +72,7 @@ LINKS = {"landing": _F["site"] + "/",
          "tools": _F["tools_url"],
          "dmarc": _F["site"] + "/dmarc-checker",
          "pricing": _F["site"] + "/pricing",
+         "leads": _F["leads_url"],
          "store": facts.billing()["whop_url"]}
 # ---- money plumbing ----
 # Every link we hand out goes through the Worker's /go/<key>?src=<rail>-<topic>: the click is
@@ -85,7 +86,8 @@ RAIL_CODE = {"x": "x", "linkedin": "l", "pinterest": "p", "bsky": "b", "nostrnot
 TARGET_CODE = {"landing": "home", "funnel": "home", "ecom": "store", "saas": "saas", "sales": "pipeline",
                "agency": "agencyaudit", "tools": "tools", "dmarc": "dmarc", "pricing": "pricing",
                "store": "free", "chrome": "chrome", "wordpress": "wordpress", "shopify": "shopify",
-               "whop_free": "free", "whop_pro": "pro", "whop_agency": "agency", "whop_sprint": "sprint"}
+               "leads": "agencies",
+               "whop_free": "free", "whop_leads": "leads", "whop_leads_pro": "leads_pro"}
 CHECKOUT_KEYS = tuple(k for k in TARGET_CODE if k.startswith("whop_"))
 # Four audiences under one roof. B2B buyers (sales, SaaS, agencies) read LinkedIn and the Whop
 # community; store owners live on the visual rails. Every rail still gets every audience over a
@@ -2344,13 +2346,15 @@ def image_alerts(st: dict) -> list[str]:
 
 def whop_price_drift() -> list[str]:
     """Every visible paid Whop plan must match BILLING (owner decisions 2026-09-27): monthly USD
-    `usd` (renewal, 30 days) for Pro and Agency; the Fix Sprint is scoped per client and skipped.
+    `usd` (renewal, 30 days) for Leads and Leads Pro (Pro, Agency and the Sprint were retired 2026-11-06).
     A renewal plan must have no extra first-payment fee: Whop's initial_price is charged ON TOP of
     the first renewal (a $30 leftover made the first Solo payment $336). Each tier must offer all
     three. Read-only; any key that can list plans decides. [] when no key can read them."""
     b = facts.billing()
-    # TightBucket sells monthly USD memberships (Pro, Agency); the Fix Sprint is a scoped one-off
-    want = {("usd", "month"): {k: v for k, v in (b.get("usd") or {}).items() if k != "sprint"}}
+    # TightBucket sells monthly USD memberships: Leads and Leads Pro
+    want = {("usd", "month"): dict(b.get("usd") or {})}
+    # Exact product titles: "leads" is a substring of "TightBucket Leads Pro", so never match on `in`.
+    title_of = {"leads": "tightbucket leads", "leads_pro": "tightbucket leads pro"}
     biz = os.environ.get("WHOP_COMPANY_ID", "").strip()
     if not biz:
         log("whop_price_check_skipped", note="WHOP_COMPANY_ID unset")
@@ -2366,11 +2370,11 @@ def whop_price_drift() -> list[str]:
         return []
     out = []
     for tier in want[("usd", "month")]:
-        plans = [p for p in rows if tier in ((p.get("product") or {}).get("title") or "").lower()
+        plans = [p for p in rows if ((p.get("product") or {}).get("title") or "").strip().lower() == title_of.get(tier, tier)
                  and p.get("visibility") == "visible"]
         seen = set()
         for p in plans:
-            cur, kind = p.get("currency"), p.get("plan_type")
+            cur, kind = p.get("currency"), p.get("plan_type") or p.get("billing_type")  # the v1 API calls it billing_type
             if kind == "renewal" and p.get("billing_period") == 30:
                 slot, price = (cur, "month"), float(p.get("renewal_price") or 0)
                 if float(p.get("initial_price") or 0):

@@ -24,9 +24,10 @@ export interface Env {
   WHOP_CLIENT_SECRET?: string;
   WHOP_PLAN_MAP: string;
   WHOP_FREE_URL: string;
-  WHOP_CHECKOUT_PRO: string;
-  WHOP_CHECKOUT_AGENCY: string;
-  WHOP_CHECKOUT_SPRINT: string;
+  /** Checkout for the plans on sale: TightBucket Leads ($49) and Leads Pro ($99). Pro, Agency and the Sprint were retired
+   *  on 2026-11-06; their old /go links now land on the pages that replaced them. */
+  WHOP_CHECKOUT_LEADS: string;
+  WHOP_CHECKOUT_LEADS_PRO: string;
   WHOP_APP_URL?: string;
   /** Your Whop store page (whop.com/<company>). Every "Visit the store" link goes through /go/whop to this. */
   WHOP_STORE_URL?: string;

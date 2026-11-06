@@ -62,11 +62,12 @@ describe("who can receive requests", () => {
 });
 
 describe("report page card", () => {
-  it("hidden when nobody covers the country (the old button stays); shown with the store's country when covered", async () => {
+  it("hidden when nobody covers the country (no Sprint button either); shown with the store's country when covered", async () => {
     const slug = await report();
     let page = await (await get(`/r/${slug}`)).text();
     expect(page).not.toContain('id="fix"');
-    expect(page).toContain("Have us fix the top 1");
+    expect(page).not.toContain("Have us fix the top"); // the Fix Sprint was retired on 2026-11-06
+    expect(page).not.toContain("/go/sprint");
     agency({ countries: "US" });
     await coveredCountries(env, true);
     page = await (await get(`/r/${slug}`)).text();

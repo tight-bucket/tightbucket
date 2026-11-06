@@ -12,9 +12,10 @@ and agency owners.
 - free audits: {{audit_seconds}}-second leak audits, {{free_daily}} a day with no signup, plus a monthly re-check of 1 site
 - four audits, one per audience: {{ecom_audit}} (stores), {{saas_audit}} (SaaS), {{sales_audit}} (sales teams), {{agency_audit}} (agencies)
 - every finding comes with its evidence and a one-line fix; the score is called the {{score_name}}
-- Pro {{pro_price}}: {{pro_sites}} monitored sites checked weekly, {{pro_audits}} audits a month, alerts only when something breaks, CSV export and API
-- Agency {{agency_price}}: {{agency_sites}} monitored client sites, white-label reports, prospect audits
-- Fix Sprint {{sprint_price}}: fixed scope and price agreed in writing before paying; top leaks fixed and re-audited; refund for anything undelivered
+- store owners pay nothing: the audit, the report, every fix and the monthly re-check are free
+- TightBucket Leads {{leads_price}} (for agencies): every Monday, online stores in their country with a problem they fix, each with the evidence, the date checked and a report under their logo; {{leads_month}} leads a month; founding price {{founding_price}} for life for the first 50 agencies with code FOUNDING29 ({{leads_url}})
+- TightBucket Leads Pro {{leads_pro_price}}: {{leads_pro_month}} leads a month, up to {{leads_pro_countries}} countries, {{leads_pro_claims}} exclusive 30-day claims, warm requests from store owners who asked for help
+- we do not fix sites ourselves and sell no done-for-you service; never mention Pro, Agency or Fix Sprint plans (retired)
 - free tools: DMARC/SPF/DKIM checker, speed test, pricing/demo-form/cold-email graders, calculators ({{tools_url}})
 - free extras: a Chrome extension, a WordPress plugin and a Shopify app
 - checkout and memberships run on Whop: {{store}}

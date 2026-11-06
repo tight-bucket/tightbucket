@@ -168,25 +168,25 @@
   "format": "short",
   "audience": "ecom",
   "title": "Leaks come back after updates",
-  "angle": "Monthly monitoring on the free plan, weekly on Pro, so a theme update cannot quietly undo a fix.",
+  "angle": "The free plan re-checks your store every month, so a theme update cannot quietly undo a fix.",
   "beats": [
    "Why a one-time audit decays",
-   "Free: monthly re-check of 1 site",
-   "Pro {{pro_price}}: {{pro_sites}} sites weekly, alerts only when something breaks"
+   "Free: monthly re-check of 1 site, an email only when the score drops",
+   "Re-run the audit after any theme or app change"
   ],
   "asset": "{{ecom_url}}"
  },
  {
-  "id": "promo-store-sprint",
+  "id": "promo-store-compare",
   "kind": "promo",
   "format": "short",
   "audience": "ecom",
-  "title": "Have the top store leaks fixed for a fixed price",
-  "angle": "The Fix Sprint: scoped in writing before paying, re-audited after, refund for anything undelivered.",
+  "title": "Put your store next to a competitor's",
+  "angle": "Run the free audit on your store and your closest rival, then compare the two reports side by side.",
   "beats": [
-   "For owners who would rather not touch the theme",
-   "Fix Sprint {{sprint_price}}",
-   "Start with the free audit so the scope is concrete"
+   "Same checks, same evidence, two stores",
+   "See which leaks they have already fixed",
+   "Free, no signup"
   ],
   "asset": "{{ecom_url}}"
  },
@@ -209,12 +209,12 @@
   "kind": "promo",
   "format": "short",
   "audience": "ecom",
-  "title": "Free, Pro and Agency, side by side",
-  "angle": "A plain summary of the plans for store owners deciding whether monitoring is worth it.",
+  "title": "What store owners pay: nothing",
+  "angle": "A plain summary for store owners: the audit, the report, every fix and the monthly re-check are free.",
   "beats": [
-   "Free covers instant audits and 1 site monthly",
-   "Pro {{pro_price}} for {{pro_sites}} sites weekly",
-   "Checkout on Whop"
+   "Instant audits with no signup",
+   "Free monthly re-check of 1 site",
+   "Join free on Whop"
   ],
   "asset": "{{ecom_url}}"
  },
@@ -387,11 +387,11 @@
   "format": "short",
   "audience": "saas",
   "title": "Catch a broken signup before users do",
-  "angle": "Pro re-checks {{pro_sites}} sites weekly and alerts only when something breaks.",
+  "angle": "The free plan re-checks your site every month and emails you only when the score drops.",
   "beats": [
    "Why releases quietly break marketing pages",
-   "Pro {{pro_price}} with API and exports",
-   "Free plan covers 1 site monthly"
+   "Free monthly re-check of 1 site",
+   "Re-run the audit after every launch"
   ],
   "asset": "{{saas_url}}"
  },
@@ -410,30 +410,16 @@
   "asset": "{{tools_url}}"
  },
  {
-  "id": "promo-saas-sprint",
-  "kind": "promo",
-  "format": "short",
-  "audience": "saas",
-  "title": "Fixed-price fixes for your signup flow",
-  "angle": "The Fix Sprint for founders short on time: scoped before paying, re-audited after.",
-  "beats": [
-   "Start from the free audit",
-   "Fix Sprint {{sprint_price}}",
-   "Refund for anything undelivered"
-  ],
-  "asset": "{{saas_url}}"
- },
- {
   "id": "promo-plans-saas",
   "kind": "promo",
   "format": "short",
   "audience": "saas",
-  "title": "What each TightBucket plan covers",
-  "angle": "A plain plan summary for founders.",
+  "title": "What the free plan covers for founders",
+  "angle": "A plain summary for founders: instant audits, every finding with its evidence and fix, and a monthly re-check.",
   "beats": [
-   "Free: instant audits, 1 site monthly",
-   "Pro {{pro_price}}: {{pro_sites}} sites weekly, API",
-   "Checkout on Whop"
+   "Free: instant audits, no signup",
+   "Monthly re-check of 1 site",
+   "Join free on Whop"
   ],
   "asset": "{{saas_url}}"
  },
@@ -620,25 +606,11 @@
   "format": "short",
   "audience": "sales",
   "title": "Know when the demo page breaks",
-  "angle": "Pro watches {{pro_sites}} sites weekly and alerts only when something breaks.",
+  "angle": "The free plan re-checks your site every month and emails you only when the score drops.",
   "beats": [
    "Forms break silently after site updates",
-   "Pro {{pro_price}}",
-   "Free covers 1 site monthly"
-  ],
-  "asset": "{{sales_url}}"
- },
- {
-  "id": "promo-sales-sprint",
-  "kind": "promo",
-  "format": "short",
-  "audience": "sales",
-  "title": "Fixed-price fixes for the pipeline leaks",
-  "angle": "The Fix Sprint: forms, authentication records and proof pages fixed for a price agreed up front.",
-  "beats": [
-   "Scoped in writing before paying",
-   "Fix Sprint {{sprint_price}}",
-   "Refund for anything undelivered"
+   "Free monthly re-check of 1 site",
+   "Check SPF, DKIM and DMARC any time, free"
   ],
   "asset": "{{sales_url}}"
  },
@@ -647,12 +619,12 @@
   "kind": "promo",
   "format": "short",
   "audience": "sales",
-  "title": "Plans for sales teams",
-  "angle": "Plain summary of Free, Pro and Agency for sales leaders.",
+  "title": "Free tools for sales teams",
+  "angle": "Plain summary for sales leaders: the pipeline audit, the DMARC checker and the graders are free.",
   "beats": [
    "Free audits, no signup",
-   "Pro {{pro_price}}, Agency {{agency_price}}",
-   "Checkout on Whop"
+   "Free DMARC, demo-form and cold-email checks",
+   "Join free on Whop"
   ],
   "asset": "{{sales_url}}"
  },
@@ -806,32 +778,32 @@
   "asset": "{{agency_url}}"
  },
  {
-  "id": "promo-agency-whitelabel",
+  "id": "promo-agency-leads",
   "kind": "promo",
   "format": "short",
   "audience": "agency",
-  "title": "White-label leak reports for client sites",
-  "angle": "Agency plan: {{agency_sites}} monitored client sites, reports under your logo and colours, prospect audits.",
+  "title": "Stores that need your work, every Monday",
+  "angle": "TightBucket Leads: online stores in your country with a problem you fix, each with the evidence, the date checked and a report under your logo.",
   "beats": [
-   "Your brand on every report",
-   "Agency {{agency_price}}",
+   "{{leads_month}} leads a month, Leads {{leads_price}}",
+   "First 50 agencies: {{founding_price}} for life with code FOUNDING29",
    "Checkout on Whop"
   ],
-  "asset": "{{agency_url}}"
+  "asset": "{{leads_url}}"
  },
  {
-  "id": "promo-agency-monitor",
+  "id": "promo-agency-leads-pro",
   "kind": "promo",
   "format": "short",
   "audience": "agency",
-  "title": "Watch client sites without logging in to each",
-  "angle": "Weekly checks across client sites, alerts only when something breaks.",
+  "title": "Owners who ask for help, sent to one agency",
+  "angle": "Leads Pro: warm requests from store owners who asked for help on their free report, plus exclusive 30-day claims.",
   "beats": [
-   "Agency covers {{agency_sites}} client sites",
-   "Exports and API",
-   "Agency {{agency_price}}"
+   "{{leads_pro_month}} leads a month across up to {{leads_pro_countries}} countries",
+   "{{leads_pro_claims}} exclusive 30-day claims",
+   "Leads Pro {{leads_pro_price}}"
   ],
-  "asset": "{{agency_url}}"
+  "asset": "{{leads_url}}"
  },
  {
   "id": "promo-agency-chrome",
@@ -866,13 +838,13 @@
   "kind": "promo",
   "format": "short",
   "audience": "agency",
-  "title": "Plans for agencies",
-  "angle": "Plain summary for agency owners comparing Pro and Agency.",
+  "title": "Leads and Leads Pro for agencies",
+  "angle": "Plain summary for agency owners comparing the two Leads plans.",
   "beats": [
-   "Pro {{pro_price}}: {{pro_sites}} sites",
-   "Agency {{agency_price}}: {{agency_sites}} client sites, white-label",
+   "Leads {{leads_price}}: {{leads_month}} leads a month, 1 country",
+   "Leads Pro {{leads_pro_price}}: {{leads_pro_month}} a month, claims and warm requests",
    "Checkout on Whop"
   ],
-  "asset": "{{agency_url}}"
+  "asset": "{{leads_url}}"
  }
 ]

@@ -167,7 +167,10 @@ export async function goRedirect(req: Request, env: Env, key: string) {
   const whop = (u?: string) => (u && !u.includes("REPLACE") ? u : `${env.SITE_URL}/pricing?checkout=soon`);
   // app = the customer portal (/app: sign in with Whop, an email link or a password).
   const targets: Record<string, string> = {
-    free: whop(env.WHOP_FREE_URL), whop: whop(env.WHOP_STORE_URL || env.WHOP_APP_URL), app: `${env.SITE_URL}/app/`, pro: whop(env.WHOP_CHECKOUT_PRO), agency: whop(env.WHOP_CHECKOUT_AGENCY), sprint: whop(env.WHOP_CHECKOUT_SPRINT),
+    free: whop(env.WHOP_FREE_URL), whop: whop(env.WHOP_STORE_URL || env.WHOP_APP_URL), app: `${env.SITE_URL}/app/`,
+    leads: whop(env.WHOP_CHECKOUT_LEADS), leads_pro: whop(env.WHOP_CHECKOUT_LEADS_PRO), agencies: `${env.SITE_URL}/leads`,
+    // Retired 2026-11-06: links already out in posts and old emails land on the page that replaced the plan.
+    pro: `${env.SITE_URL}/pricing`, agency: `${env.SITE_URL}/leads`, sprint: `${env.SITE_URL}/pricing`,
     store: `${env.SITE_URL}/store-audit`, saas: `${env.SITE_URL}/saas-audit`, pipeline: `${env.SITE_URL}/pipeline-audit`, agencyaudit: `${env.SITE_URL}/agency-audit`,
     home: `${env.SITE_URL}/`, tools: `${env.SITE_URL}/tools`,
     dmarc: `${env.SITE_URL}/dmarc-checker`, partners: `${env.SITE_URL}/partners`, pricing: `${env.SITE_URL}/pricing`,

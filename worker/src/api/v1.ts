@@ -32,7 +32,7 @@ export async function apiV1(req: Request, env: Env, path: string): Promise<Respo
 async function route(req: Request, env: Env, path: string): Promise<Response> {
   const member = await auth(req, env);
   const ent = await entitlements(env, member);
-  if (!ent.exports) throw new HttpError(402, "API access is on Pro and Agency");
+  if (!ent.exports) throw new HttpError(402, "API access is on paid plans");
   if (req.method === "GET" && path === "/api/v1/me") return json({ plan: ent.plan, auditsLeft: ent.auditsLeft, monitors: `${ent.monitorsUsed}/${ent.monitorsAllowed}` });
   if (req.method === "POST" && path === "/api/v1/audits") {
     const b = await readObject(req);

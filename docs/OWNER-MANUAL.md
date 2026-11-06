@@ -203,7 +203,7 @@ link there.
 
 ### Client workspaces (Clients tab)
 
-Every **Pro, Agency or Fix Sprint buyer gets their own team workspace automatically**. The moment Whop reports the
+Every **Leads or Leads Pro buyer gets their own team workspace automatically** (so did buyers of the retired Pro, Agency and Fix Sprint plans; since 2026-11-06 those are hidden on Whop, and the Sprint tools below only matter for anyone still on one). The moment Whop reports the
 purchase, the system creates it, names it after their company's email domain ("rudo@northwind.co" becomes
 "Northwind"; Gmail-type addresses become "Rudo's workspace"), and hands it over:
 
@@ -213,7 +213,7 @@ purchase, the system creates it, names it after their company's email domain ("r
 - Accounts that existed before this feature (and comped accounts) get their workspace the first time they open
   `/app/` or the Whop app. You don't need to do anything.
 
-**Seats** count the owner: Pro 3, Agency 10, Fix Sprint 3 (or the plan's number if it's bigger). The owner invites
+**Seats** count the owner: Leads 3, Leads Pro 10 (legacy: Pro 3, Agency 10, Fix Sprint 3) (or the plan's number if it's bigger). The owner invites
 people by email from the **Team** section. An invite link lasts 7 days, and unaccepted invites are deleted after 30.
 Teammates can run audits, manage monitored sites and export reports. **Billing, branding (white-label), the API key and
 the team itself stay with the owner.** When the owner's plan ends, teammates see a "paused" page until it's renewed.

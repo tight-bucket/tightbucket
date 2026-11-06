@@ -255,7 +255,7 @@ async function act(env: Env, x: Acted) {
 
 async function draftForHuman(env: Env, x: Acted, vars: Record<string, unknown>, reSubject: string, refs?: string) {
   const suggestion = (await generate(env, {
-    system: `You draft short, friendly, plain-text email replies for ${signer(env)} of ${BRAND.name} (website leak audits; Free/Pro/Agency plans on Whop; fixed-price Fix Sprints). Max 80 words. No invented facts or prices. Sign as ${signer(env)}.`,
+    system: `You draft short, friendly, plain-text email replies for ${signer(env)} of ${BRAND.name} (free website leak audits and monitoring; for agencies, TightBucket Leads at $49/mo and Leads Pro at $99/mo on Whop, founding code FOUNDING29 for $29/mo for life). Max 80 words. No invented facts or prices. Sign as ${signer(env)}.`,
     prompt: `Intent: ${x.intent}\nKnown report link: ${vars.reportUrl ?? "none"}\nTheir message (snippet): ${x.snippet}`,
     maxTokens: 220,
     priority: "interactive", // a real person is waiting on this reply

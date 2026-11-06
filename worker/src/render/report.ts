@@ -48,12 +48,11 @@ export function renderReport(env: Env, a: StoredAudit, o: { branding?: Branding 
 
   const upsell = white ? "" : `<div class="card upsell noprint">
   <h2 style="margin:0 0 6px;font-size:20px">Keep this score from slipping</h2>
-  <p class="small" style="margin:0 0 14px">Sites change every week: a new app, a theme update, an expired DNS record. ${escapeHtml(BRAND.products.free.name)} re-checks one site monthly and emails you when something breaks. Pro checks 5 sites weekly; Agency white-labels reports for 25 clients.</p>
+  <p class="small" style="margin:0 0 14px">Sites change every week: a new app, a theme update, an expired DNS record. ${escapeHtml(BRAND.products.free.name)} re-checks one site monthly and emails you when something breaks.${a.module === "agency" ? ` Run an agency? ${escapeHtml(BRAND.products.leads.name)} sends you stores with problems you fix, every week.` : ""}</p>
   <div class="row-gap">
     <a class="btn" href="${go("free", a.module)}">Monitor free</a>
-    <a class="btn alt" href="${go("pro", a.module)}">Pro, $39/mo</a>
-    <a class="btn alt" href="${go("agency", a.module)}">Agency (white-label)</a>
-    ${!fails.length ? "" : o.fix ? `<a class="btn alt" href="#fix">Get this fixed</a>` : `<a class="btn alt" href="${go("sprint", a.module)}">Have us fix the top ${Math.min(3, fails.length)}</a>`}
+    ${fails.length && o.fix ? `<a class="btn alt" href="#fix">Get this fixed</a>` : ""}
+    ${a.module === "agency" ? `<a class="btn alt" href="${go("agencies", a.module)}">See Leads for agencies</a>` : ""}
   </div></div>`;
 
   const capture = white ? "" : o.subscribed

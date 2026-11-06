@@ -155,7 +155,7 @@ export async function inviteTeammate(env: Env, ws: Workspace, owner: Owner & { e
   if (team.members.some((m) => (m.email || "").toLowerCase() === email)) throw new HttpError(409, "That person is already in this workspace.");
   const pending = team.invites.some((i) => i.email === email);
   if (!pending && team.used >= team.limit) {
-    throw new HttpError(402, `This workspace has ${team.limit} seat${team.limit === 1 ? "" : "s"} (including you), all taken. Remove someone or revoke an invite${owner.plan === "agency" ? "" : ", or upgrade to Agency for 10 seats"}.`);
+    throw new HttpError(402, `This workspace has ${team.limit} seat${team.limit === 1 ? "" : "s"} (including you), all taken. Remove someone or revoke an invite${owner.plan === "agency" || owner.plan === "leads_pro" ? "" : ", or move to Leads Pro for 10 seats"}.`);
   }
   if (await isOptedOut(env, email)) throw new HttpError(409, "That address asked us not to email it, so we can't send an invite.");
   const usageKey = `ip:ws-${ws.id}:invites`;

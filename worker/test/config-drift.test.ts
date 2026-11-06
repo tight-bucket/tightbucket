@@ -15,7 +15,7 @@ const tomlVar = (k: string) => TOML.match(new RegExp(`^${k}\\s*=\\s*'([^']*)'`, 
   ?? TOML.match(new RegExp(`^${k}\\s*=\\s*"([^"]*)"`, "m"))?.[1];
 
 /** plan_xxx ids referenced by any checkout URL in production config. */
-const checkoutPlanIds = () => [...TOML.matchAll(/WHOP_(?:FREE_URL|CHECKOUT_[A-Z]+)\s*=\s*"[^"]*\/checkout\/(plan_[A-Za-z0-9]+)"/g)]
+const checkoutPlanIds = () => [...TOML.matchAll(/WHOP_(?:FREE_URL|CHECKOUT_[A-Z_]+)\s*=\s*"[^"]*\/checkout\/(plan_[A-Za-z0-9]+)"/g)]
   .map((m) => m[1]);
 
 describe("production config drift", () => {
@@ -30,13 +30,41 @@ describe("production config drift", () => {
   it("every WHOP_PLAN_MAP value is a plan the entitlement code understands", () => {
     const map = JSON.parse(tomlVar("WHOP_PLAN_MAP") || "{}");
     for (const [id, plan] of Object.entries(map)) {
-      expect(["free", "pro", "agency", "sprint"], `${id} maps to unknown plan "${plan}"`).toContain(plan);
+      expect(["free", "leads", "leads_pro", "pro", "agency", "sprint"], `${id} maps to unknown plan "${plan}"`).toContain(plan);
     }
   });
 
-  it("the Sprint plan in wrangler.toml really does get sprint treatment", async () => {
+  it("only Leads and Leads Pro are on sale; the retired plans stay mapped for anyone still on them", () => {
+    const map = JSON.parse(tomlVar("WHOP_PLAN_MAP") || "{}");
+    expect(checkoutPlanIds().map((id) => map[id]).sort()).toEqual(["free", "leads", "leads_pro"]);
+    expect(Object.values(map).sort()).toEqual(["agency", "free", "leads", "leads_pro", "pro", "sprint"]);
+  });
+
+  it("a Leads buyer gets the Leads plan, a workspace and a welcome that explains Leads", async () => {
+    const map = JSON.parse(tomlVar("WHOP_PLAN_MAP") || "{}");
+    for (const plan of ["leads", "leads_pro"]) {
+      const d = await makeD1();
+      const id = Object.keys(map).find((k) => map[k] === plan);
+      const env: any = {
+        DB: d.DB, WHOP_PLAN_MAP: tomlVar("WHOP_PLAN_MAP"), SITE_URL: "https://tightbucket.com",
+        OWNER_NAME: "Sam", OWNER_EMAIL: "sam@tightbucket.com", APP_SECRET: "x".repeat(32), DEV_MODE: "false", EMAIL_DAILY_CAP: "400",
+      };
+      await handleEvent(env, { type: "membership.activated", data: { id: `mem_${plan}`, status: "active", user: { id: "u1", email: "a@b.com", name: "A" }, plan: { id } } });
+      expect(d.q("SELECT plan, status FROM members WHERE whop_user_id = 'u1'")[0]).toMatchObject({ plan, status: "active" });
+      const mail = d.q("SELECT subject, body_text FROM outbox WHERE to_email = 'a@b.com'");
+      expect(mail.length, `${plan}: one welcome email`).toBe(1);
+      expect(mail[0].subject).toContain(plan === "leads" ? "Leads" : "Leads Pro");
+      expect(mail[0].body_text).toContain(plan === "leads" ? "100 evidence leads a month" : "300 evidence leads a month");
+      expect(mail[0].body_text).toContain("open Leads in your workspace");
+      if (plan === "leads_pro") expect(mail[0].body_text).toContain("Warm requests");
+      else expect(mail[0].body_text).not.toContain("Warm requests");
+    }
+  });
+
+  it("the retired Sprint plan still gets sprint treatment (never a subscription)", async () => {
     const d = await makeD1();
-    const sprintId = checkoutPlanIds().find((id) => JSON.parse(tomlVar("WHOP_PLAN_MAP") || "{}")[id] === "sprint");
+    const map0 = JSON.parse(tomlVar("WHOP_PLAN_MAP") || "{}");
+    const sprintId = Object.keys(map0).find((id) => map0[id] === "sprint");
     expect(sprintId, "no sprint plan in WHOP_PLAN_MAP").toBeTruthy();
     const env: any = {
       DB: d.DB, WHOP_PLAN_MAP: tomlVar("WHOP_PLAN_MAP"), SITE_URL: "https://tightbucket.com",

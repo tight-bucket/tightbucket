@@ -229,7 +229,7 @@ export async function handleEvent(env: Env, evt: any) {
         if (forCurrentPlan && member.status === "past_due") await run(env, "UPDATE members SET status = 'active' WHERE id = ?", member.id);
       } else if (forCurrentPlan && LIVE.includes(member.status)) {
         await run(env, "UPDATE members SET status = 'past_due' WHERE id = ?", member.id);
-        if (member.email) await sendTransactional(env, "payment_failed", member.email, { name: x.name || "there", plan: member.plan === "agency" ? "Agency" : "Pro" }, { memberId: member.id });
+        if (member.email) await sendTransactional(env, "payment_failed", member.email, { name: x.name || "there", plan: PLAN_TITLE[member.plan] ?? "Pro" }, { memberId: member.id });
       }
       return;
     }
@@ -241,5 +241,5 @@ export async function handleEvent(env: Env, evt: any) {
 function perks(plan: string) {
   const l = PLAN_LIMITS[plan as Plan];
   const q = LEADS_QUOTA[plan];
-  return [...(q ? [`- ${q.perMonth} evidence leads a month (a weekly pack), CSV and ready openers`, ...(q.claims ? [`- 30-day exclusive claims on up to ${q.claims} stores`] : [])] : []),`- ${l.monitors} monitored sites (weekly re-scans + alerts)`, `- ${l.auditsPerPeriod} on-demand audits / month`, "- Full history + CSV export", ...(l.whiteLabel ? ["- White-label reports with your logo"] : [])].join("\n");
+  return [...(q ? [`- ${q.perMonth} evidence leads a month (a weekly pack), CSV and ready openers`, ...(q.claims ? [`- 30-day exclusive claims on up to ${q.claims} stores`, "- Warm requests: store owners in your countries who asked for help on their report"] : []), "- First step: open Leads in your workspace and choose your country and the work you do. Your first pack follows straight away."] : []),`- ${l.monitors} monitored sites (weekly re-scans + alerts)`, `- ${l.auditsPerPeriod} on-demand audits / month`, "- Full history + CSV export", ...(l.whiteLabel ? ["- White-label reports with your logo"] : [])].join("\n");
 }

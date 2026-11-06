@@ -80,20 +80,33 @@
       "price": "$0",
       "blurb": "Instant audits plus monthly monitoring for one site."
     },
+    "leads": {
+      "name": "TightBucket Leads",
+      "price": "$49/mo",
+      "blurb": "For agencies: online stores in your country with a problem you fix, every week, each with the evidence."
+    },
+    "leads_pro": {
+      "name": "TightBucket Leads Pro",
+      "price": "$99/mo",
+      "blurb": "For agency teams: 5 countries, 300 leads a month, exclusive claims and warm requests."
+    },
     "pro": {
       "name": "TightBucket Pro",
       "price": "$39/mo",
-      "blurb": "Weekly monitoring for 5 sites, competitor tracking, exports and the API."
+      "blurb": "Weekly monitoring for 5 sites, competitor tracking, exports and the API.",
+      "retired": "2026-11-06"
     },
     "agency": {
       "name": "TightBucket Agency",
       "price": "$149/mo",
-      "blurb": "25 client sites, white-label reports and prospect audits."
+      "blurb": "25 client sites, white-label reports and prospect audits.",
+      "retired": "2026-11-06"
     },
     "sprint": {
       "name": "Fix Sprint",
       "price": "from $300",
-      "blurb": "We implement your top fixes for a fixed price, scoped before you pay."
+      "blurb": "We implement your top fixes for a fixed price, scoped before you pay.",
+      "retired": "2026-11-06"
     }
   },
   "integrations": {
@@ -161,63 +174,46 @@
       "guide": "getting-started"
     },
     {
-      "key": "pro",
+      "key": "leads",
       "group": "plan",
-      "name": "TightBucket Pro",
-      "kicker": "Membership · Pro",
-      "price": "$39/mo",
-      "title": "Weekly leak monitoring",
-      "tagline": "Five sites re-checked every week, competitor tracking, CSV exports and the API.",
+      "name": "TightBucket Leads",
+      "kicker": "For agencies · Leads",
+      "price": "$49/mo",
+      "founding": "$29/mo",
+      "title": "Stores that need your work, every Monday",
+      "tagline": "Online stores in your country with a problem you fix, each with the evidence, the date checked and a report under your logo.",
       "bullets": [
-        "5 monitored sites, checked weekly",
-        "500 audits a month",
-        "Alerts only when something breaks",
-        "CSV export + API key"
+        "100 leads a month in weekly packs",
+        "1 country and 1 niche",
+        "A report under your logo for each store",
+        "Published store inbox outside the EU and UK",
+        "First 50 agencies: $29/mo for life (FOUNDING29)"
       ],
-      "cta": "Get Pro on Whop",
-      "go": "pro",
-      "accent": "#38BDF8",
-      "shot": "whop-dashboard",
+      "cta": "Get Leads on Whop",
+      "go": "leads",
+      "accent": "#A78BFA",
+      "shot": "leads",
       "guide": "member-dashboard"
     },
     {
-      "key": "agency",
+      "key": "leads_pro",
       "group": "plan",
-      "name": "TightBucket Agency",
-      "kicker": "Membership · Agency",
-      "price": "$149/mo",
-      "title": "White-label leak reports",
-      "tagline": "25 client sites, reports under your brand, and prospect audits that open doors.",
+      "name": "TightBucket Leads Pro",
+      "kicker": "For agency teams · Leads Pro",
+      "price": "$99/mo",
+      "title": "More markets, claims and warm requests",
+      "tagline": "300 leads a month across up to 5 countries, 25 exclusive 30-day claims, and owners who ask for help.",
       "bullets": [
-        "25 monitored client sites",
-        "Your logo and colours on every report",
-        "Prospect audits for outreach",
-        "API, exports, priority support"
+        "300 leads a month, up to 5 countries",
+        "25 exclusive 30-day claims",
+        "Warm requests from owners who ask for help",
+        "Everything in Leads, room for 10"
       ],
-      "cta": "Get Agency on Whop",
-      "go": "agency",
-      "accent": "#A78BFA",
-      "shot": "whop-agency",
-      "guide": "white-label"
-    },
-    {
-      "key": "sprint",
-      "group": "service",
-      "name": "Fix Sprint",
-      "kicker": "Done-for-you service",
-      "price": "from $300",
-      "title": "We plug the leaks for you",
-      "tagline": "Your top fixes implemented for a fixed price, scoped in writing before you pay.",
-      "bullets": [
-        "Fixed scope and price up front",
-        "Top leaks fixed, re-audited after",
-        "Refund for anything undelivered"
-      ],
-      "cta": "Book a Fix Sprint",
-      "go": "sprint",
-      "accent": "#FB923C",
-      "shot": "report-leaks",
-      "guide": "fix-sprint"
+      "cta": "Get Leads Pro on Whop",
+      "go": "leads_pro",
+      "accent": "#38BDF8",
+      "shot": "leads-settings",
+      "guide": "member-dashboard"
     },
     {
       "key": "whop-app",
@@ -226,7 +222,7 @@
       "kicker": "Member app · Whop",
       "price": "Included",
       "title": "Your dashboard, inside Whop",
-      "tagline": "Run audits, manage monitored sites, white-label and export, all from your Whop hub.",
+      "tagline": "Run audits, manage monitored sites and see your Leads, all from your Whop hub.",
       "bullets": [
         "Opens from your Whop membership",
         "Audits, monitors, reports, API key",

@@ -14,7 +14,7 @@ export const signature = (env: Env, plain = false) => (plain ? `${signer(env)}\n
 export function baseVars(env: Env): Record<string, string> {
   return {
     owner: signer(env), sig: signature(env), brand: BRAND.name, site: env.SITE_URL,
-    proUrl: `${env.SITE_URL}/go/pro?src=email`, agencyUrl: `${env.SITE_URL}/go/agency?src=email`, freeUrl: `${env.SITE_URL}/go/free?src=email`,
+    leadsUrl: `${env.SITE_URL}/go/agencies?src=email`, freeUrl: `${env.SITE_URL}/go/free?src=email`,
     appUrl: `${env.SITE_URL}/go/app`,
   };
 }

@@ -31,14 +31,14 @@ Everything runs on **one Cloudflare Worker on the free tier**: static site, API,
 |---|---|---|---|
 | Anonymous | free | 5 instant audits/day, all browser tools and calculators | |
 | TightBucket Free | $0 | 3 audits/mo, 1 monthly monitor, report history | Whop |
-| TightBucket Pro | $39/mo | 500 audits/mo, 5 weekly monitors, CSV export, API key (`tb_…`) for the extension and plugin | Whop |
-| TightBucket Agency | $149/mo | 25 monitors, white-label reports, API, partner terms | Whop |
-| Fix Sprint | from $300 | Done-for-you fixes for the top leaks, scoped first | Whop |
+| TightBucket Leads | $49/mo (founding $29/mo for life, first 50, code FOUNDING29) | 100 evidence leads/mo in weekly packs, 1 country + 1 niche, white-label reports, CSV + API, 3 seats | Whop |
+| TightBucket Leads Pro | $99/mo | 300 leads/mo, 5 countries + 5 niches, 25 exclusive 30-day claims, warm requests, 10 seats | Whop |
+| ~~Pro $39 · Agency $149 · Fix Sprint $300+~~ | retired 2026-11-06 | Hidden on Whop; still mapped in `WHOP_PLAN_MAP` so anyone on them keeps their plan | Whop |
 | Shopify Pro | $19/mo | Weekly store re-checks and alerts, inside Shopify admin | Shopify Billing |
 
 Referrals: +1 monitor per activated referral (max 10).
 
-![Products](apps/web/static/covers/pro-card.jpg) ![Agency](apps/web/static/covers/agency-card.jpg)
+![Leads](apps/web/static/covers/leads-card.jpg) ![Leads Pro](apps/web/static/covers/leads_pro-card.jpg)
 
 Every product has a cover, an OG image and a square in `apps/web/static/covers/`; store and social art is in `apps/web/static/promo/`; 32 real screenshots are in `apps/web/static/shots/`. All three are generated from the running product (see SETUP §13). Customers find them at `/products`, `/downloads` and `/guides` (8 guides plus a complete PDF manual). The owner's cockpit tour is **[docs/OWNER-MANUAL.md](docs/OWNER-MANUAL.md)** (PDF alongside).
 

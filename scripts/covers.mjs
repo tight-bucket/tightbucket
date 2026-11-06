@@ -99,7 +99,7 @@ function pill(x, y, text, { size, fill, color, family = BODY, weight = 700 }) {
   const w = measure(text, family, size, weight) + size * 1.6, h = size * 2;
   return { svg: `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}" fill="${fill}"/><text x="${x + size * 0.8}" y="${y + size * 1.38}" font-family="${family}" font-weight="${weight}" font-size="${size}" fill="${color}">${esc(text)}</text>`, w, h };
 }
-const shotUrl = (p) => ({ "chrome-popup": "", "wp-admin": "northwind-outdoor.example/wp-admin", "shopify-app": "admin.shopify.com · TightBucket", "tool-dmarc": `${brand.domain}/dmarc-checker` })[p.shot] ?? (p.shot.startsWith("whop") ? `whop.com · ${brand.name}` : p.shot.startsWith("audit") ? `${brand.domain}/${p.href?.slice(1) || ""}` : `${brand.domain}/r/hydrogen-shop`);
+const shotUrl = (p) => ({ "chrome-popup": "", "wp-admin": "northwind-outdoor.example/wp-admin", "shopify-app": "admin.shopify.com · TightBucket", "tool-dmarc": `${brand.domain}/dmarc-checker`, leads: `${brand.domain}/app · Leads`, "leads-settings": `${brand.domain}/app · Leads · Settings` })[p.shot] ?? (p.shot.startsWith("whop") ? `whop.com · ${brand.name}` : p.shot.startsWith("audit") ? `${brand.domain}/${p.href?.slice(1) || ""}` : `${brand.domain}/r/hydrogen-shop`);
 
 // ---------- layouts ----------
 /** Landscape: copy left, framed screenshot right (bleeds off the right edge on wide canvases). */
@@ -225,10 +225,10 @@ for (const p of brand.catalog) {
   process.stdout.write(".");
 }
 const P = Object.fromEntries(brand.catalog.map((c) => [c.key, c]));
-const store = { ...P["whop-app"], key: "store", kicker: "TightBucket on Whop", title: "Stop pouring traffic into a leaky bucket", tagline: "Free audits, weekly monitoring and white-label reports for stores, SaaS, sales teams and agencies.", price: "Free to start", cta: "Join free", shot: "report", accent: "#14B8A6" };
+const store = { ...P["whop-app"], key: "store", kicker: "TightBucket on Whop", title: "Stop pouring traffic into a leaky bucket", tagline: "Free leak audits for stores, SaaS and sales teams. For agencies: stores that need your work, every week, with the proof.", price: "Free to start", cta: "Join free", shot: "report", accent: "#14B8A6" };
 // Whop: store banner + one cover per product you sell there.
 await out(PROMO, "whop-store-banner-1920x1080.jpg", await landscape(store, 1920, 1080), 1920);
-for (const k of ["free", "pro", "agency", "sprint", "whop-app"]) await out(PROMO, `whop-${k}-1920x1080.jpg`, await landscape(P[k], 1920, 1080), 1920);
+for (const k of ["free", "leads", "leads_pro", "whop-app"]) await out(PROMO, `whop-${k}-1920x1080.jpg`, await landscape(P[k], 1920, 1080), 1920);
 // Chrome Web Store
 await out(PROMO, "chrome-promo-440x280.png", await banner(440, 280, { title: "Find the leaks on any site", accent: P.chrome.accent }), 440, "png");
 await out(PROMO, "chrome-marquee-1400x560.png", await landscape(P.chrome, 1400, 560, { textCol: 0.5 }), 1400, "png");

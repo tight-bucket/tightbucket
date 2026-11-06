@@ -76,15 +76,14 @@ async function guideBody(g, { standalone = true } = {}) {
 export async function catalogPages({ downloads = [] } = {}) {
   const pages = [];
   const groups = [
-    ["Memberships", "Join on Whop. Your dashboard lives inside Whop, along with billing and cancellation.", ["free", "pro", "agency"]],
-    ["Done-for-you", "Prefer we fix it? Fixed price, scoped in writing first.", ["sprint"]],
+    ["Memberships", "Free for store owners. For agencies, Leads: stores that need your work, with the proof. Billing and cancellation live in Whop.", ["free", "leads", "leads_pro"]],
     ["Free apps & downloads", "Run audits where you already work. Free, no account needed.", ["chrome", "wordpress", "shopify", "tools"]],
     ["Free audits", "Four 20-second audits on one engine. Pick your business model.", ["store-audit", "saas-audit", "pipeline-audit", "agency-audit"]],
   ];
   pages.push({
-    slug: "products", title: `Products: plans, apps and free audits | ${N}`, description: `Every ${N} product: free audits, Chrome, WordPress and Shopify apps, Pro and Agency monitoring, and Fix Sprints.`,
+    slug: "products", title: `Products: plans, apps and free audits | ${N}`, description: `Every ${N} product: free audits, Chrome, WordPress and Shopify apps, free monitoring, and TightBucket Leads for agencies.`,
     ogImage: "/promo/og-default-1200x630.jpg",
-    body: `<div class="hero"><span class="pill">${CAT.length} products · start free</span><h1>Everything ${N} makes</h1><p class="lede">Free audits and apps to find the leaks, memberships that watch for new ones, and a service that fixes them for you.</p>
+    body: `<div class="hero"><span class="pill">${CAT.length} products · start free</span><h1>Everything ${N} makes</h1><p class="lede">Free audits and apps to find the leaks and a free monthly re-check, plus TightBucket Leads: stores that need an agency's work, with the proof.</p>
 <p><a class="btn" href="/go/whop?src=products">Visit the store on Whop</a> <a class="btn alt" href="/downloads">Free downloads</a></p></div>
 ${groups.map(([h, sub, keys]) => `<section id="${h.toLowerCase().replace(/[^a-z]+/g, "-")}"><h2 class="section-title">${esc(h)}</h2><p class="section-sub">${esc(sub)}</p><div class="pgrid">${keys.map((k) => productCard(byKey[k], "products")).join("")}</div></section>`).join("\n")}
 ${storeBand("products")}`,
@@ -118,7 +117,7 @@ ${dl.wordpress ? `<p><a class="btn" href="/downloads/${dl.wordpress.file}" downl
 <section id="guides"><h2 class="section-title">User guides (PDF)</h2><p class="section-sub">Every guide uses real screenshots of the product. Read them online at <a href="/guides">/guides</a> or download them.</p>
 <div class="pdfs">${pdfExists("manual") ? `<a class="card tile" href="/downloads/guides/manual.pdf" download><span class="pill">Complete</span><h3>${N} User Manual</h3><p>All ${GUIDES.length} guides in one PDF.</p><span class="go">Download PDF →</span></a>` : ""}${pdfs.map((g) => `<a class="card tile" href="/downloads/guides/${g.slug}.pdf" download><span class="pill">${g.minutes} min read</span><h3>${esc(g.title)}</h3><p>${esc(g.summary)}</p><span class="go">Download PDF →</span></a>`).join("")}</div></section>
 <section id="brand"><h2 class="section-title">Brand assets</h2><p class="section-sub">For partners, press and affiliates.</p><p><a class="btn alt sm" href="/brand/logo.svg" download>Logo (SVG)</a> <a class="btn alt sm" href="/brand/logo-on-dark.svg" download>Logo on dark</a> <a class="btn alt sm" href="/brand/mark.svg" download>Mark</a> <a class="btn alt sm" href="/promo/launch-square-1080x1080.jpg" download>Square promo</a> <a class="btn alt sm" href="/promo/linkedin-banner-1584x396.jpg" download>LinkedIn banner</a></p></section>
-${storeBand("downloads", "Want the leaks watched for you?", "Pro re-checks five sites every week and emails you only when something breaks. Join on Whop.")}`,
+${storeBand("downloads", "Want the leaks watched for you?", "The free plan re-checks your site every month and emails you when the score drops. Join on Whop.")}`,
   });
 
   pages.push({

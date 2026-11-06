@@ -78,7 +78,7 @@ export async function whopApp(req: Request, env: Env, path: string): Promise<Res
     if (spaces.length) {
       const link = await handoverLink(env, member.id, 15 * 60); // fresh per view; one-time, 15 minutes
       top = `<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-color:#B9E2DC;background:var(--tint)">
-<div><b>Your team workspace${spaces.length > 1 ? "s" : ""}: ${spaces.map((w) => escapeHtml(w.name)).join(", ")}</b><br><span class="small muted">Invite teammates, follow a Fix Sprint and work outside Whop. Opens in a new tab, already signed in.</span></div>
+<div><b>Your team workspace${spaces.length > 1 ? "s" : ""}: ${spaces.map((w) => escapeHtml(w.name)).join(", ")}</b><br><span class="small muted">Invite teammates, see your Leads and work outside Whop. Opens in a new tab, already signed in.</span></div>
 <a class="btn" target="_blank" rel="noopener" href="${escapeHtml(link)}">Open workspace</a></div>`;
     }
   } catch (e) { await logError(env, "whop_app:workspace", e); }
@@ -202,7 +202,9 @@ export async function dashboard(env: Env, m: Member, qs: URLSearchParams, ctx: D
   const planName = { anon: "Free", free: "Free", pro: "Pro", agency: "Agency", leads: "Leads", leads_pro: "Leads Pro" }[ent.plan];
   const h2 = (t: string, sub = "") => `<h2 style="margin:0 0 4px;font-size:20px">${t}</h2>${sub ? `<p class="small muted" style="margin:0 0 12px">${sub}</p>` : ""}`;
   const scorePill = (n: number | null) => n == null ? `<span class="small muted">pending</span>` : `<span class="band ${bandClass(n)}" style="font-size:12px;padding:3px 10px">${n} · ${escapeHtml(band(n).label)}</span>`;
-  const upgradeKey = ent.plan === "pro" ? "agency" : "pro";
+  // Upgrades sell only what's on sale: a Leads member can move to Leads Pro; anyone else (free, legacy Pro) sees Leads.
+  const upgrade = ent.plan === "leads" ? { href: `/go/leads_pro?src=${ctx.src}`, label: "Upgrade to Leads Pro" }
+    : ent.plan === "free" || ent.plan === "anon" || ent.plan === "pro" ? { href: `/go/agencies?src=${ctx.src}`, label: "Agency? See Leads" } : null;
 
   const firstName = ((ctx.viewerName !== undefined ? ctx.viewerName : m.name) || "").trim().split(/\s+/)[0] || "";
   const pct = (used: number, total: number) => Math.min(100, Math.round((used / Math.max(1, total)) * 100));
@@ -237,7 +239,7 @@ export async function dashboard(env: Env, m: Member, qs: URLSearchParams, ctx: D
   <div><span class="tbm-plan">${planName} plan</span>${ctx.title ? ` <span class="small" style="color:#9FB3C8;margin-left:6px">${escapeHtml(ctx.title)}</span>` : ""}
   <h1>${firstName ? `Welcome back, ${escapeHtml(firstName)}` : "Your leak dashboard"}</h1>
   <p class="muted" style="margin:0">${ent.plan === "leads" || ent.plan === "leads_pro" ? "Weekly evidence leads, white-label reports and ready openers." : ent.plan === "agency" ? "White-label reports, 25 client sites and the API." : ent.plan === "pro" ? "Weekly monitoring, exports and the API." : "Instant audits plus a monthly re-check of one site."}</p>
-  ${(ent.plan === "free" || ent.plan === "anon" || ent.plan === "pro") && !m.comped && owner ? `<a class="btn" target="_blank" rel="noopener" href="${site}/go/${upgradeKey}?src=${ctx.src}">Upgrade to ${upgradeKey === "pro" ? "Pro" : "Agency"}</a>` : ""}<a class="btn alt" target="_blank" rel="noopener" href="${site}/guides/member-dashboard">How this works</a></div>
+  ${upgrade && !m.comped && owner ? `<a class="btn" target="_blank" rel="noopener" href="${site}${upgrade.href}">${upgrade.label}</a>` : ""}<a class="btn alt" target="_blank" rel="noopener" href="${site}/guides/member-dashboard">How this works</a></div>
   <div>${meter(`Audits this ${ent.period}`, ent.auditsUsed, ent.auditsPerPeriod)}${meter("Monitored sites", ent.monitorsUsed, ent.monitorsAllowed)}
   <p class="small muted" style="margin:0">${!owner ? "Billing and plan changes are handled by the workspace owner." : m.comped ? "Complimentary plan: nothing to pay, nothing to cancel." : `Billing, receipts and cancellation: <a style="color:#5EEAD4" target="_blank" rel="noopener" href="https://whop.com/@me/settings/memberships">your Whop memberships</a>`}</p></div>
 </div>
@@ -250,7 +252,7 @@ ${stepsLeft ? `<div class="card">${h2("Get set up", `${steps.length - stepsLeft}
   <input name="url" placeholder="example.com" required aria-label="Website" style="flex:2;min-width:200px"><select name="module" aria-label="Audit type" style="flex:1;min-width:180px">${moduleOpts(m.audience)}</select>
   <button class="btn" type="submit">Check it</button></form></div>
 
-<div class="card" id="monitors">${h2("Monitored sites", `${ent.plan !== "free" && ent.plan !== "anon" ? "Re-checked weekly." : "Re-checked monthly (weekly on Pro)."} You only get an email when something changes.`)}
+<div class="card" id="monitors">${h2("Monitored sites", `${ent.plan !== "free" && ent.plan !== "anon" ? "Re-checked weekly." : "Re-checked monthly (weekly on paid plans)."} You only get an email when something changes.`)}
 ${monitors.length ? monitors.map((x) => `<div class="f" style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap">
   <div><strong>${escapeHtml(x.domain)}</strong> <span class="muted small">${MODULE_LABEL[x.module as Module]}</span><br>
   ${scorePill(x.last_score)} <span class="small muted">last check ${escapeHtml(x.last_run?.slice(0, 10) ?? "pending")}</span>
@@ -289,7 +291,6 @@ ${ctx.account ?? ""}
 <a target="_blank" rel="noopener" href="${site}/guides/member-dashboard">Dashboard guide<span>Audits, monitors and reports, with screenshots</span></a>
 ${ent.whiteLabel ? `<a target="_blank" rel="noopener" href="${site}/guides/white-label">White-label guide<span>Your brand on client reports</span></a>` : ""}
 <a target="_blank" rel="noopener" href="${site}/guides">All guides and PDF manuals<span>Extension, plugin, Shopify app, free tools</span></a>
-<a target="_blank" rel="noopener" href="${site}/go/sprint?src=${ctx.src}">Fix Sprint<span>We implement your top fixes, from $300</span></a>
 <a href="mailto:${escapeHtml(contactEmail(env))}?subject=Help%20with%20TightBucket">Email support<span>${escapeHtml(contactEmail(env))}</span></a>
 </div></div>`;
   return html(layout(env, { title: `Your dashboard · ${BRAND.name}`, body, noindex: true, scripts: ["report.js"], navCta: false }));
@@ -297,7 +298,7 @@ ${ent.whiteLabel ? `<a target="_blank" rel="noopener" href="${site}/guides/white
 
 export async function exportCsv(env: Env, m: Member) {
   const ent = await entitlements(env, m);
-  if (!ent.exports) throw new HttpError(402, "CSV export is on Pro and Agency.");
+  if (!ent.exports) throw new HttpError(402, "CSV export is on paid plans.");
   const audits = await all<any>(env,
     "SELECT domain, module, score, created_at, slug, findings_z FROM audits WHERE member_id = ? ORDER BY id DESC LIMIT 150", m.id);
   const rows: any[] = [];

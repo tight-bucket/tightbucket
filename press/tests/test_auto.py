@@ -407,8 +407,10 @@ def test_product_facts_generated_not_typed(auto):
     typed into voice.md/topics.json fails here, so the press cannot drift from the site."""
     brand = json.loads((Path(__file__).resolve().parents[2] / "brand" / "brand.json").read_text())
     f = facts.facts()
-    assert f["pro_price"].startswith("$") and f["pro_amount"] in f["pro_price"]
-    assert f["agency_price"].startswith("$") and f["brand"] == brand["name"]
+    assert f["leads_price"].startswith("$") and f["leads_amount"] in f["leads_price"]
+    assert f["leads_pro_price"].startswith("$") and f["brand"] == brand["name"]
+    assert (f["leads_amount"], f["leads_pro_amount"], f["founding_amount"]) == ("$49", "$99", "$29")
+    assert not ({"pro", "agency", "sprint"} & {c["key"] for c in brand["catalog"]}), "retired 2026-11-06"
     press = Path(__file__).resolve().parents[1]
     for name in ("voice.md", "topics.json"):
         raw = (press / name).read_text()
@@ -417,7 +419,7 @@ def test_product_facts_generated_not_typed(auto):
         out = facts.render(raw)
         assert "{{" not in out and not facts.check_claims(out), facts.check_claims(out)
     voice = auto.system_prompt()
-    for k in ("pro_price", "agency_price", "sprint_price", "agency_sites", "ecom_url", "agency_url"):
+    for k in ("leads_price", "leads_pro_price", "founding_price", "leads_month", "leads_url", "ecom_url", "agency_url"):
         assert f[k] in voice
     with pytest.raises(KeyError):
         facts.render("{{no_such_fact}}")
@@ -426,9 +428,10 @@ def test_gate_rejects_drifted_claims(auto):
     t = _topic("promo")
     f = facts.facts()
     base = "Plain accounting of what the plans cost and what each one watches, see " + auto.LINKS["store"]
-    assert auto.validate_copy("promo", t, "whop_public", base + f" Pro is {f['pro_price']}.") == []
-    assert auto.validate_copy("promo", t, "whop_public", base + f" Agency watches {f['agency_sites']} client sites.") == []
-    for bad in (" Pro is $49 a month.", " Agency watches 40 client sites.", " Only thirty dollars.", " Just $30."):
+    assert auto.validate_copy("promo", t, "whop_public", base + f" Leads is {f['leads_price']}.") == []
+    assert auto.validate_copy("promo", t, "whop_public", base + f" Leads Pro sends {f['leads_pro_month']} leads a month.") == []
+    for bad in (" Pro is $39 a month.", " Agency is $149.", " Agency watches 25 client sites.", " Leads sends 500 leads a month.",
+                " Only thirty dollars.", " Just $30."):
         assert any("drift" in x or "brand.json" in x or "words" in x
                    for x in auto.validate_copy("promo", t, "whop_public", base + bad)), bad
 
@@ -496,32 +499,35 @@ def test_whop_price_drift(auto, monkeypatch):
     monkeypatch.setenv("WHOP_APP_KEY", "app-key"); monkeypatch.delenv("WHOP_API_KEY", raising=False)
     b = facts.billing()
     def plans(pro_price=None, pro_fee=0.0, drop_agency=False, annual=False):
+        # pro_* / drop_agency kept as names: they now mean Leads (the cheaper tier) and Leads Pro.
         out = []
-        for t in ("pro", "agency"):
-            if drop_agency and t == "agency":
+        for t in ("leads", "leads_pro"):
+            if drop_agency and t == "leads_pro":
                 continue
-            prod = {"title": f"TightBucket {t.title()}"}
-            out.append({"id": f"plan_{t}", "visibility": "visible", "plan_type": "renewal", "currency": "usd",
-                        "billing_period": 30, "renewal_price": pro_price if (t == "pro" and pro_price) else b["usd"][t],
-                        "initial_price": pro_fee if t == "pro" else 0.0, "product": prod})
+            prod = {"title": "TightBucket Leads" if t == "leads" else "TightBucket Leads Pro"}
+            kind_field = "plan_type" if t == "leads" else "billing_type"   # Whop's v1 API returns billing_type
+            out.append({"id": f"plan_{t}", "visibility": "visible", kind_field: "renewal", "currency": "usd",
+                        "billing_period": 30, "renewal_price": pro_price if (t == "leads" and pro_price) else b["usd"][t],
+                        "initial_price": pro_fee if t == "leads" else 0.0, "product": prod})
         if annual:
-            out.append({"id": "plan_pro_yr", "visibility": "visible", "plan_type": "one_time", "currency": "usd",
-                        "expiration_days": 365, "initial_price": 390, "product": {"title": "TightBucket Pro"}})
+            out.append({"id": "plan_leads_yr", "visibility": "visible", "plan_type": "one_time", "currency": "usd",
+                        "expiration_days": 365, "initial_price": 390, "product": {"title": "TightBucket Leads"}})
         return out + [{"id": "plan_free", "visibility": "visible", "plan_type": "one_time", "renewal_price": 0,
                        "product": {"title": "TightBucket Free"}},
-                      {"id": "plan_sprint", "visibility": "visible", "plan_type": "one_time", "initial_price": 450,
-                       "product": {"title": "TightBucket Fix Sprint"}}]          # scoped one-off: never checked
+                      # retired 2026-11-06 and hidden on Whop: never checked even if one were visible
+                      {"id": "plan_pro_old", "visibility": "hidden", "plan_type": "renewal", "currency": "usd", "billing_period": 30,
+                       "renewal_price": 39, "product": {"title": "TightBucket Pro"}}]
     def serve(rows):
         monkeypatch.setattr(auto, "_whop_api", lambda p, m="GET", b=None, key=None: (200, {"data": rows}))
     serve(plans()); assert auto.whop_price_drift() == []
-    serve(plans(pro_price=49.0)); got = auto.whop_price_drift()
-    assert len(got) == 1 and got[0].startswith("whop_prices: pro") and "usd 49 per month" in got[0]
+    serve(plans(pro_price=59.0)); got = auto.whop_price_drift()
+    assert len(got) == 1 and got[0].startswith("whop_prices: leads plan") and "usd 59 per month" in got[0]  # never confused with Leads Pro
     serve(plans(pro_fee=30.0)); got = auto.whop_price_drift()          # first-payment fee on top
     assert len(got) == 1 and "first-payment fee of usd 30" in got[0]
     serve(plans(drop_agency=True)); got = auto.whop_price_drift()
-    assert got == ["whop_prices: no visible usd monthly plan for agency"]
+    assert got == ["whop_prices: no visible usd monthly plan for leads_pro"]
     serve(plans(annual=True)); got = auto.whop_price_drift()             # an annual plan is not sold
-    assert len(got) == 1 and "pro plan plan_pro_yr" in got[0]
+    assert len(got) == 1 and "leads plan plan_leads_yr" in got[0]
     monkeypatch.setattr(auto, "_whop_api", lambda p, m="GET", b=None, key=None: (403, {}))
     assert auto.whop_price_drift() == []
     monkeypatch.delenv("WHOP_COMPANY_ID")

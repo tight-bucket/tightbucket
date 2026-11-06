@@ -45,8 +45,9 @@ def test_track_links_rewrites_every_known_destination_longest_first(auto):
 
 def test_track_links_covers_checkouts_and_leaves_unknown_urls(auto):
     b = auto.facts.billing()
-    out = auto.track_links(f"Pro: {b['whop_pro']} agency {b['whop_agency']} other https://example.org/x", "linkedin", "promo-plans")
-    assert f"{MINT}/go/pro?src=l-promo-plans" in out and f"{MINT}/go/agency?src=l-promo-plans" in out
+    out = auto.track_links(f"Leads: {b['whop_leads']} pro {b['whop_leads_pro']} page {auto.LINKS['leads']} other https://example.org/x", "linkedin", "promo-plans")
+    assert f"{MINT}/go/leads?src=l-promo-plans" in out and f"{MINT}/go/leads_pro?src=l-promo-plans" in out
+    assert f"{MINT}/go/agencies?src=l-promo-plans" in out
     assert "https://example.org/x" in out
 
 

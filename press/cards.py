@@ -163,7 +163,7 @@ def render(topic: dict, kind: str, text: str, rail: str, billing: dict | None = 
     pts = points(text) if (seed >> 3) % 2 else []
     if kind == "promo" and billing and billing.get("usd") and PRICED.search(str(topic.get("id", ""))):
         u = billing["usd"]
-        strip = f"Free $0   ·   Pro ${u['pro']}/mo   ·   Agency ${u['agency']}/mo   ·   Fix Sprint from ${u['sprint']}"
+        strip = f"Free $0   ·   Leads ${u['leads']}/mo   ·   Leads Pro ${u['leads_pro']}/mo"
         sf, sl, ssz = _fit(d, strip, tw, 2, tuple(int(s * k) for s in (30, 27, 24)), bold=True)
         for line in sl:
             d.text((pad, y), line, font=sf, fill=acc)
