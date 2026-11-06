@@ -77,3 +77,16 @@ describe("LinkedIn posting targets the current, versioned API", () => {
     expect(body.specificContent, "retired ugcPosts body shape must be gone").toBeUndefined();
   });
 });
+
+describe("routes reachable in production", () => {
+  // The static-assets layer answers every path NOT listed in run_worker_first with its own 404 page, so a worker route
+  // outside the list works in tests and is dead in production. This shipped once: /fix/confirm (step 5).
+  it("every worker route path is covered by assets.run_worker_first", () => {
+    const list = JSON.parse((TOML.match(/^run_worker_first\s*=\s*(\[.*\])$/m) || [])[1] || "[]") as string[];
+    const covered = (p: string) => list.some((g) => (g.endsWith("/*") ? p.startsWith(g.slice(0, -1)) : p === g));
+    const src = readFileSync(join(__dirname, "..", "src", "index.ts"), "utf8");
+    const paths = [...src.matchAll(/^\s*\.(?:get|post)\("([^"]+)"/gm)].map((m) => m[1]);
+    expect(paths.length).toBeGreaterThan(10);
+    expect(paths.filter((p) => !covered(p))).toEqual([]);
+  });
+});
