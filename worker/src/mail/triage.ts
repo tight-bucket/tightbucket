@@ -7,6 +7,8 @@ import { buildMime } from "./mime";
 import { enqueue, optOut } from "./outbox";
 import { baseVars } from "./sequences";
 import { REPLY_FALLBACK } from "./templates";
+import { agencyVars, isAgency, sampleReportUrl } from "../growth/agencies";
+import { REPLY_AG, sampleLine } from "../outreach";
 import { BRAND } from "../brand";
 import { signer } from "../lib/identity";
 import { deleteDataFor } from "../lib/privacy";
@@ -188,6 +190,7 @@ export async function ingest(env: Env, m: Inbound, ours: string[]): Promise<bool
   return true;
 }
 
+const AG_ANSWERS: Intent[] = ["link_request", "interested", "pricing", "question", "other"];
 type Acted = Inbound & { intent: Intent; contactId: number | null; companyId: number | null };
 
 async function act(env: Env, x: Acted) {
@@ -199,6 +202,24 @@ async function act(env: Env, x: Acted) {
   }
   const done = () => run(env, "UPDATE email_threads SET status = 'auto' WHERE gmail_message_id = ?", x.key);
   const refs = x.refs ? `${x.refs} ${x.rfcId ?? ""}`.trim() : x.rfcId;
+  // Agencies (build step 4): any real reply gets the sample pack once, in-thread, with the PDF attached (the reply row
+  // carries the agency touch only so the outbox can attach it). Anything else they asked still goes to the owner.
+  if (x.companyId && x.contactId && AG_ANSWERS.includes(x.intent) && (await isAgency(env, x.companyId))) {
+    const touch = await first<{ id: number }>(env, "SELECT id FROM touches WHERE contact_id = ? AND variant LIKE 'AG%' ORDER BY id DESC LIMIT 1", x.contactId);
+    const already = await first(env, "SELECT 1 AS x FROM outbox WHERE class = 'reply' AND contact_id = ? AND touch_id IS NOT NULL LIMIT 1", x.contactId);
+    const v = touch ? await agencyVars(env, x.companyId) : null;
+    let sent = false;
+    if (touch && v && !already) {
+      const url = await sampleReportUrl(env, x.companyId);
+      if (url) vars.reportUrl = url;
+      await enqueue(env, { to: x.from, subject: reSubject, text: fill(REPLY_AG, { ...vars, ...v, sampleLine: sampleLine(url, String(v.company)) }), cls: "reply",
+        threadId: x.threadId, inReplyTo: x.rfcId, references: refs, contactId: x.contactId, touchId: touch.id, mailbox: x.mailbox ?? "gmail" });
+      await notifyOwner(env, { title: `✅ ${x.from} (agency) replied`, message: `Sample pack sent automatically (${v.domain}).\n"${x.snippet.slice(0, 200)}"\nIf they want it weekly, set them up on Leads.`, priority: 3, tags: ["white_check_mark"] });
+      sent = true;
+    }
+    if (x.intent === "link_request" && (sent || already)) return done();
+    return draftForHuman(env, x, vars, reSubject, refs);
+  }
   switch (x.intent) {
     case "unsubscribe":
       await optOut(env, x.from, "reply");

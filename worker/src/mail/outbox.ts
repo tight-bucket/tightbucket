@@ -122,7 +122,7 @@ export async function processOutbox(env: Env, max = 25): Promise<{ sent: number;
       }
       if (m.class !== "transactional" && (await isOptedOut(env, m.to_email))) {
         await run(env, "UPDATE outbox SET status = 'skipped', error = 'opted out' WHERE id = ?", m.id);
-        await touchStatus(env, m.touch_id, "skipped");
+        await touchStatus(env, m.class === "reply" ? null : m.touch_id, "skipped");
         continue;
       }
       const toOwner = m.class === "digest";
@@ -142,7 +142,7 @@ export async function processOutbox(env: Env, max = 25): Promise<{ sent: number;
           });
           const sent = await sendMime(env, mime, m.thread_id);
           await run(env, "UPDATE outbox SET status = 'sent', sent_at = datetime('now'), mailbox = 'gmail', gmail_message_id = ?, thread_id = COALESCE(thread_id, ?) WHERE id = ?", sent.id, sent.threadId, m.id);
-          await touchStatus(env, m.touch_id, "sent");
+          await touchStatus(env, m.class === "reply" ? null : m.touch_id, "sent");
           budget.record(m.class, "gmail");
           stats.sent++;
         } catch (e) {
@@ -161,7 +161,7 @@ export async function processOutbox(env: Env, max = 25): Promise<{ sent: number;
           }
           stats.failed++;
           await run(env, "UPDATE outbox SET status = 'failed', error = ? WHERE id = ?", msg.slice(0, 300), m.id);
-          await touchStatus(env, m.touch_id, "failed");
+          await touchStatus(env, m.class === "reply" ? null : m.touch_id, "failed");
           await logError(env, "outbox", msg);
         }
         continue;
@@ -187,7 +187,7 @@ export async function processOutbox(env: Env, max = 25): Promise<{ sent: number;
         });
         await session.send(cfg.user, m.to_email, mime);
         await run(env, "UPDATE outbox SET status = 'sent', sent_at = datetime('now'), mailbox = ?, rfc_message_id = ?, error = NULL WHERE id = ?", lane.id, messageId, m.id);
-        await touchStatus(env, m.touch_id, "sent");
+        await touchStatus(env, m.class === "reply" ? null : m.touch_id, "sent");
         budget.record(m.class, lane.id);
         perTick.set(lane.id, (perTick.get(lane.id) ?? 0) + 1);
         if (!lane.state.firstSentAt) { lane.state.firstSentAt = new Date().toISOString(); await saveState(env, lane.id, lane.state); }
@@ -206,7 +206,7 @@ export async function processOutbox(env: Env, max = 25): Promise<{ sent: number;
           if (soft) await run(env, "UPDATE outbox SET status = 'failed', mailbox = ?, sent_at = datetime('now'), error = ? WHERE id = ?", lane.id, `undeliverable (smtp): ${msg}`.slice(0, 300), m.id);
           else if (f === "recipient") await run(env, "UPDATE outbox SET status = 'failed', mailbox = ?, sent_at = datetime('now'), error = ? WHERE id = ?", lane.id, `bounced (smtp): ${msg}`.slice(0, 300), m.id);
           else await run(env, "UPDATE outbox SET status = 'failed', mailbox = ?, error = ? WHERE id = ?", lane.id, msg, m.id);
-          await touchStatus(env, m.touch_id, "failed");
+          await touchStatus(env, m.class === "reply" ? null : m.touch_id, "failed");
           if (soft) await run(env, "INSERT OR IGNORE INTO optouts (email, source) VALUES (?, 'undeliverable')", m.to_email);
           else if (f === "recipient") {
             await run(env, "UPDATE contacts SET verified = -1 WHERE lower(email) = ?", m.to_email);

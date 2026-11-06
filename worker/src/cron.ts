@@ -1,4 +1,5 @@
 import type { Env } from "./env";
+import { discoverAgencies } from "./growth/agencies";
 import { logError, setSetting } from "./lib/db";
 import { canBackground, flushMeter, reconcileWithCloudflare } from "./lib/quota";
 import { pruneJobs, runJobs } from "./jobs";
@@ -85,7 +86,7 @@ export async function dailyPhase(env: Env, phase: number) {
     case 0: await step(env, "quota", () => reconcileWithCloudflare(env)); break;
     case 1: await discovery("ats", () => pollAts(env, 15)); break;
     case 2: await discovery("hn", () => pollHn(env)); await discovery("funding", () => pollFunding(env)); break;
-    case 3: await discovery("community", () => pollCommunity(env, 5)); break;
+    case 3: await discovery("community", () => pollCommunity(env, 5)); await discovery("agencies", () => discoverAgencies(env)); break;
     case 4: await step(env, "priorities", () => recomputePriorities(env)); break;
     case 5:
       await step(env, "gates", () => evaluateGates(env));

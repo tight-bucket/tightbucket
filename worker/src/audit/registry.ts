@@ -1,4 +1,5 @@
 import type { Module } from "../env";
+import { logoOf, offersOf } from "./agencyFacts";
 import type { AuditContext, AuditResult, Check, Finding } from "./types";
 import { sharedChecks } from "./checks/shared";
 import { emailChecks } from "./checks/email";
@@ -43,6 +44,8 @@ export function evaluate(ctx: AuditContext): AuditResult {
       platform: detectPlatform(ctx.page.rawLower, ctx.page.headers),
       unchecked,
       readInFull: [ctx.page, ...Object.values(ctx.sub)].every((p) => !p || p.seenAll),
+      // Agencies (build step 4): what they say they do and their logo, for the agency outreach and its sample report.
+      ...(ctx.module === "agency" ? { offers: offersOf(`${ctx.page.title} ${ctx.page.metaDescription} ${ctx.page.h1.join(" ")} ${ctx.page.h2.join(" ")} ${ctx.page.text}`), logo: logoOf(ctx.page) } : {}),
     },
   };
 }

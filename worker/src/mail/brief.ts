@@ -34,11 +34,19 @@ export async function auditPdf(env: Env, slug: string, postal = ""): Promise<Att
   return { filename: `${a.domain.replace(/[^a-z0-9.-]+/gi, "-")}-${BRAND.name.toLowerCase()}-report.pdf`, content: pdf, type: "application/pdf" };
 }
 
-/** Outbox hook: only the day-7 cold follow-up (touch step 2) carries the report. */
+/** Outbox hook: the day-7 cold follow-up (touch step 2) carries the report. For agencies (variant AG*) it carries the
+ *  sample pack instead, and so does the reply that answers their yes. */
 export async function attachmentsFor(env: Env, m: { class: string; touch_id?: number | null }, postal = ""): Promise<Attachment[]> {
-  if (m.class !== "cold" || !m.touch_id) return [];
-  const t = await first<{ step: number; audit_slug: string | null }>(env, "SELECT step, audit_slug FROM touches WHERE id = ?", m.touch_id);
-  if (!t || Number(t.step) !== 2 || !t.audit_slug) return [];
+  if ((m.class !== "cold" && m.class !== "reply") || !m.touch_id) return [];
+  const t = await first<{ step: number; audit_slug: string | null; variant: string | null; company_id: number }>(env, "SELECT step, audit_slug, variant, company_id FROM touches WHERE id = ?", m.touch_id);
+  if (!t) return [];
+  if (String(t.variant || "").startsWith("AG")) {
+    if (m.class === "cold" && Number(t.step) !== 2) return [];
+    const { samplePdf } = await import("../growth/agencies");
+    const a = await samplePdf(env, t.company_id, postal);
+    return a ? [a] : [];
+  }
+  if (m.class !== "cold" || Number(t.step) !== 2 || !t.audit_slug) return [];
   const a = await auditPdf(env, t.audit_slug, postal);
   return a ? [a] : [];
 }

@@ -100,7 +100,7 @@ export async function retentionSweep(env: Env) {
   // Prospect audits nobody ever opened are pruned after 90 days: they're regenerated on demand, and this keeps
   // storage flat at ~0.1 GB no matter how long the pipeline runs (20% of D1's 5 GB = 1 GB).
   out.staleProspects = changes(await run(env, `DELETE FROM audits WHERE id IN (SELECT id FROM audits
-    WHERE created_at < datetime('now','-90 days') AND source = 'auto' AND opened_at IS NULL ORDER BY id LIMIT 300)`));
+    WHERE created_at < datetime('now','-90 days') AND source IN ('auto','sample') AND opened_at IS NULL ORDER BY id LIMIT 300)`));
   out.errors = changes(await run(env, "DELETE FROM errors WHERE at < datetime('now', ?)", `-${RETENTION.errorsDays} days`));
   // A 14-day window on idx_outbox_sent(status, sent_at) instead of a full-table scan that grows forever (wide enough
   // that a cron outage of up to two weeks can't let rows slip past un-scrubbed).

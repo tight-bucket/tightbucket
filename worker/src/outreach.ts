@@ -9,6 +9,7 @@ import { MODULE_LABEL } from "./render/report";
 import { enqueueJob } from "./jobs";
 import { ownerNameMissing, signature, signer, siteHost } from "./mail/sequences";
 import { coldCapFor, getState, laneHealth, smtpMailboxes, usable } from "./mail/mailboxes";
+import { AGENCY_SIGNAL, agencyVars, sampleReportUrl } from "./growth/agencies";
 
 /** Proof-first outbound. Gmail lane: the touch carries the report link. Mailbox lanes (personal Gmail over SMTP…): a link-free
  *  permission ask, and the report goes out the moment they say yes. LinkedIn steps are executed by the human
@@ -61,6 +62,27 @@ export const FOLLOWUPS_P = [
   "Hi {firstName}, rather than ask twice, I've attached the {domain} report as a PDF: the score ({score}/100), each finding with where it was measured, and the fix, worst first. It stands on its own, so you can forward it to whoever looks after the site.\n\nIf you only do one thing this week: {fix}\n\nThe live version, re-checkable any time, no login: {reportUrl}\n\n{sig}",
   "Last note from me, {firstName}, and thank you for reading. The {domain} report stays here if {leakShort} ever becomes a priority: {reportUrl}\n\nI won't email again.\n\n{sig}",
 ];
+
+/** Agencies found through a builder credit (build step 4, growth/agencies.ts). Same rules as every first touch: text only,
+ *  no link, no attachment, one honest number. Day 7 (or a yes) brings five real stores as a PDF plus one of them as a
+ *  report under the agency's own name; day 14 is the last note. */
+export const COLD_AG = {
+  subject: "your credit on {creditStore}",
+  text: "Hi {firstName},\n\nI found {company} through your credit on {creditStore}.\n\n{period} we checked online stores{where} and found {count} with {problem}. It's the kind of problem an owner can't see from the inside, so it sits there quietly costing them sales, and it's exactly the {work} work you already do.\n\nI can send you five of them, free: the store, the problem and the evidence, so you can judge whether they're worth a call. Want them?\n\n{sig}",
+};
+export const FOLLOWUPS_AG = [
+  "Hi {firstName}, rather than ask twice, I've attached five of them: stores{where} with {problem}, each with what we measured, where, and the date we checked. There are no contact details in the sample; those stay in the app.\n\n{sampleLine}If a pack like this every Monday would help, reply 'weekly' and I'll set it up for you.\n\n{sig}",
+  "Last note from me, {firstName}, and thank you for reading. If you ever want this week's stores{where} that need {work} work, reply 'leads' and I'll send them over.\n\nI won't email again.\n\n{sig}",
+];
+export const REPLY_AG = "Hi,\n\nHere they are: five stores{where} with {problem}, attached as a PDF, each with what we measured, where, and the date we checked.\n\n{sampleLine}If you'd like a pack like this every Monday, matched to the countries and the work you choose, just say so and I'll set it up.\n\n{sig}";
+export const LINKEDIN_AG = "Hi {firstName}, I found {company} through your credit on {creditStore}. {period} we found {count} online stores{where} with {problem}, which is {work} work you already do. Would five of them be useful? Free, with the evidence.";
+/** "One of them as a report under your name" line, only when the sample report could be made. */
+export const sampleLine = (url: string | null, company: string) => url ? `Here is one of them as a report under ${company}'s name, the way your prospect would see it: ${url}\n\n` : "";
+/** A strict own-domain address (owner rule, same as DeskOS): agency mail goes only to an inbox on the agency's domain. */
+export const onDomain = (email: string, domain: string) => {
+  const host = (email.split("@")[1] || "").toLowerCase(), d = domain.toLowerCase().replace(/^www\./, "");
+  return host === d || host.endsWith(`.${d}`);
+};
 
 /** Daily outreach per business (owner 2026-11-04, ramp chosen): 10 a day in week 1, 25 in week 2, 50 from week 3.
  *  Counts first touches and follow-ups (link replies are answers and don't count). OUTREACH_V2_START overrides the start. */
@@ -186,34 +208,44 @@ export async function buildDailyQueue(env: Env, now = new Date()) {
   for (const c of needAudit) await enqueueJob(env, "audit", { companyId: c.id, domain: c.domain, module: c.audience });
 
   // 2) Audited prospects → touches. Email when there's a published address and lane room; otherwise LinkedIn.
-  const ready = await all<any>(env, `SELECT c.id, c.name, c.domain FROM companies c
-    WHERE c.status = 'new' AND EXISTS (SELECT 1 FROM audits a WHERE a.company_id = c.id AND a.score < 85 AND a.created_at > datetime('now','-14 days'))
+  // Agencies found through a store credit are written to about other stores, so their own score doesn't matter: the audit
+  // of their site is how their published inbox is found.
+  const ready = await all<any>(env, `SELECT c.id, c.name, c.domain, EXISTS (SELECT 1 FROM signals s WHERE s.company_id = c.id AND s.type = '${AGENCY_SIGNAL}') AS ag
+    FROM companies c WHERE c.status = 'new' AND EXISTS (SELECT 1 FROM audits a WHERE a.company_id = c.id AND a.created_at > datetime('now','-14 days')
+      AND (a.score < 85 OR EXISTS (SELECT 1 FROM signals s WHERE s.company_id = c.id AND s.type = '${AGENCY_SIGNAL}')))
     ORDER BY c.priority DESC LIMIT ?`, liCap + coldCap);
-  let li = 0, cold = 0;
+  let li = 0, cold = 0, agN = 0;
+  const agCap = Number((await getSetting(env, "agency_daily_cap")) ?? 4);
   const perLane: Record<string, number> = {};
   for (const c of ready) {
-    const v = await vars(env, c.id);
+    const ag = !!c.ag;
+    if (ag && agN >= agCap) continue; // each agency costs ~10 D1 queries: a few a day keeps the run inside Free limits
+    if (ag) agN++;
+    const v: any = ag ? await agencyVars(env, c.id) : await vars(env, c.id);
     if (!v) continue;
-    const contact = coldCap && !NO_COLD_EMAIL_TLD.test(c.domain) ? await first<any>(env, `SELECT id, name, email FROM contacts WHERE company_id = ? AND kind = 'buyer' AND email IS NOT NULL AND verified >= 0
-      AND NOT EXISTS (SELECT 1 FROM optouts o WHERE o.email = lower(contacts.email))
-      ORDER BY CASE email_source WHEN 'manual' THEN 0 WHEN 'optin' THEN 0 WHEN 'hunter' THEN 1 ELSE 2 END, COALESCE(quality, 1) DESC, id LIMIT 1`, c.id) : null;
+    const d = String(c.domain).toLowerCase();
+    let contact = coldCap && !NO_COLD_EMAIL_TLD.test(c.domain) ? await first<any>(env, `SELECT id, name, email FROM contacts WHERE company_id = ? AND kind = 'buyer' AND email IS NOT NULL AND verified >= 0
+      AND NOT EXISTS (SELECT 1 FROM optouts o WHERE o.email = lower(contacts.email))${ag ? " AND (lower(email) LIKE ? OR lower(email) LIKE ?)" : ""}
+      ORDER BY CASE email_source WHEN 'manual' THEN 0 WHEN 'optin' THEN 0 WHEN 'hunter' THEN 1 ELSE 2 END, COALESCE(quality, 1) DESC, id LIMIT 1`, c.id, ...(ag ? [`%@${d}`, `%.${d}`] : [])) : null;
+    if (ag && contact && !onDomain(contact.email, c.domain)) contact = null;
     const lane = contact && cold < coldCap ? lanes.filter((l) => l.room > 0).sort((a, b) => b.room - a.room)[0] : undefined;
     if (contact && lane) {
       const firstName = (contact.name || "").split(" ")[0] || "there";
       let variant: string, t: { subject: string; text: string };
-      if (lane.noLinks) { variant = c.id % 2 ? "P1" : "P2"; t = COLD_P[variant as "P1" | "P2"]; }
+      if (ag) { variant = "AG1"; t = COLD_AG; }
+      else if (lane.noLinks) { variant = c.id % 2 ? "P1" : "P2"; t = COLD_P[variant as "P1" | "P2"]; }
       else { variant = variantFor("cold_email_v1", c.id) as "A" | "B"; t = COLD[variant as "A" | "B"]; }
       const fv = { ...v, firstName, sig: signature(env, lane.noLinks) };
       const touch = await first<{ id: number }>(env, "INSERT INTO touches (company_id, contact_id, channel, step, variant, audit_slug, body, status, queued_for) VALUES (?, ?, 'email', 1, ?, ?, ?, 'queued', ?) RETURNING id",
-        c.id, contact.id, variant, v.slug, t.subject, today());
+        c.id, contact.id, variant, v.slug || null, t.subject, today());
       const qid = await enqueue(env, { to: contact.email, subject: fill(t.subject, fv), text: fill(t.text, fv), cls: "cold", sendAfter: nextSendTime(c.domain, now), contactId: contact.id, touchId: touch?.id, mailbox: lane.id });
       if (!qid && touch) await run(env, "UPDATE touches SET status = 'skipped' WHERE id = ?", touch.id);
       await run(env, "UPDATE companies SET status = 'contacted', updated_at = datetime('now') WHERE id = ?", c.id);
       if (qid) { cold++; lane.room--; perLane[lane.id] = (perLane[lane.id] ?? 0) + 1; } // a suppressed address doesn't use up room
     } else if (li < liCap) {
-      const variant = variantFor("linkedin_msg_v1", c.id) as "A" | "B";
+      const variant = ag ? "AG1" : variantFor("linkedin_msg_v1", c.id) as "A" | "B";
       await run(env, "INSERT INTO touches (company_id, channel, step, variant, audit_slug, body, status, queued_for) VALUES (?, 'linkedin', 1, ?, ?, ?, 'queued', ?)",
-        c.id, variant, v.slug, fill(LINKEDIN_MSG[variant], { ...v, firstName: "{firstName}" }), today());
+        c.id, variant, v.slug || null, fill(ag ? LINKEDIN_AG : LINKEDIN_MSG[variant as "A" | "B"], { ...v, firstName: "{firstName}" }), today());
       await run(env, "UPDATE companies SET status = 'queued', updated_at = datetime('now') WHERE id = ?", c.id);
       li++;
     }
@@ -240,12 +272,14 @@ export async function queueFollowups(env: Env, now = new Date(), limit = 60): Pr
     const prev = await first<any>(env, "SELECT thread_id, subject, mailbox, rfc_message_id, references_hdr FROM outbox WHERE contact_id = ? AND class = 'cold' AND status = 'sent' ORDER BY id DESC LIMIT 1", contact.id);
     const lane = prev?.mailbox || "gmail";
     if (!okLanes.has(lane)) continue; // lane paused/disconnected: try again on a later day
-    const v = await vars(env, t.company_id);
+    const ag = String(t.variant || "").startsWith("AG");
+    const v: any = ag ? await agencyVars(env, t.company_id) : await vars(env, t.company_id);
     if (!v) continue;
+    if (ag && t.step === 1) v.sampleLine = sampleLine(await sampleReportUrl(env, t.company_id), v.company);
     const noLinks = boxes.get(lane)?.noLinks ?? false;
-    const text = fill((noLinks ? FOLLOWUPS_P : FOLLOWUPS)[t.step - 1], { ...v, firstName: (contact.name || "").split(" ")[0] || "there", sig: signature(env, noLinks) });
+    const text = fill(ag ? FOLLOWUPS_AG[t.step - 1] : (noLinks ? FOLLOWUPS_P : FOLLOWUPS)[t.step - 1], { ...v, firstName: (contact.name || "").split(" ")[0] || "there", sig: signature(env, noLinks) });
     const touch = await first<{ id: number }>(env, "INSERT INTO touches (company_id, contact_id, channel, step, variant, audit_slug, status, queued_for) VALUES (?, ?, 'email', ?, ?, ?, 'queued', ?) RETURNING id",
-      t.company_id, contact.id, t.step + 1, t.variant, v.slug, today());
+      t.company_id, contact.id, t.step + 1, t.variant, v.slug || null, today());
     const refs = prev?.rfc_message_id ? `${prev.references_hdr ? `${prev.references_hdr} ` : ""}${prev.rfc_message_id}` : null;
     const qid = await enqueue(env, {
       to: contact.email, subject: prev?.subject?.startsWith("Re:") ? prev.subject : `Re: ${prev?.subject ?? v.domain}`, text, cls: "cold",
@@ -299,6 +333,7 @@ export async function outreachDeck(env: Env, limit = 60, opts: { module?: Module
      AND a.created_at > datetime('now','-14 days')
      AND NOT EXISTS (SELECT 1 FROM touches t WHERE t.company_id = c.id AND t.status IN ('queued','sent','accepted'))
      AND NOT EXISTS (SELECT 1 FROM bot_optouts b WHERE b.domain = c.domain)
+     AND NOT EXISTS (SELECT 1 FROM signals s WHERE s.company_id = c.id AND s.type = '${AGENCY_SIGNAL}')
      ${opts.module ? "AND a.module = ?" : ""}
    ORDER BY a.score ASC, c.priority DESC, a.id DESC
    LIMIT ?`, ...(opts.module ? [opts.module, limit] : [limit]));

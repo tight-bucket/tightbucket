@@ -59,6 +59,15 @@ const router = new Router<Env>()
   .post("/u/:token", (q, e, _c, p) => unsubscribeHandler(q, e, p.token))
   .get("/go/:key", (q, e, _c, p) => goRedirect(q, e, p.key));
 
+/** Branding stored on an agency sample report (growth/agencies.ts sampleReportUrl): a name, and a logo only if it is https. */
+export function sampleBranding(facts: unknown): Branding | null {
+  const b = (facts as { branding?: { name?: unknown; logoUrl?: unknown; website?: unknown } } | null)?.branding;
+  if (!b || typeof b.name !== "string" || !b.name.trim()) return null;
+  const logo = typeof b.logoUrl === "string" && /^https:\/\//.test(b.logoUrl) ? b.logoUrl : undefined;
+  const website = typeof b.website === "string" && /^https:\/\//.test(b.website) ? b.website : undefined;
+  return { name: b.name.trim().slice(0, 60), ...(logo ? { logoUrl: logo } : {}), ...(website ? { website } : {}) };
+}
+
 async function reportPage(req: Request, env: Env, ctx: ExecutionContext, p: Record<string, string>): Promise<Response> {
   const a = await loadAudit(env, p.slug);
   if (!a) throw new HttpError(404, "Report not found");
@@ -71,6 +80,8 @@ async function reportPage(req: Request, env: Env, ctx: ExecutionContext, p: Reco
     const m = await first<{ plan: Member["plan"]; status: string; branding_json: string | null }>(env, "SELECT plan, status, branding_json FROM members WHERE id = ?", a.memberId);
     if (m && PLAN_LIMITS[effectivePlan(m)].whiteLabel) { const b = safeJson<Branding | null>(m.branding_json, null); if (b && typeof b.name === "string" && b.name) branding = b; }
   }
+  // Agency outreach sample (build step 4): one store's evidence under the agency's own name and logo, as their prospect would see it.
+  if (!branding && a.source === "sample") branding = sampleBranding(a.facts);
   // Open tracking writes to D1, so it is skipped for bots and for anyone hammering report pages.
   if (!/bot|crawl|spider|preview|slack|whatsapp|linkedin/i.test(req.headers.get("user-agent") || "") && !(await edgeLimited(env, req, "open"))) ctx.waitUntil(markOpened(env, a.slug));
   return html(renderReport(env, a, { branding, print: u.searchParams.has("print"), compare, subscribed: u.searchParams.has("subscribed") }));
