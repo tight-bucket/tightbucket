@@ -9,7 +9,9 @@
   "promo-store-audit": 1,
   "reports-clients-read": 1,
   "reviews-near-button": 1,
-  "onboarding-email-spam": 1
+  "onboarding-email-spam": 1,
+  "leak-index-2026-11": 1,
+  "returns-policy-clarity": 1
  },
  "published": [
   {
@@ -327,15 +329,119 @@
    "img": "https://0x.tightbucket.workers.dev/api/press/img/bad8dae4abe189244ae11d7bdc1d0981ff01bd59c6dd8919d8842b0187f51f83.png",
    "img_src": "card",
    "img_ok": true
+  },
+  {
+   "ts": "2026-11-07T10:46:15+00:00",
+   "kind": "value",
+   "platform": "bsky",
+   "topic": "leak-index-2026-11",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "upload",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-11-07T10:46:17+00:00",
+   "kind": "value",
+   "platform": "discord",
+   "topic": "leak-index-2026-11",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/4e6677920806ad03c71da0cc0f41e7b5514fb4ef177c06aaa8a2df9857ee3081.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-11-07T10:46:18+00:00",
+   "kind": "value",
+   "platform": "mastodon",
+   "topic": "leak-index-2026-11",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "upload",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-11-07T10:46:19+00:00",
+   "kind": "value",
+   "platform": "nostrnote",
+   "topic": "leak-index-2026-11",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/4e6677920806ad03c71da0cc0f41e7b5514fb4ef177c06aaa8a2df9857ee3081.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-11-07T10:46:31+00:00",
+   "kind": "value",
+   "platform": "pinterest",
+   "topic": "leak-index-2026-11",
+   "due": "2026-11-07T11:01:00Z",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/e3c532226a5e14f499ed34eb8fbc3d4010c00285be7aeb6426499b4a38c5a863.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-11-07T10:47:02+00:00",
+   "kind": "value",
+   "platform": "tumblr",
+   "topic": "returns-policy-clarity",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/53f89c40cae2aa50b5b63eb42f0cff50b8e4960b7371f67b402b6445cedef350.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-11-07T10:47:23+00:00",
+   "kind": "reply",
+   "platform": "bsky",
+   "topic": "at://did:plc:j5n",
+   "due": "",
+   "ok": true
+  },
+  {
+   "ts": "2026-11-07T10:47:27+00:00",
+   "kind": "reply",
+   "platform": "bsky",
+   "topic": "at://did:plc:d4a",
+   "due": "",
+   "ok": true
+  },
+  {
+   "ts": "2026-11-07T10:47:29+00:00",
+   "kind": "reply",
+   "platform": "bsky",
+   "topic": "at://did:plc:yts",
+   "due": "",
+   "ok": true
+  },
+  {
+   "ts": "2026-11-07T10:47:31+00:00",
+   "kind": "reply",
+   "platform": "bsky",
+   "topic": "at://did:plc:fir",
+   "due": "",
+   "ok": true
   }
  ],
  "channel_last": {
-  "pinterest": "2026-11-06T11:05:31+00:00",
-  "bsky": "2026-11-06T11:05:27+00:00",
-  "nostrnote": "2026-11-06T11:05:36+00:00",
-  "mastodon": "2026-11-06T11:05:49+00:00",
-  "discord": "2026-11-06T11:05:50+00:00",
-  "tumblr": "2026-11-06T00:23:12+00:00"
+  "pinterest": "2026-11-07T10:46:32+00:00",
+  "bsky": "2026-11-07T10:46:15+00:00",
+  "nostrnote": "2026-11-07T10:46:19+00:00",
+  "mastodon": "2026-11-07T10:46:18+00:00",
+  "discord": "2026-11-07T10:46:17+00:00",
+  "tumblr": "2026-11-07T10:47:02+00:00"
  },
  "last_longform": null,
  "ledger": [],
@@ -347,13 +453,20 @@
   "at://did:plc:xsvbhvjqnwv3xowzdibmndba/app.bsky.feed.post/3mymmmb47pm2p",
   "at://did:plc:firfpbgmckzifb2j4qvbihvc/app.bsky.feed.post/3mymagb7l5m2d",
   "at://did:plc:psnbmbisgl7www5svrm3k5jn/app.bsky.feed.post/3myavjogi5k22",
-  "at://did:plc:psnbmbisgl7www5svrm3k5jn/app.bsky.feed.post/3mxzddluwrk23"
+  "at://did:plc:psnbmbisgl7www5svrm3k5jn/app.bsky.feed.post/3mxzddluwrk23",
+  "at://did:plc:j5nnfrx7qzkzij43bxuv7p43/app.bsky.feed.post/3mxyijwo2dw2g",
+  "at://did:plc:d4aftvn2lrzmdz34i7i4d7em/app.bsky.feed.post/3mxwjonjim72f",
+  "at://did:plc:ytsjzxi6eejg3txcsj62dj4l/app.bsky.feed.post/3mxtb5moeos23",
+  "at://did:plc:firfpbgmckzifb2j4qvbihvc/app.bsky.feed.post/3mxt3unn3q42j"
  ],
  "reply_day": {
   "2026-11-05": {
    "bsky": 4
   },
   "2026-11-06": {
+   "bsky": 4
+  },
+  "2026-11-07": {
    "bsky": 4
   }
  },
@@ -373,13 +486,22 @@
    "tumblr": 1,
    "pinterest": 3,
    "discord": 3
+  },
+  "2026-11-07": {
+   "bsky": 1,
+   "discord": 1,
+   "mastodon": 1,
+   "nostrnote": 1,
+   "pinterest": 1,
+   "tumblr": 1
   }
  },
  "runs_today": {
   "2026-10-27": 1,
   "2026-10-28": 1,
   "2026-11-05": 1,
-  "2026-11-06": 2
+  "2026-11-06": 2,
+  "2026-11-07": 1
  },
  "used_ts": {
   "shipping-shown-late": "2026-11-05T23:58:50+00:00",
@@ -391,7 +513,9 @@
   "promo-store-audit": "2026-11-06T00:23:48+00:00",
   "reports-clients-read": "2026-11-06T11:05:29+00:00",
   "reviews-near-button": "2026-11-06T11:05:31+00:00",
-  "onboarding-email-spam": "2026-11-06T11:05:51+00:00"
+  "onboarding-email-spam": "2026-11-06T11:05:51+00:00",
+  "leak-index-2026-11": "2026-11-07T10:46:32+00:00",
+  "returns-policy-clarity": "2026-11-07T10:47:02+00:00"
  },
  "llm_cb": {
   "github-models": {
@@ -402,11 +526,20 @@
  },
  "buffer_channels": {
   "fa7e68ba5c424c57": {
-   "at": 1793923095,
+   "at": 1794048375,
    "map": {
     "mastodon": "6aed0bf2e29c69a1717792a9",
     "pinterest": "6aed0b8fe29c69a17177837e"
    }
   }
+ },
+ "leak_index_rails": {
+  "2026-11": [
+   "bsky",
+   "discord",
+   "mastodon",
+   "nostrnote",
+   "pinterest"
+  ]
  }
 }
