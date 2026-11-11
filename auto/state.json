@@ -23,7 +23,10 @@
   "fixed-price-scoping": 1,
   "product-schema": 1,
   "demo-vs-trial-cta": 1,
-  "promo-store-compare": 1
+  "promo-store-compare": 1,
+  "size-guide-placement": 1,
+  "slow-marketing-site": 1,
+  "promo-chrome-store": 1
  },
  "published": [
   {
@@ -925,15 +928,155 @@
    "topic": "at://did:plc:66e",
    "due": "",
    "ok": true
+  },
+  {
+   "ts": "2026-11-11T11:04:36+00:00",
+   "kind": "value",
+   "platform": "pinterest",
+   "topic": "size-guide-placement",
+   "due": "2026-11-11T11:19:00Z",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/69beedfd258841768cbcd3b3ed5795edd43fb86289c7d1feee9d1e83b93214f5.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-11-11T11:04:37+00:00",
+   "kind": "value",
+   "platform": "tumblr",
+   "topic": "size-guide-placement",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/3fecb0bff7daa4f5440d57c3ffa6862933f14a5ac24bd364f0c2206f834df551.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-11-11T11:04:49+00:00",
+   "kind": "value",
+   "platform": "bsky",
+   "topic": "slow-marketing-site",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "upload",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-11-11T11:04:51+00:00",
+   "kind": "value",
+   "platform": "nostrnote",
+   "topic": "slow-marketing-site",
+   "due": "",
+   "ok": false,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/ece735545305b75e274288c49f16ad9de35a9a73a950c0a52735a3613d94d685.png",
+   "img_src": "card",
+   "img_ok": false
+  },
+  {
+   "ts": "2026-11-11T11:05:04+00:00",
+   "kind": "value",
+   "platform": "mastodon",
+   "topic": "slow-marketing-site",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "upload",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-11-11T11:05:07+00:00",
+   "kind": "value",
+   "platform": "discord",
+   "topic": "slow-marketing-site",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/2ccff68a9cd5cbb647d933bf7a9a1977930faed4ffd8f9f62502cbcf363a2446.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-11-11T11:05:18+00:00",
+   "kind": "promo",
+   "platform": "pinterest",
+   "topic": "promo-chrome-store",
+   "due": "2026-11-11T11:20:00Z",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/c70bea3100cc036e569798bbe4e295caa8dbb35cd7ccff2c12e7475afc71e7f9.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-11-11T11:05:20+00:00",
+   "kind": "promo",
+   "platform": "bsky",
+   "topic": "promo-chrome-store",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "upload",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-11-11T11:05:21+00:00",
+   "kind": "promo",
+   "platform": "nostrnote",
+   "topic": "promo-chrome-store",
+   "due": "",
+   "ok": false,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/27e409d485e7da1358c52184454629a824ba0e83fbc0f08c6106c9d682b4d8b2.png",
+   "img_src": "card",
+   "img_ok": false
+  },
+  {
+   "ts": "2026-11-11T11:05:54+00:00",
+   "kind": "reply",
+   "platform": "bsky",
+   "topic": "at://did:plc:j5n",
+   "due": "",
+   "ok": true
+  },
+  {
+   "ts": "2026-11-11T11:05:56+00:00",
+   "kind": "reply",
+   "platform": "bsky",
+   "topic": "at://did:plc:gkm",
+   "due": "",
+   "ok": true
+  },
+  {
+   "ts": "2026-11-11T11:06:02+00:00",
+   "kind": "reply",
+   "platform": "bsky",
+   "topic": "at://did:plc:fmr",
+   "due": "",
+   "ok": true
+  },
+  {
+   "ts": "2026-11-11T11:06:03+00:00",
+   "kind": "reply",
+   "platform": "bsky",
+   "topic": "at://did:plc:66e",
+   "due": "",
+   "ok": true
   }
  ],
  "channel_last": {
-  "pinterest": "2026-11-10T10:57:28+00:00",
-  "bsky": "2026-11-10T10:57:28+00:00",
-  "nostrnote": "2026-11-10T10:57:29+00:00",
-  "mastodon": "2026-11-10T10:57:42+00:00",
-  "discord": "2026-11-10T10:57:43+00:00",
-  "tumblr": "2026-11-10T10:56:43+00:00"
+  "pinterest": "2026-11-11T11:05:20+00:00",
+  "bsky": "2026-11-11T11:05:20+00:00",
+  "nostrnote": "2026-11-11T11:05:21+00:00",
+  "mastodon": "2026-11-11T11:05:04+00:00",
+  "discord": "2026-11-11T11:05:07+00:00",
+  "tumblr": "2026-11-11T11:04:37+00:00"
  },
  "last_longform": null,
  "ledger": [],
@@ -961,7 +1104,11 @@
   "at://did:plc:dhoxbvfaivu2avgg2mejxmyb/app.bsky.feed.post/3ms7hunpxi725",
   "at://did:plc:6oazpxsxv5lzntzisg72nkz3/app.bsky.feed.post/3mzshqxqu352n",
   "at://did:plc:66epyl4cp5gnmeerg65uwqkq/app.bsky.feed.post/3mznhozrqyd2m",
-  "at://did:plc:66epyl4cp5gnmeerg65uwqkq/app.bsky.feed.post/3mzify3zgjm23"
+  "at://did:plc:66epyl4cp5gnmeerg65uwqkq/app.bsky.feed.post/3mzify3zgjm23",
+  "at://did:plc:j5nnfrx7qzkzij43bxuv7p43/app.bsky.feed.post/3mzxe6pphgv26",
+  "at://did:plc:gkmf27qpqmgovow4f5jgzh57/app.bsky.feed.post/3mzxtbxskaz23",
+  "at://did:plc:fmrslb65cdlfsn4aetvp37gl/app.bsky.feed.post/3mzhur55rnc2i",
+  "at://did:plc:66epyl4cp5gnmeerg65uwqkq/app.bsky.feed.post/3mzggdgt2uf2p"
  ],
  "reply_day": {
   "2026-11-05": {
@@ -980,6 +1127,9 @@
    "bsky": 4
   },
   "2026-11-10": {
+   "bsky": 4
+  },
+  "2026-11-11": {
    "bsky": 4
   }
  },
@@ -1031,6 +1181,14 @@
    "nostrnote": 2,
    "mastodon": 2,
    "discord": 2
+  },
+  "2026-11-11": {
+   "pinterest": 2,
+   "tumblr": 1,
+   "bsky": 2,
+   "nostrnote": 2,
+   "mastodon": 1,
+   "discord": 1
   }
  },
  "runs_today": {
@@ -1041,7 +1199,8 @@
   "2026-11-07": 1,
   "2026-11-08": 1,
   "2026-11-09": 1,
-  "2026-11-10": 1
+  "2026-11-10": 1,
+  "2026-11-11": 1
  },
  "used_ts": {
   "shipping-shown-late": "2026-11-05T23:58:50+00:00",
@@ -1067,7 +1226,10 @@
   "fixed-price-scoping": "2026-11-10T10:56:43+00:00",
   "product-schema": "2026-11-10T10:56:47+00:00",
   "demo-vs-trial-cta": "2026-11-10T10:57:11+00:00",
-  "promo-store-compare": "2026-11-10T10:57:44+00:00"
+  "promo-store-compare": "2026-11-10T10:57:44+00:00",
+  "size-guide-placement": "2026-11-11T11:04:38+00:00",
+  "slow-marketing-site": "2026-11-11T11:05:08+00:00",
+  "promo-chrome-store": "2026-11-11T11:05:35+00:00"
  },
  "llm_cb": {
   "github-models": {
@@ -1078,7 +1240,7 @@
  },
  "buffer_channels": {
   "fa7e68ba5c424c57": {
-   "at": 1794222036,
+   "at": 1794395024,
    "map": {
     "mastodon": "6aed0bf2e29c69a1717792a9",
     "pinterest": "6aed0b8fe29c69a17177837e"
