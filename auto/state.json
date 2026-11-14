@@ -9,9 +9,9 @@
   "promo-store-audit": 1,
   "reports-clients-read": 1,
   "reviews-near-button": 2,
-  "onboarding-email-spam": 1,
+  "onboarding-email-spam": 2,
   "leak-index-2026-11": 2,
-  "returns-policy-clarity": 1,
+  "returns-policy-clarity": 2,
   "proof-near-cta": 1,
   "express-checkout": 1,
   "promo-shopify-app": 1,
@@ -34,7 +34,8 @@
   "retainer-monitoring": 1,
   "promo-saas-audit": 1,
   "prospect-checks-site": 1,
-  "promo-dmarc-checker": 1
+  "promo-dmarc-checker": 1,
+  "niche-audit-offer": 1
  },
  "published": [
   {
@@ -1556,15 +1557,87 @@
    "topic": "at://did:plc:6nn",
    "due": "",
    "ok": true
+  },
+  {
+   "ts": "2026-11-14T10:47:35+00:00",
+   "kind": "value",
+   "platform": "bsky",
+   "topic": "niche-audit-offer",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "upload",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-11-14T10:47:37+00:00",
+   "kind": "value",
+   "platform": "tumblr",
+   "topic": "niche-audit-offer",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/f06729814f259ac5af35ca19ef1ad011091e198c2634f47cb423826439da19d1.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-11-14T10:47:41+00:00",
+   "kind": "value",
+   "platform": "pinterest",
+   "topic": "returns-policy-clarity",
+   "due": "2026-11-14T11:02:00Z",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/9a5fdad508534cf75328f5d021d30ecda36ec0a026b17ca754fe99670e34fe29.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-11-14T10:47:49+00:00",
+   "kind": "value",
+   "platform": "nostrnote",
+   "topic": "onboarding-email-spam",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/a7da92e4b01db581a81a8d70ee76bc124aaaaac161eb08a491c4a3978a418c85.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-11-14T10:47:50+00:00",
+   "kind": "value",
+   "platform": "mastodon",
+   "topic": "onboarding-email-spam",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "upload",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-11-14T10:47:52+00:00",
+   "kind": "value",
+   "platform": "discord",
+   "topic": "onboarding-email-spam",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/3fbdc20b2a0d8609767636f5520257fe949d89e54281e77951d3426235c9abcd.png",
+   "img_src": "card",
+   "img_ok": true
   }
  ],
  "channel_last": {
-  "pinterest": "2026-11-14T02:14:53+00:00",
-  "bsky": "2026-11-14T02:14:53+00:00",
-  "nostrnote": "2026-11-14T02:14:55+00:00",
-  "mastodon": "2026-11-14T02:14:57+00:00",
-  "discord": "2026-11-14T02:14:58+00:00",
-  "tumblr": "2026-11-13T11:04:44+00:00"
+  "pinterest": "2026-11-14T10:47:42+00:00",
+  "bsky": "2026-11-14T10:47:35+00:00",
+  "nostrnote": "2026-11-14T10:47:49+00:00",
+  "mastodon": "2026-11-14T10:47:50+00:00",
+  "discord": "2026-11-14T10:47:52+00:00",
+  "tumblr": "2026-11-14T10:47:37+00:00"
  },
  "last_longform": null,
  "ledger": [],
@@ -1716,11 +1789,12 @@
    "discord": 2
   },
   "2026-11-14": {
-   "bsky": 2,
-   "nostrnote": 2,
-   "mastodon": 2,
-   "pinterest": 2,
-   "discord": 2
+   "bsky": 3,
+   "nostrnote": 3,
+   "mastodon": 3,
+   "pinterest": 3,
+   "discord": 3,
+   "tumblr": 1
   }
  },
  "runs_today": {
@@ -1735,7 +1809,7 @@
   "2026-11-11": 1,
   "2026-11-12": 1,
   "2026-11-13": 1,
-  "2026-11-14": 1
+  "2026-11-14": 2
  },
  "used_ts": {
   "shipping-shown-late": "2026-11-12T11:07:58+00:00",
@@ -1747,9 +1821,9 @@
   "promo-store-audit": "2026-11-06T00:23:48+00:00",
   "reports-clients-read": "2026-11-06T11:05:29+00:00",
   "reviews-near-button": "2026-11-14T02:14:39+00:00",
-  "onboarding-email-spam": "2026-11-06T11:05:51+00:00",
+  "onboarding-email-spam": "2026-11-14T10:47:53+00:00",
   "leak-index-2026-11": "2026-11-08T10:46:33+00:00",
-  "returns-policy-clarity": "2026-11-07T10:47:02+00:00",
+  "returns-policy-clarity": "2026-11-14T10:47:42+00:00",
   "proof-near-cta": "2026-11-08T10:47:26+00:00",
   "express-checkout": "2026-11-08T10:47:29+00:00",
   "promo-shopify-app": "2026-11-08T10:47:58+00:00",
@@ -1772,7 +1846,8 @@
   "retainer-monitoring": "2026-11-13T11:04:44+00:00",
   "promo-saas-audit": "2026-11-13T11:05:24+00:00",
   "prospect-checks-site": "2026-11-14T02:14:35+00:00",
-  "promo-dmarc-checker": "2026-11-14T02:14:58+00:00"
+  "promo-dmarc-checker": "2026-11-14T02:14:58+00:00",
+  "niche-audit-offer": "2026-11-14T10:47:38+00:00"
  },
  "llm_cb": {
   "github-models": {
