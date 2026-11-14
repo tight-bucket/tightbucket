@@ -501,3 +501,9 @@
 {"ts": "2026-11-14T10:47:52+00:00", "ev": "published", "channel": "mastodon", "topic": "onboarding-email-spam", "live": true}
 {"ts": "2026-11-14T10:47:53+00:00", "ev": "published", "channel": "discord", "topic": "onboarding-email-spam", "live": true}
 {"ts": "2026-11-14T10:48:12+00:00", "ev": "whop_price_check_skipped", "note": "no key can list plans"}
+{"ts": "2026-11-14T12:57:43+00:00", "ev": "author", "provider": "custom", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "longform", "channel": "nostr30023"}
+{"ts": "2026-11-14T12:57:43+00:00", "ev": "rejected", "channel": "nostr30023", "topic": "store-leak-map", "attempt": 1, "problems": ["longform: 544 words outside 700-1700"]}
+{"ts": "2026-11-14T12:57:55+00:00", "ev": "author", "provider": "custom", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "longform", "channel": "nostr30023"}
+{"ts": "2026-11-14T12:57:55+00:00", "ev": "rejected", "channel": "nostr30023", "topic": "store-leak-map", "attempt": 2, "problems": ["longform: 612 words outside 700-1700"]}
+{"ts": "2026-11-14T12:57:55+00:00", "ev": "job_skipped", "topic": "store-leak-map"}
+{"ts": "2026-11-14T12:58:15+00:00", "ev": "whop_price_check_skipped", "note": "no key can list plans"}
