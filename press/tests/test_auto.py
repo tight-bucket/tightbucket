@@ -82,6 +82,25 @@ def test_promo_ratio_gate(auto):
     assert auto.promo_ratio_ok(st)              # 4:2 passes; copies across rails do not inflate promo
 
 
+def test_longform_short_draft_is_extended_not_dropped(auto, monkeypatch):
+    """A draft under the word floor gets an edit brief carrying the draft, then ships.
+
+    2026-11-14: 544 and 612 words were rejected twice and the longform job was dropped, so the rail
+    went silent while the run stayed green. The second attempt is now an instruction to expand the
+    model's own draft rather than a fresh attempt at the same brief.
+    """
+    short = "## One\n\n" + ("word " * 500)
+    long_ok = "## One\n\n" + ("word " * 400) + "\n\n## Two\n\n" + ("word " * 400) + "\n\n## Three\n\n" + ("word " * 200)
+    seen = []
+    def fake_llm(prompt, kind, topic, channel, st=None):
+        seen.append(prompt)
+        return short if len(seen) == 1 else long_ok
+    monkeypatch.setattr(auto, "llm", fake_llm)
+    text, probs = auto.author("longform", _topic("value", "longform"), "devto")
+    assert not probs, probs
+    assert len(seen) == 2 and "DRAFT" in seen[1] and "850-1200" in seen[1]
+
+
 def test_longform_gap_gate(auto):
     from datetime import datetime, timezone, timedelta
     st = auto.load_state()

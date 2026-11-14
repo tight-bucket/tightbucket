@@ -986,15 +986,39 @@ def _fixlist(probs: list[str]) -> str:
             "draft that fixes every item below, same topic and voice:\n" + "\n".join(out))
 
 
+def _words(text: str) -> int:
+    return len(re.findall(r"[A-Za-z0-9][A-Za-z0-9'\-]*", text or ""))
+
+
+def _extend_brief(draft: str) -> str:
+    """The length gate is a floor, and a model that undershoots it twice will undershoot a third
+    time if you only tell it the number again.
+
+    2026-11-14: two longform drafts of 544 and 612 words were rejected against a 700-word floor and
+    the job was dropped - a silent rail. The retry brief asked for 850-1200 words and got 612. Asking
+    for an *edit of the draft it just wrote* ("keep every paragraph, add two more H2 sections") is
+    the instruction a writer can follow, and it keeps the argument rather than restarting it.
+    """
+    return ("Below is your own draft. It is too short for this rail. Rewrite it at 850-1200 words:\n"
+            "keep every paragraph you already wrote, keep the same argument and voice, and add two "
+            "more ## H2 sections of 150-250 words each that develop the material you only gestured "
+            "at. Output the whole article, nothing else.\n\n---- DRAFT ----\n" + draft)
+
+
 def author(kind: str, topic: dict, channel: str, st: dict | None = None) -> tuple[str, list[str]]:
     """LLM (or fake) writes, editor gates it, one feedback retry, then hand off clean or empty."""
     rejected = ""
+    draft = ""
     for attempt in (1, 2):
         try:
-            text = dedash(llm(rejected, kind, topic, channel, st))
+            brief = rejected
+            if kind == "longform" and draft and _words(draft) < 700:
+                brief = _extend_brief(draft)          # ask for an edit, not another try
+            text = dedash(llm(brief, kind, topic, channel, st))
         except Exception as e:  # noqa: BLE001
             log("llm_error", channel=channel, topic=topic["id"], err=repr(e)[:140])
             return "", ["llm unavailable"]
+        draft = text
         probs = validate_copy(kind, topic, channel, text)
         if not probs:
             return text, []
