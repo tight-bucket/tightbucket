@@ -176,7 +176,7 @@ def test_planner_promo_skips_rails_removed_from_cadence_without_keyerror(monkeyp
     assert "pinterest_a" not in cad
     monkeypatch.setattr(auto, "_rail_armed", lambda ch: True)
     monkeypatch.setattr(auto, "_rail_off", lambda st, p: False)
-    monkeypatch.setattr(auto, "promo_ratio_ok", lambda st: True)
+    monkeypatch.setattr(auto, "promo_ratio_ok", lambda st, platform=None: True)
     st = {"used_ts": {}, "published": []}
     day = {}
     promo = {"id": "promo1", "title": "t", "kind": "promo", "beats": []}
