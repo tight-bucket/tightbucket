@@ -185,11 +185,11 @@ def test_planner_routes_audience_topics_to_their_rails(auto):
 
 def test_whop_public_takes_a_value_post_only_when_no_promo_can_run(auto, monkeypatch):
     cad = auto.load_cadence()
-    monkeypatch.setattr(auto, "promo_ratio_ok", lambda st: False)       # ratio closed: no promo today
+    monkeypatch.setattr(auto, "promo_ratio_ok", lambda st, platform=None: False)   # ratio closed: no promo today
     jobs = auto.due_this_cycle(auto.load_state(), _topics(), cad)
     pub = [j for j in jobs if "whop_public" in j["channels"]]
     assert pub and all(j["kind"] == "value" and j["topic"].get("audience") == "agency" for j in pub)
-    monkeypatch.setattr(auto, "promo_ratio_ok", lambda st: True)
+    monkeypatch.setattr(auto, "promo_ratio_ok", lambda st, platform=None: True)
     jobs = auto.due_this_cycle(auto.load_state(), _topics(), cad)
     assert not any(j["kind"] == "value" and "whop_public" in j["channels"] for j in jobs)
 

@@ -1033,10 +1033,18 @@ def _variant(st: dict, t: dict) -> dict:
     return t
 
 
-def promo_ratio_ok(st: dict) -> bool:
+def promo_ratio_ok(st: dict, platform: str | None = None) -> bool:
     n = [p for p in st["published"] if (now() - datetime.fromisoformat(p["ts"])).days <= 28]
-    # the ratio counts content pieces (topics), not channel copies: one promo idea
-    # mirrored to five rails is still one promo
+    # 2026-11-14: the ledger counts content pieces (topics), but a reader sees one feed. One promo
+    # idea mirrored to five rails is one promo in this function and five promos on the timeline -
+    # which is how the estate's own postcheck found TightBucket at 6 value : 6 promo and three
+    # promos in a row while this rule said the mix was fine. When a platform is named the ratio is
+    # counted per feed, which is the number an auditor (and a moderator) can actually see.
+    if platform:
+        n = [p for p in n if p.get("platform") == platform]
+        val = {p["topic"] for p in n if p["kind"] in ("value", "longform")}
+        pro = {p["topic"] for p in n if p["kind"] == "promo"}
+        return len(val) >= max(2, 2 * len(pro))
     val = {p["topic"] for p in n if p["kind"] in ("value", "longform")}
     pro = {p["topic"] for p in n if p["kind"] == "promo"}
     # owner directive 2026-09-30: 2 value : 1 promo per platform per day (was 4:1)
@@ -1161,7 +1169,7 @@ def _plan_promo(st, cad, day, room, today, promos) -> list[dict]:
     # per-platform daily promo budget: promo occupies a slot in the platform's day, it never
     # inflates past per_day, and it is capped at promo_per_day promos per platform per day
     promo_hungry = [p for p in vplatforms
-                    if _rail_armed(p) and not _rail_off(st, p) and _gap_ok(st, cad, p) and day.get(p, 0) < int(cad[p]["per_day"]) and sum(
+                    if promo_ratio_ok(st, p) and _rail_armed(p) and not _rail_off(st, p) and _gap_ok(st, cad, p) and day.get(p, 0) < int(cad[p]["per_day"]) and sum(
                         1 for x in st["published"] if x["kind"] == "promo" and x["platform"] == p
                         and x["ts"][:10] == today) < int(cad.get("promo_per_day", 1))]
     promo_hungry = promo_hungry[:max(0, room(promos[0]["id"]))] if promos else []
