@@ -38,7 +38,7 @@ ROOT = Path(__file__).resolve().parent
 RDIR = ROOT / "replies"
 UA = "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0"
 DEVTO = "https://dev.to/api"
-NRELAYS = ["wss://relay.damus.io", "wss://nos.lol", "wss://relay.snort.social"]
+NRELAYS = ["wss://relay.snort.social", "wss://relay.primal.net", "wss://nostr.bitcoiner.social"]  # measured 2026-11-14
 SPAMMY = re.compile(r"cashapp|giveaway|\$500|500 \$|nft|mint pass|discord\.gg/gift|whatsapp \+", re.I)
 
 DEVTO_TAGS = ["ecommerce", "shopify", "saas", "startup", "webperf", "email", "marketing", "sales"]

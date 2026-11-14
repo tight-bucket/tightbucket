@@ -820,7 +820,12 @@ def llm(prompt: str, kind: str, topic: dict, channel: str, st: dict | None = Non
         + (f"Target channel: {channel} (platform: {rail_family(channel)}; HARD LIMIT "
               f"{LIMITS.get(channel) or LIMITS[rail_family(channel)]} characters -"
               f" anything longer is auto-rejected; stay well under it).\n"
-          if kind != "longform" else f"Target channel: {channel}\n")
+          if kind != "longform" else
+           f"Target channel: {channel}\n"
+           # 2026-11-14: the length gate is hard but the first-attempt brief never named a
+           # length, so drafts of 449 and 579 words were written and then rejected, burning a
+           # retry each. The retry brief already said 850-1200; now the first draft says it too.
+           "Length: 850-1200 words, at least three ## H2 sections, no preamble.\n")
         + ("Write ONLY the article body markdown (no title line, no code fences)."
            if kind == "longform" else
            ("Reply to the quoted post by building on its mechanism, adding one thing it missed, and conceding what it gets right. No product talk, no links, 120-300 characters, one idea."

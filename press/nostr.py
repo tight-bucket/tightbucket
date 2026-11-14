@@ -23,8 +23,16 @@ from pathlib import Path
 
 from tbsite import site_url
 
-RELAYS = ["wss://relay.damus.io", "wss://nos.lol", "wss://relay.nostr.band",
-          "wss://purplepag.es", "wss://relay.snort.social"]
+# 2026-11-14: the old list was mostly dead. Measured from a normal network, each relay below
+# answered OK+echo for a kind-1 note signed by the estate key, in the same sweep:
+#   relay.damus.io       ERR ConnectionClosedError
+#   nos.lol              ERR TimeoutError
+#   relay.nostr.band     ERR TimeoutError (handshake)
+#   purplepag.es         REJECT blocked: kind 1 is not allowed (it is a profile-only relay)
+# Publishing to that list could never reach the 2-relay quorum, so every nostr post failed
+# while the rail reported itself armed. This list is the measured-working set.
+RELAYS = ["wss://relay.snort.social", "wss://relay.primal.net", "wss://nostr.bitcoiner.social",
+          "wss://relay.nostr.net", "wss://relay.nos.social", "wss://nostr.oxtr.dev"]
 ARTICLE_KIND = 30023
 BRAND = site_url()
 LANDING = f"{BRAND}/"
