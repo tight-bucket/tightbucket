@@ -214,11 +214,13 @@ def test_whop_v1_forum_flow_stubbed(auto, monkeypatch):
     monkeypatch.setattr(auto, "_whop_api", api2)
     assert auto.pub_whop(body, public=True, title="t") is True
 
-def _whop_stub(calls, experiences, create_status=200, title="TightBucket", products=("prod_a",)):
+def _whop_stub(calls, experiences, create_status=200, title="TightBucket", products=("prod_a",),
+               company_id=""):
     # title guard follows the live company (renamed 2026-10-14: "Jacaranda Labs" -> "STPi")
     def api(p, m="GET", b=None, key=None):
         calls.append((m, p, b, key))
-        if p.startswith("/companies/"): return 200, {"title": title}
+        if p.startswith("/companies/"):
+            return 200, {"title": title, **({"id": company_id} if company_id else {})}
         if p.startswith("/experiences?"): return 200, {"data": experiences}
         if p == "/experiences" and m == "POST":
             return (200, {"id": "exp_new"}) if create_status == 200 else (403, {"error": {"message": "experience:create"}})
@@ -256,6 +258,21 @@ def test_whop_private_reuses_existing_member_forum(auto, monkeypatch):
     assert auto.pub_whop("member recap text body here", public=False) is True
     assert not any(c[1] == "/experiences" and c[0] == "POST" for c in calls)
     assert [c for c in calls if c[1] == "/forum_posts"][0][2]["experience_id"] == "exp_mem"
+
+def test_whop_private_accepts_a_renamed_company_by_id(auto, monkeypatch):
+    """The regression that took AttestOS's public rail down for a week.
+
+    The company was renamed, the key still read the right company, and the title comparison
+    refused every write. Identity is the id: a title list is a fallback, never the gate.
+    """
+    _whop_env(monkeypatch); calls = []
+    monkeypatch.setenv("WHOP_PUBLIC_EXP_ID", "exp_Xvh3dlApuCw8dY")
+    monkeypatch.setattr(auto, "_whop_api",
+                        _whop_stub(calls, [], title="Some New Name",
+                                   company_id="biz_bl5teOIVoHc8h8"))
+    assert auto.pub_whop("a public post body long enough to ship", public=True, title="Recap") is True
+    logt = auto.LOG_F.read_text() if auto.LOG_F.exists() else ""
+    assert "whop_wrong_company" not in logt and "whop_auth_preflight" not in logt
 
 def test_whop_private_refuses_other_company(auto, monkeypatch):
     _whop_env(monkeypatch); calls = []

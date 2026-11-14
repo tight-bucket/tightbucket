@@ -2001,11 +2001,18 @@ def pub_whop(text: str, public: bool, title: str = "", img: dict | None = None) 
     verified = []
     for index, key in enumerate(keys):
         status, company = _whop_api(f"/companies/{biz}", key=key)
-        if status == 200 and (company.get("title") or "").strip() in WHOP_COMPANY_TITLES:
+        # 2026-11-14: identity is the company ID, not the display name. AttestOS was renamed to
+        # Proofhand and this guard - which compared the title against a fixed list - refused every
+        # public post while both keys were reading the right company (status 200). A rename must
+        # not be able to take a rail down: the id is checked first, the title list is the fallback
+        # for keys that answer with a company that carries no id.
+        title = (company.get("title") or "").strip().casefold()
+        same_id = (company.get("id") or "").strip() == biz
+        if status == 200 and (same_id or title in {c.casefold() for c in WHOP_COMPANY_TITLES}):
             verified.append(key)
         else:
             log("whop_auth_preflight", key_role="account" if key == os.environ.get("WHOP_API_KEY", "").strip() else "app",
-                status=status, expected_company=False)
+                status=status, expected_company=False, got_id=company.get("id"), got_title=company.get("title"))
     if not verified:
         log("whop_wrong_company", status=0, note="no configured key verified the TightBucket company; no post attempted")
         return False
