@@ -12,8 +12,8 @@
   "onboarding-email-spam": 2,
   "leak-index-2026-11": 2,
   "returns-policy-clarity": 2,
-  "proof-near-cta": 1,
-  "express-checkout": 1,
+  "proof-near-cta": 2,
+  "express-checkout": 2,
   "promo-shopify-app": 1,
   "demo-form-friction": 1,
   "prove-the-work": 1,
@@ -1642,15 +1642,119 @@
    "img": "https://0x.tightbucket.workers.dev/api/press/img/9fa40f20fa6317187576a1f0f8c3823ad9285d6f8a230354373fed5d727789b4.png",
    "img_src": "card",
    "img_ok": true
+  },
+  {
+   "ts": "2026-11-15T10:48:32+00:00",
+   "kind": "value",
+   "platform": "pinterest",
+   "topic": "express-checkout",
+   "due": "2026-11-15T11:03:00Z",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/1f1205a51e1acd1eb76fdf58453dfb809e94fff7344a9c2eeafff9102d524d19.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-11-15T10:48:32+00:00",
+   "kind": "value",
+   "platform": "tumblr",
+   "topic": "express-checkout",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/5cf0244407e03ffdfc1615b8e5c4c05442ccf7fe623ca7d332c329db8bb1bf19.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-11-15T10:48:39+00:00",
+   "kind": "value",
+   "platform": "bsky",
+   "topic": "proof-near-cta",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "upload",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-11-15T10:48:41+00:00",
+   "kind": "value",
+   "platform": "nostrnote",
+   "topic": "proof-near-cta",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/5171117a6fb1bac19704fef0b38aefa2c189c31e1e8eb96e91fa2c19284aabc9.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-11-15T10:48:43+00:00",
+   "kind": "value",
+   "platform": "mastodon",
+   "topic": "proof-near-cta",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "upload",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-11-15T10:48:45+00:00",
+   "kind": "value",
+   "platform": "discord",
+   "topic": "proof-near-cta",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/6da3b8a4015679c0b7542b32580185d2d6e2fe133169be72ff5e154425432b9f.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-11-15T10:49:05+00:00",
+   "kind": "reply",
+   "platform": "bsky",
+   "topic": "at://did:plc:pci",
+   "due": "",
+   "ok": true
+  },
+  {
+   "ts": "2026-11-15T10:49:06+00:00",
+   "kind": "reply",
+   "platform": "bsky",
+   "topic": "at://did:plc:lgo",
+   "due": "",
+   "ok": true
+  },
+  {
+   "ts": "2026-11-15T10:49:08+00:00",
+   "kind": "reply",
+   "platform": "bsky",
+   "topic": "at://did:plc:tr2",
+   "due": "",
+   "ok": true
+  },
+  {
+   "ts": "2026-11-15T10:49:10+00:00",
+   "kind": "reply",
+   "platform": "bsky",
+   "topic": "at://did:plc:zz7",
+   "due": "",
+   "ok": true
   }
  ],
  "channel_last": {
-  "pinterest": "2026-11-14T10:47:42+00:00",
-  "bsky": "2026-11-14T10:47:35+00:00",
-  "nostrnote": "2026-11-14T10:47:49+00:00",
-  "mastodon": "2026-11-14T10:47:50+00:00",
-  "discord": "2026-11-14T10:47:52+00:00",
-  "tumblr": "2026-11-14T10:47:37+00:00",
+  "pinterest": "2026-11-15T10:48:32+00:00",
+  "bsky": "2026-11-15T10:48:39+00:00",
+  "nostrnote": "2026-11-15T10:48:41+00:00",
+  "mastodon": "2026-11-15T10:48:43+00:00",
+  "discord": "2026-11-15T10:48:45+00:00",
+  "tumblr": "2026-11-15T10:48:32+00:00",
   "nostr30023": "2026-11-14T13:02:44+00:00"
  },
  "last_longform": "2026-11-14T13:02:45+00:00",
@@ -1695,7 +1799,11 @@
   "at://did:plc:tr2s5v5bk6vss56msnkj6kvi/app.bsky.feed.post/3n26tolzy4x2y",
   "at://did:plc:6nnwdsx525hgwtg4biehindj/app.bsky.feed.post/3n24nemq43x2y",
   "at://did:plc:6nnwdsx525hgwtg4biehindj/app.bsky.feed.post/3mzishuuycv2a",
-  "at://did:plc:6nnwdsx525hgwtg4biehindj/app.bsky.feed.post/3mzijb26dks22"
+  "at://did:plc:6nnwdsx525hgwtg4biehindj/app.bsky.feed.post/3mzijb26dks22",
+  "at://did:plc:pcievrygrnjjg5ni7mjfgctb/app.bsky.feed.post/3n2ddkz5pcc2r",
+  "at://did:plc:lgo4xxkxc73pok5j6tbci64m/app.bsky.feed.post/3n2buoqrvtr2s",
+  "at://did:plc:tr2s5v5bk6vss56msnkj6kvi/app.bsky.feed.post/3n2agixq7uq2m",
+  "at://did:plc:zz7cp3qin33bf2eyk6gbxlfr/app.bsky.feed.post/3mz3tsgxbyehm"
  ],
  "reply_day": {
   "2026-11-05": {
@@ -1726,6 +1834,9 @@
    "bsky": 4
   },
   "2026-11-14": {
+   "bsky": 4
+  },
+  "2026-11-15": {
    "bsky": 4
   }
  },
@@ -1810,6 +1921,14 @@
    "discord": 3,
    "tumblr": 1,
    "nostr30023": 1
+  },
+  "2026-11-15": {
+   "pinterest": 1,
+   "tumblr": 1,
+   "bsky": 1,
+   "nostrnote": 1,
+   "mastodon": 1,
+   "discord": 1
   }
  },
  "runs_today": {
@@ -1824,7 +1943,8 @@
   "2026-11-11": 1,
   "2026-11-12": 1,
   "2026-11-13": 1,
-  "2026-11-14": 4
+  "2026-11-14": 4,
+  "2026-11-15": 1
  },
  "used_ts": {
   "shipping-shown-late": "2026-11-12T11:07:58+00:00",
@@ -1839,8 +1959,8 @@
   "onboarding-email-spam": "2026-11-14T10:47:53+00:00",
   "leak-index-2026-11": "2026-11-08T10:46:33+00:00",
   "returns-policy-clarity": "2026-11-14T10:47:42+00:00",
-  "proof-near-cta": "2026-11-08T10:47:26+00:00",
-  "express-checkout": "2026-11-08T10:47:29+00:00",
+  "proof-near-cta": "2026-11-15T10:48:45+00:00",
+  "express-checkout": "2026-11-15T10:48:33+00:00",
   "promo-shopify-app": "2026-11-08T10:47:58+00:00",
   "demo-form-friction": "2026-11-09T11:02:10+00:00",
   "prove-the-work": "2026-11-09T11:02:14+00:00",
@@ -1874,7 +1994,7 @@
  },
  "buffer_channels": {
   "fa7e68ba5c424c57": {
-   "at": 1794622436,
+   "at": 1794739708,
    "map": {
     "mastodon": "6aed0bf2e29c69a1717792a9",
     "pinterest": "6aed0b8fe29c69a17177837e"
