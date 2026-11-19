@@ -599,3 +599,22 @@
 {"ts": "2026-11-18T11:09:19+00:00", "ev": "reply_sent", "platform": "bsky", "target": "at://did:plc:tr2"}
 {"ts": "2026-11-18T11:09:20+00:00", "ev": "author", "provider": "custom", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "reply", "channel": "bsky"}
 {"ts": "2026-11-18T11:09:20+00:00", "ev": "reply_sent", "platform": "bsky", "target": "at://did:plc:6nn"}
+{"ts": "2026-11-19T11:06:07+00:00", "ev": "author", "provider": "custom", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "value", "channel": "pinterest"}
+{"ts": "2026-11-19T11:06:09+00:00", "ev": "author", "provider": "custom", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "value", "channel": "tumblr"}
+{"ts": "2026-11-19T11:06:09+00:00", "ev": "rejected", "channel": "tumblr", "topic": "shipping-shown-late", "attempt": 1, "problems": ["tumblr: value post names the product (80/20 rule)", "tumblr: price '$5' is not a current brand.json price ($0, $19, $29, $49, $99)", "tumblr: price '$50' is not a current brand.json price ($0, $19, $29, $49, $99)"]}
+{"ts": "2026-11-19T11:06:12+00:00", "ev": "author", "provider": "custom", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "value", "channel": "tumblr"}
+{"ts": "2026-11-19T11:06:12+00:00", "ev": "rejected", "channel": "tumblr", "topic": "shipping-shown-late", "attempt": 2, "problems": ["tumblr: value post names the product (80/20 rule)", "tumblr: price '$9.99' is not a current brand.json price ($0, $19, $29, $49, $99)"]}
+{"ts": "2026-11-19T11:06:13+00:00", "ev": "published", "channel": "pinterest", "topic": "shipping-shown-late", "live": true}
+{"ts": "2026-11-19T11:06:14+00:00", "ev": "author", "provider": "custom", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "value", "channel": "bsky"}
+{"ts": "2026-11-19T11:06:15+00:00", "ev": "author", "provider": "custom", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "value", "channel": "nostrnote"}
+{"ts": "2026-11-19T11:06:17+00:00", "ev": "author", "provider": "custom", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "value", "channel": "mastodon"}
+{"ts": "2026-11-19T11:06:18+00:00", "ev": "author", "provider": "custom", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "value", "channel": "discord"}
+{"ts": "2026-11-19T11:06:19+00:00", "ev": "bsky_session", "mode": "refresh"}
+{"ts": "2026-11-19T11:06:20+00:00", "ev": "published", "channel": "bsky", "topic": "changelog-trust", "live": true}
+{"ts": "2026-11-19T11:06:21+00:00", "ev": "published", "channel": "nostrnote", "topic": "changelog-trust", "live": true}
+{"ts": "2026-11-19T11:06:23+00:00", "ev": "published", "channel": "mastodon", "topic": "changelog-trust", "live": true}
+{"ts": "2026-11-19T11:06:24+00:00", "ev": "published", "channel": "discord", "topic": "changelog-trust", "live": true}
+{"ts": "2026-11-19T11:06:43+00:00", "ev": "author", "provider": "custom", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "reply", "channel": "bsky"}
+{"ts": "2026-11-19T11:06:43+00:00", "ev": "reply_sent", "platform": "bsky", "target": "at://did:plc:wnq"}
+{"ts": "2026-11-19T11:06:45+00:00", "ev": "author", "provider": "custom", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "reply", "channel": "bsky"}
+{"ts": "2026-11-19T11:06:45+00:00", "ev": "reply_sent", "platform": "bsky", "target": "at://did:plc:rr6"}
