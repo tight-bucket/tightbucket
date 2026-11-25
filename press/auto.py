@@ -751,12 +751,16 @@ def author_chain() -> list:
         chain.append(("github-models", "openai",
                       "https://models.github.ai/inference/chat/completions",
                       ("openai/gpt-4o-mini", "openai/gpt-4o"), gh))
-    cfk = os.environ.get("CLOUDFLARE_API_TOKEN", "").strip()
-    cfa = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "").strip()
+    # Cloudflare Workers AI is the estate's primary author lane (verified live 2026-11-25:
+    # @cf/meta/llama-3.3-70b-instruct-fp8-fast answers 200 on this account). It sits FIRST; the
+    # third-party keys below it are fallbacks. CF_AI_* are the names press.yml exports, so the
+    # D1/deploy token never has to be AI-scoped; CLOUDFLARE_* stays for local runs.
+    cfk = (os.environ.get("CF_AI_TOKEN") or os.environ.get("CLOUDFLARE_API_TOKEN") or "").strip()
+    cfa = (os.environ.get("CF_AI_ACCOUNT") or os.environ.get("CLOUDFLARE_ACCOUNT_ID") or "").strip()
     if cfk and cfa:
-        chain.append(("cloudflare-ai", "openai",
-                      f"https://api.cloudflare.com/client/v4/accounts/{cfa}/ai/v1/chat/completions",
-                      ("@cf/meta/llama-3.3-70b-instruct-fp8-fast",), cfk))
+        chain.insert(0, ("cloudflare-ai", "openai",
+                         f"https://api.cloudflare.com/client/v4/accounts/{cfa}/ai/v1/chat/completions",
+                         ("@cf/meta/llama-3.3-70b-instruct-fp8-fast",), cfk))
     return chain
 
 
