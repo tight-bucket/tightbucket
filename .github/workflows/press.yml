@@ -88,7 +88,7 @@ jobs:
           key: press-bsky-${{ github.run_id }}
           restore-keys: press-bsky-
 
-      - name: export press secrets (press namespaces only; Cloudflare keys never reach the press)
+      - name: export press secrets (press namespaces only; CF_AI_* is the Workers AI author lane, the deploy token stays out)
         if: steps.guard.outputs.go == 'true'
         env:
           ALL: ${{ toJSON(secrets) }}
@@ -96,7 +96,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import json, os, re, secrets as rnd
-          allowed = re.compile(r"^(TB_|PRESS_|WHOP_(COMPANY_ID|PUBLIC_EXP_ID|PRIVATE_EXP_ID|PRIVATE_CHANNEL_ID|API_KEY|APP_KEY)$|(GROQ|GEMINI|MISTRAL|COHERE|CEREBRAS)_API_KEY$|GH_MODELS_TOKEN$)")
+          allowed = re.compile(r"^(TB_|PRESS_|CF_AI_(TOKEN|ACCOUNT)$|WHOP_(COMPANY_ID|PUBLIC_EXP_ID|PRIVATE_EXP_ID|PRIVATE_CHANNEL_ID|API_KEY|APP_KEY)$|(GROQ|GEMINI|MISTRAL|COHERE|CEREBRAS)_API_KEY$|GH_MODELS_TOKEN$)")
           vals = {k: v for k, v in json.loads(os.environ["ALL"]).items() if allowed.match(k) and v}
           vals.setdefault("GH_MODELS_TOKEN", os.environ["GH_RUN_TOKEN"])   # models: read on this run's token
           with open(os.environ["GITHUB_ENV"], "a") as f:
