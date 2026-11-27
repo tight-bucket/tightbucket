@@ -17,8 +17,8 @@
   "promo-shopify-app": 1,
   "demo-form-friction": 1,
   "prove-the-work": 2,
-  "slow-apps-weight": 2,
-  "first-session-value": 2,
+  "slow-apps-weight": 3,
+  "first-session-value": 3,
   "promo-store-monitor": 1,
   "fixed-price-scoping": 2,
   "product-schema": 2,
@@ -2532,15 +2532,119 @@
    "topic": "at://did:plc:c5t",
    "due": "",
    "ok": true
+  },
+  {
+   "ts": "2026-11-27T10:58:59+00:00",
+   "kind": "value",
+   "platform": "pinterest",
+   "topic": "slow-apps-weight",
+   "due": "2026-11-27T11:13:00Z",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/039301f7f5581ffa198c364e633b502cabe6e249dc7cadec4336f5a539074891.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-11-27T10:59:00+00:00",
+   "kind": "value",
+   "platform": "tumblr",
+   "topic": "slow-apps-weight",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/c9088a1b0f3930247467d73804147336676e8fb66a047baea661e7d0309ccb63.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-11-27T10:59:07+00:00",
+   "kind": "value",
+   "platform": "bsky",
+   "topic": "first-session-value",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "upload",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-11-27T10:59:08+00:00",
+   "kind": "value",
+   "platform": "nostrnote",
+   "topic": "first-session-value",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/8c597ea54788a30c119c87f58f602acea714a09eac1e99974aa5819edc517f64.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-11-27T10:59:10+00:00",
+   "kind": "value",
+   "platform": "mastodon",
+   "topic": "first-session-value",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "upload",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-11-27T10:59:12+00:00",
+   "kind": "value",
+   "platform": "discord",
+   "topic": "first-session-value",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/864e4e6803f7b8c12d78005151835ab0fc6ad0f134e243fd4014898480c3ab0c.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-11-27T10:59:34+00:00",
+   "kind": "reply",
+   "platform": "bsky",
+   "topic": "at://did:plc:bcr",
+   "due": "",
+   "ok": true
+  },
+  {
+   "ts": "2026-11-27T10:59:36+00:00",
+   "kind": "reply",
+   "platform": "bsky",
+   "topic": "at://did:plc:ozt",
+   "due": "",
+   "ok": true
+  },
+  {
+   "ts": "2026-11-27T10:59:37+00:00",
+   "kind": "reply",
+   "platform": "bsky",
+   "topic": "at://did:plc:xvo",
+   "due": "",
+   "ok": true
+  },
+  {
+   "ts": "2026-11-27T10:59:38+00:00",
+   "kind": "reply",
+   "platform": "bsky",
+   "topic": "at://did:plc:ysw",
+   "due": "",
+   "ok": true
   }
  ],
  "channel_last": {
-  "pinterest": "2026-11-26T11:03:09+00:00",
-  "bsky": "2026-11-26T11:03:21+00:00",
-  "nostrnote": "2026-11-26T11:03:15+00:00",
-  "mastodon": "2026-11-26T11:03:17+00:00",
-  "discord": "2026-11-26T11:03:19+00:00",
-  "tumblr": "2026-11-25T16:23:46+00:00",
+  "pinterest": "2026-11-27T10:59:00+00:00",
+  "bsky": "2026-11-27T10:59:07+00:00",
+  "nostrnote": "2026-11-27T10:59:08+00:00",
+  "mastodon": "2026-11-27T10:59:10+00:00",
+  "discord": "2026-11-27T10:59:12+00:00",
+  "tumblr": "2026-11-27T10:59:00+00:00",
   "nostr30023": "2026-11-26T11:03:02+00:00"
  },
  "last_longform": "2026-11-26T11:03:04+00:00",
@@ -2613,7 +2717,11 @@
   "at://did:plc:mjkopcv4stiwsnepa5hnx44x/app.bsky.feed.post/3n2ytv5guud22",
   "at://did:plc:lljregixic2ssimqrigzfnlw/app.bsky.feed.post/3n2y6qe44og2w",
   "at://did:plc:xp5jde3y4audgw4xugxbkw6a/app.bsky.feed.post/3n374jiagv225",
-  "at://did:plc:c5tn5upxjew6q3rpzoxf6wla/app.bsky.feed.post/3n35b4r5gij2l"
+  "at://did:plc:c5tn5upxjew6q3rpzoxf6wla/app.bsky.feed.post/3n35b4r5gij2l",
+  "at://did:plc:bcrartwlr6t2ugium3l4ordw/app.bsky.feed.post/3n3bch5ftik2l",
+  "at://did:plc:oztbboefrabpbjnjbnvssnfe/app.bsky.feed.post/3n37x2lzboe2b",
+  "at://did:plc:xvosngpp6nzpv7ymxdxh4dht/app.bsky.feed.post/3n2y3gb4mq22d",
+  "at://did:plc:yswtkdktep6pbz6r634gjc5o/app.bsky.feed.post/3n2xgtp2a6i2f"
  ],
  "reply_day": {
   "2026-11-05": {
@@ -2668,6 +2776,9 @@
    "bsky": 4
   },
   "2026-11-26": {
+   "bsky": 4
+  },
+  "2026-11-27": {
    "bsky": 4
   }
  },
@@ -2823,6 +2934,14 @@
    "nostrnote": 1,
    "mastodon": 1,
    "discord": 1
+  },
+  "2026-11-27": {
+   "pinterest": 1,
+   "tumblr": 1,
+   "bsky": 1,
+   "nostrnote": 1,
+   "mastodon": 1,
+   "discord": 1
   }
  },
  "runs_today": {
@@ -2846,7 +2965,8 @@
   "2026-11-20": 1,
   "2026-11-21": 1,
   "2026-11-25": 1,
-  "2026-11-26": 1
+  "2026-11-26": 1,
+  "2026-11-27": 1
  },
  "used_ts": {
   "shipping-shown-late": "2026-11-19T11:06:13+00:00",
@@ -2866,8 +2986,8 @@
   "promo-shopify-app": "2026-11-08T10:47:58+00:00",
   "demo-form-friction": "2026-11-09T11:02:10+00:00",
   "prove-the-work": "2026-11-20T11:06:41+00:00",
-  "slow-apps-weight": "2026-11-16T11:28:17+00:00",
-  "first-session-value": "2026-11-16T11:28:09+00:00",
+  "slow-apps-weight": "2026-11-27T10:59:00+00:00",
+  "first-session-value": "2026-11-27T10:59:13+00:00",
   "promo-store-monitor": "2026-11-09T11:02:49+00:00",
   "fixed-price-scoping": "2026-11-21T10:52:37+00:00",
   "product-schema": "2026-11-17T11:06:45+00:00",
@@ -2902,7 +3022,7 @@
  },
  "buffer_channels": {
   "fa7e68ba5c424c57": {
-   "at": 1795623785,
+   "at": 1795777133,
    "map": {
     "mastodon": "6aed0bf2e29c69a1717792a9",
     "pinterest": "6aed0b8fe29c69a17177837e"
