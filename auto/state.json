@@ -35,14 +35,15 @@
   "promo-saas-audit": 1,
   "prospect-checks-site": 1,
   "promo-dmarc-checker": 1,
-  "niche-audit-offer": 1,
+  "niche-audit-offer": 2,
   "store-leak-map": 1,
   "client-onboarding-checklist": 1,
   "reply-rate-is-deliverability": 1,
   "booking-page-clarity": 1,
   "promo-saas-monitor": 1,
   "weekly-store-check": 1,
-  "promo-saas-graders": 1
+  "promo-saas-graders": 1,
+  "leak-index-2026-12": 1
  },
  "published": [
   {
@@ -2636,15 +2637,119 @@
    "topic": "at://did:plc:ysw",
    "due": "",
    "ok": true
+  },
+  {
+   "ts": "2026-12-02T07:55:04+00:00",
+   "kind": "value",
+   "platform": "bsky",
+   "topic": "leak-index-2026-12",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "upload",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-12-02T07:55:06+00:00",
+   "kind": "value",
+   "platform": "discord",
+   "topic": "leak-index-2026-12",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/561ad864cc00606997a578e12ff8333b1f669f1d7eb82231a3f7d6794223761c.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-12-02T07:55:06+00:00",
+   "kind": "value",
+   "platform": "mastodon",
+   "topic": "leak-index-2026-12",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "upload",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-12-02T07:55:10+00:00",
+   "kind": "value",
+   "platform": "nostrnote",
+   "topic": "leak-index-2026-12",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/561ad864cc00606997a578e12ff8333b1f669f1d7eb82231a3f7d6794223761c.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-12-02T07:55:12+00:00",
+   "kind": "value",
+   "platform": "pinterest",
+   "topic": "leak-index-2026-12",
+   "due": "2026-12-02T08:10:00Z",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/64b5280fc8e2e432ac68f7261e05101830dbb04d1360b34793e03db9c4da0e45.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-12-02T07:55:16+00:00",
+   "kind": "value",
+   "platform": "tumblr",
+   "topic": "niche-audit-offer",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/f06729814f259ac5af35ca19ef1ad011091e198c2634f47cb423826439da19d1.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-12-02T07:55:37+00:00",
+   "kind": "reply",
+   "platform": "bsky",
+   "topic": "at://did:plc:57f",
+   "due": "",
+   "ok": true
+  },
+  {
+   "ts": "2026-12-02T07:55:39+00:00",
+   "kind": "reply",
+   "platform": "bsky",
+   "topic": "at://did:plc:4wo",
+   "due": "",
+   "ok": true
+  },
+  {
+   "ts": "2026-12-02T07:55:41+00:00",
+   "kind": "reply",
+   "platform": "bsky",
+   "topic": "at://did:plc:kua",
+   "due": "",
+   "ok": true
+  },
+  {
+   "ts": "2026-12-02T07:55:43+00:00",
+   "kind": "reply",
+   "platform": "bsky",
+   "topic": "at://did:plc:wzt",
+   "due": "",
+   "ok": true
   }
  ],
  "channel_last": {
-  "pinterest": "2026-11-27T10:59:00+00:00",
-  "bsky": "2026-11-27T10:59:07+00:00",
-  "nostrnote": "2026-11-27T10:59:08+00:00",
-  "mastodon": "2026-11-27T10:59:10+00:00",
-  "discord": "2026-11-27T10:59:12+00:00",
-  "tumblr": "2026-11-27T10:59:00+00:00",
+  "pinterest": "2026-12-02T07:55:13+00:00",
+  "bsky": "2026-12-02T07:55:04+00:00",
+  "nostrnote": "2026-12-02T07:55:10+00:00",
+  "mastodon": "2026-12-02T07:55:06+00:00",
+  "discord": "2026-12-02T07:55:06+00:00",
+  "tumblr": "2026-12-02T07:55:16+00:00",
   "nostr30023": "2026-11-26T11:03:02+00:00"
  },
  "last_longform": "2026-11-26T11:03:04+00:00",
@@ -2721,7 +2826,11 @@
   "at://did:plc:bcrartwlr6t2ugium3l4ordw/app.bsky.feed.post/3n3bch5ftik2l",
   "at://did:plc:oztbboefrabpbjnjbnvssnfe/app.bsky.feed.post/3n37x2lzboe2b",
   "at://did:plc:xvosngpp6nzpv7ymxdxh4dht/app.bsky.feed.post/3n2y3gb4mq22d",
-  "at://did:plc:yswtkdktep6pbz6r634gjc5o/app.bsky.feed.post/3n2xgtp2a6i2f"
+  "at://did:plc:yswtkdktep6pbz6r634gjc5o/app.bsky.feed.post/3n2xgtp2a6i2f",
+  "at://did:plc:57faa3sjguoz6e4zq23qi6be/app.bsky.feed.post/3n3mu4pn46k2m",
+  "at://did:plc:4wo4lidnjwhkcozhrxu7diit/app.bsky.feed.post/3n3jsel7v6c2t",
+  "at://did:plc:kuaw4sptxmy2ta3oi5c2zoka/app.bsky.feed.post/3n3m55bdnzc2z",
+  "at://did:plc:wztkaqzm4wzgwrf3qwttbyhy/app.bsky.feed.post/3n3ksfmk2hf2i"
  ],
  "reply_day": {
   "2026-11-05": {
@@ -2779,6 +2888,9 @@
    "bsky": 4
   },
   "2026-11-27": {
+   "bsky": 4
+  },
+  "2026-12-02": {
    "bsky": 4
   }
  },
@@ -2942,6 +3054,14 @@
    "nostrnote": 1,
    "mastodon": 1,
    "discord": 1
+  },
+  "2026-12-02": {
+   "bsky": 1,
+   "discord": 1,
+   "mastodon": 1,
+   "nostrnote": 1,
+   "pinterest": 1,
+   "tumblr": 1
   }
  },
  "runs_today": {
@@ -2966,7 +3086,8 @@
   "2026-11-21": 1,
   "2026-11-25": 1,
   "2026-11-26": 1,
-  "2026-11-27": 1
+  "2026-11-27": 1,
+  "2026-12-02": 1
  },
  "used_ts": {
   "shipping-shown-late": "2026-11-19T11:06:13+00:00",
@@ -3004,14 +3125,15 @@
   "promo-saas-audit": "2026-11-13T11:05:24+00:00",
   "prospect-checks-site": "2026-11-14T02:14:35+00:00",
   "promo-dmarc-checker": "2026-11-14T02:14:58+00:00",
-  "niche-audit-offer": "2026-11-14T10:47:38+00:00",
+  "niche-audit-offer": "2026-12-02T07:55:17+00:00",
   "store-leak-map": "2026-11-14T13:02:45+00:00",
   "client-onboarding-checklist": "2026-11-16T11:28:12+00:00",
   "reply-rate-is-deliverability": "2026-11-17T11:06:38+00:00",
   "booking-page-clarity": "2026-11-21T10:52:34+00:00",
   "promo-saas-monitor": "2026-11-25T16:24:06+00:00",
   "weekly-store-check": "2026-11-26T11:03:04+00:00",
-  "promo-saas-graders": "2026-11-26T11:03:23+00:00"
+  "promo-saas-graders": "2026-11-26T11:03:23+00:00",
+  "leak-index-2026-12": "2026-12-02T07:55:13+00:00"
  },
  "llm_cb": {
   "github-models": {
@@ -3022,7 +3144,7 @@
  },
  "buffer_channels": {
   "fa7e68ba5c424c57": {
-   "at": 1795777133,
+   "at": 1796198103,
    "map": {
     "mastodon": "6aed0bf2e29c69a1717792a9",
     "pinterest": "6aed0b8fe29c69a17177837e"
@@ -3037,6 +3159,13 @@
    "nostrnote",
    "pinterest",
    "tumblr"
+  ],
+  "2026-12": [
+   "bsky",
+   "discord",
+   "mastodon",
+   "nostrnote",
+   "pinterest"
   ]
  },
  "leak_index_posted": {
