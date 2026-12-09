@@ -5,7 +5,7 @@ import { connFromStreams } from "../src/mail/wire";
 import { SmtpError, SmtpSession, classify, dotStuff } from "../src/mail/smtp";
 import { ImapSession, parseFetch, readResponse } from "../src/mail/imap";
 import { bodyText, decodeWords, failedRecipient, freshText, isAutoReply, isBounce, parseHeaders } from "../src/mail/parse";
-import { ruleIntent, ingest, pollMailboxes } from "../src/mail/triage";
+import { ruleIntent, ingest, pollMailboxes, historyCursorKey } from "../src/mail/triage";
 import { decodeCfEmail, emailsInPage, pickContacts, rankEmail } from "../src/audit/contacts";
 import { coldCapFor, coldGapSec, getState, healthVerdict, smtpMailboxes } from "../src/mail/mailboxes";
 import { nextSendTime, sendWindowUtc, buildDailyQueue, COLD_P, FOLLOWUPS_P, outreachRamp, brakeReason } from "../src/outreach";
@@ -303,10 +303,12 @@ describe("replies on a mailbox lane", () => {
     vi.spyOn(ImapSession, "open").mockResolvedValue({
       examine: async () => ({ uidValidity: 5, uidNext: 11, exists: 3 }),
       uidSearch: async () => [10],
-      fetch: async () => [{ uid: 10, flags: [], header: "From: Sam <sam@acme.io>\r\nSubject: Re: quick question about acme.io\r\nMessage-ID: <r1@acme.io>\r\nReferences: <o1@gmail.com>\r\nContent-Type: text/plain\r\n", text: enc.encode("Yes please!\r\n\r\nOn Mon, TightBucket wrote:\r\n> Want me to send it?\r\n") }],
+      fetch: async (ids: number[]) => ids.length ? [{ uid: 10, flags: [], header: "From: Sam <sam@acme.io>\r\nSubject: Re: quick question about acme.io\r\nMessage-ID: <r1@acme.io>\r\nReferences: <o1@gmail.com>\r\nContent-Type: text/plain\r\n", text: enc.encode("Yes please!\r\n\r\nOn Mon, TightBucket wrote:\r\n> Want me to send it?\r\n") }] : [],
       logout: async () => {},
     } as any);
-    q("INSERT INTO settings (key, value) VALUES ('mbx:gm1', ?)", JSON.stringify({ status: "ok", imap: { INBOX: { v: 5, u: 9 }, "[Gmail]/Spam": { v: 5, u: 10 } } }));
+    const cfg=smtpMailboxes(env)[0];
+    const inboxKey=await historyCursorKey(cfg,'INBOX'),spamKey=await historyCursorKey(cfg,'[Gmail]/Spam');
+    q("INSERT INTO settings (key,value) VALUES (?,?),(?,?)",inboxKey,JSON.stringify({v:5,u:9,historyThrough:9}),spamKey,JSON.stringify({v:5,u:10,historyThrough:10}));
     expect(await pollMailboxes(env)).toBe(1);
     const th = q("SELECT intent, status, mailbox, rfc_message_id FROM email_threads")[0];
     expect(th).toMatchObject({ intent: "link_request", status: "auto", mailbox: "gm1", rfc_message_id: "<r1@acme.io>" });
@@ -314,15 +316,17 @@ describe("replies on a mailbox lane", () => {
     expect(out).toMatchObject({ to_email: "sam@acme.io", class: "reply", mailbox: "gm1", in_reply_to: "<r1@acme.io>", references_hdr: "<o1@gmail.com> <r1@acme.io>" });
     expect(out.body_text).toContain("/r/acme-1");
     expect(q("SELECT status FROM touches")[0].status).toBe("positive");
-    expect(JSON.parse(q("SELECT value FROM settings WHERE key = 'mbx:gm1'")[0].value).imap.INBOX.u).toBe(10);
+    expect(JSON.parse(q("SELECT value FROM settings WHERE key = ?",inboxKey)[0].value).u).toBe(10);
   });
 
-  it("first poll only sets the high-water mark (no replay of old mail)", async () => {
-    const fetch = vi.fn();
+  it("first poll reads historical UIDs without queuing stale replies", async () => {
+    const fetch = vi.fn(async (ids: number[]) => ids.map(uid=>({uid,flags:[],header:"From: unknown@example.test\r\nSubject: hello\r\n",text:enc.encode("hello")})));
     vi.spyOn(ImapSession, "open").mockResolvedValue({ examine: async () => ({ uidValidity: 9, uidNext: 6, exists: 5 }), uidSearch: async () => [1, 2, 3, 4, 5], fetch, logout: async () => {} } as any);
     expect(await pollMailboxes(env)).toBe(0);
-    expect(fetch).not.toHaveBeenCalled();
-    expect(JSON.parse(q("SELECT value FROM settings WHERE key = 'mbx:gm1'")[0].value).imap.INBOX).toEqual({ v: 9, u: 5 });
+    expect(fetch).toHaveBeenCalled();
+    const key=await historyCursorKey(smtpMailboxes(env)[0],"INBOX");
+    expect(JSON.parse(q("SELECT value FROM settings WHERE key = ?",key)[0].value)).toEqual({v:9,u:5,historyThrough:5});
+    expect(q("SELECT COUNT(*) n FROM outbox")[0].n).toBe(0);
   });
 
   it("a bounce suppresses the address and counts against the lane", async () => {

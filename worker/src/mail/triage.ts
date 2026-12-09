@@ -16,7 +16,7 @@ import { notifyOwner } from "../lib/notify";
 import { ImapError, ImapSession } from "./imap";
 import { classifyInbound, type InboundKind } from "./inbound";
 import { addrOf, bodyText, failedRecipient, freshText, isAutoReply, isBounce, parseHeaders, snippetOf } from "./parse";
-import { enforceLaneHealth, getState, pauseMailbox, saveState, smtpMailboxes, type MailboxConfig } from "./mailboxes";
+import { enforceLaneHealth, getState, pauseMailbox, smtpMailboxes, type MailboxConfig } from "./mailboxes";
 
 export const INTENTS = ["interested", "pricing", "link_request", "not_now", "unsubscribe", "wrong_person", "question", "other"] as const;
 export type Intent = (typeof INTENTS)[number];
@@ -91,13 +91,12 @@ export async function pollInbox(env: Env, max = 15): Promise<number> {
   return n;
 }
 
-/** Poll every SMTP/IMAP mailbox: INBOX and the spam folder (a prospect's reply caught by the provider's filter is
- *  still a reply). Only UIDs above the stored high-water mark are fetched; first run just sets the mark.
- *  Called on the inbox cron slot = once per 5 minutes (polite to any provider; Gmail IMAP allows far more). */
+/** Poll SMTP/IMAP inbox and spam with independent resumable cursors.
+ * This is partial history only, not a certificate of complete suppression coverage. */
 export async function pollMailboxes(env: Env, maxPerFolder = 8): Promise<number> {
   let n = 0;
   for (const cfg of smtpMailboxes(env)) {
-    try { n += await pollOne(env, cfg, maxPerFolder); }
+    try { n += await pollOne(env, cfg, Math.min(40,Math.max(1,maxPerFolder))); }
     catch (e) {
       if (e instanceof ImapError && e.failure === "auth") await pauseMailbox(env, cfg.id, `IMAP login rejected (${e.message.slice(0, 120)}). Update MAILBOX_${cfg.id.toUpperCase()}_PASS, then resume.`);
       else await logError(env, `imap:${cfg.id}`, e);
@@ -106,47 +105,64 @@ export async function pollMailboxes(env: Env, maxPerFolder = 8): Promise<number>
   return n;
 }
 
+export async function historyCursorKey(cfg: MailboxConfig, folder: string): Promise<string> {
+  // Bind cursors to the actual mailbox identity and folder, not just a reusable lane ID.
+  const data = new TextEncoder().encode(`${cfg.user.toLowerCase()}\0${folder}`);
+  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', data));
+  return `imap-history-v2:${cfg.id}:${Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('')}`;
+}
 async function pollOne(env: Env, cfg: MailboxConfig, maxPerFolder: number): Promise<number> {
-  const state = await getState(env, cfg.id);
-  const marks = { ...(state.imap ?? {}) };
   const ours = [cfg.user, ...(await ownAddresses(env))];
   const s = await ImapSession.open({ host: cfg.imapHost, port: cfg.imapPort, user: cfg.user, pass: cfg.pass });
   let n = 0;
   try {
-    for (const folder of ["INBOX", cfg.spamFolder]) {
-      let box: { uidValidity: number; uidNext: number; exists: number };
-      try { box = await s.examine(folder); } catch { continue; } // e.g. no spam folder on this provider
-      const mark = marks[folder];
-      if (!mark || mark.v !== box.uidValidity) { // first run / mailbox rebuilt: start from now, don't replay history
-        marks[folder] = { v: box.uidValidity, u: Math.max(0, box.uidNext - 1) };
-        continue;
+    for (const folder of [...new Set(["INBOX", cfg.spamFolder])]) {
+      const key = await historyCursorKey(cfg,folder);
+      const previous = await getSetting(env,key);
+      let mark: {v:number;u:number;historyThrough:number} | null = null;
+      if (previous) {
+        try { const p = JSON.parse(previous); if (Number.isSafeInteger(p.v) && p.v > 0 && Number.isSafeInteger(p.u) && p.u >= 0 && Number.isSafeInteger(p.historyThrough) && p.historyThrough >= 0) mark = p; } catch { /* safely restart */ }
       }
-      if (box.uidNext && box.uidNext - 1 <= mark.u) continue; // nothing new (no SEARCH needed)
-      const uids = (await s.uidSearch(`UID ${mark.u + 1}:*`)).filter((u) => u > mark.u).sort((a, b) => a - b).slice(0, maxPerFolder);
-      for (const msg of await s.fetch(uids)) {
+      // A folder failure is never silently reported as complete coverage.
+      const box = await s.examine(folder);
+      if (!Number.isSafeInteger(box.uidValidity) || box.uidValidity < 1 || !Number.isSafeInteger(box.uidNext) || box.uidNext < 1) throw new Error('invalid IMAP UID metadata');
+      if (mark?.v === box.uidValidity && mark.u >= box.uidNext) throw new Error('inconsistent IMAP cursor');
+      const same = mark?.v === box.uidValidity;
+      const from = same ? mark!.u + 1 : 1;
+      const historyThrough = same ? mark!.historyThrough : box.uidNext - 1;
+      const found = await s.uidSearch(`UID ${from}:*`);
+      if (!Array.isArray(found) || found.some(u=>!Number.isSafeInteger(u)||u<1)) throw new Error('invalid IMAP search');
+      const uids = found.filter(u=>u>=from && u<box.uidNext).sort((a,b)=>a-b).slice(0,maxPerFolder);
+      const messages = await s.fetch(uids);
+      if (messages.length !== uids.length || new Set(messages.map(m=>m.uid)).size !== uids.length ||
+          uids.some(u=>!messages.some(m=>m.uid===u)) || messages.some(m=>!m.header || !(m.text instanceof Uint8Array)))
+        throw new Error('incomplete IMAP fetch');
+      for (const msg of messages.sort((a,b)=>a.uid-b.uid)) {
         const h = parseHeaders(msg.header);
         const text = bodyText(h["content-type"] || "text/plain", h["content-transfer-encoding"] || "", msg.text);
-        const from = addrOf(h.from || "");
-        const kind = classifyInbound({ from, subject: h.subject || "", text, headers: h }).kind;
+        const fromAddr = addrOf(h.from || "");
+        const kind = classifyInbound({ from:fromAddr, subject:h.subject || "", text, headers:h }).kind;
         const bounce = isBounce(h) || kind === "bounce";
         const own = freshText(text);
-        try {
-          if (await ingest(env, {
-            key: `${cfg.id}:${folder === "INBOX" ? "i" : "s"}:${box.uidValidity}:${msg.uid}`, mailbox: cfg.id, threadId: null,
-            rfcId: h["message-id"], refs: h.references, from, subject: h.subject || "",
-            snippet: snippetOf(bounce ? text : own || text, 500),
-            bounce, failed: bounce ? failedRecipient(h, text, ours) : null,
-            auto: !bounce && (!from || ours.includes(from) || isAutoReply(h) || kind === "auto"), kind,
-          }, ours)) n++;
-        } catch (e) { await logError(env, `triage:${cfg.id}`, e); }
-        marks[folder] = { v: box.uidValidity, u: Math.max(marks[folder].u, msg.uid) };
+        if (await ingest(env, {
+          key:`${key}:${box.uidValidity}:${msg.uid}`, mailbox:cfg.id, threadId:null,
+          rfcId:h["message-id"], refs:h.references, from:fromAddr, subject:h.subject || "",
+          snippet:snippetOf(bounce ? text : own || text, 500), bounce,
+          failed:bounce ? failedRecipient(h,text,ours) : null,
+          auto:!bounce && (!fromAddr || ours.includes(fromAddr) || isAutoReply(h) || kind === "auto"), kind,
+        }, ours, msg.uid <= historyThrough)) n++;
       }
+      const after = await s.examine(folder);
+      if (after.uidValidity !== box.uidValidity) throw new Error('IMAP UIDVALIDITY changed during scan');
+      const u = uids.length ? Math.max(...uids) : box.uidNext - 1;
+      const value = JSON.stringify({v:box.uidValidity,u,historyThrough});
+      // Independent CAS prevents overlapping polls from overwriting progress or a lane pause.
+      const saved = previous === null
+        ? await run(env,"INSERT OR IGNORE INTO settings(key,value,updated_at) VALUES (?,?,datetime('now'))",key,value)
+        : await run(env,"UPDATE settings SET value=?,updated_at=datetime('now') WHERE key=? AND value=?",value,key,previous);
+      if (!saved.success || !Number(saved.meta?.changes ?? 0)) throw new Error('IMAP cursor changed concurrently');
     }
   } finally { await s.logout(); }
-  state.imap = marks;
-  // Liveness, at most hourly (an unchanged state costs no write).
-  state.lastPollOk = new Date().toISOString().slice(0, 13);
-  await saveState(env, cfg.id, state);
   return n;
 }
 
@@ -155,8 +171,8 @@ async function ownAddresses(env: Env): Promise<string[]> {
 }
 
 /** Store + classify + act on one inbound message. Returns true when it was a real reply that got handled. */
-export async function ingest(env: Env, m: Inbound, ours: string[]): Promise<boolean> {
-  if (await first(env, "SELECT 1 FROM email_threads WHERE gmail_message_id = ?", m.key)) return false;
+export async function ingest(env: Env, m: Inbound, ours: string[], historyOnly = false): Promise<boolean> {
+  const existing = await first(env, "SELECT 1 FROM email_threads WHERE gmail_message_id = ?", m.key);
   const base = [m.key, m.threadId, m.rfcId || null, m.from, m.subject.slice(0, 300), m.snippet.slice(0, 1000), m.mailbox, m.refs?.slice(0, 900) || null] as const;
   const insert = (intent: string | null, status: string, contactId: number | null = null, memberId: number | null = null) => run(env,
     `INSERT OR IGNORE INTO email_threads (gmail_message_id, gmail_thread_id, rfc_message_id, from_email, subject, snippet, mailbox, references_hdr, contact_id, member_id, intent, status)
@@ -166,24 +182,36 @@ export async function ingest(env: Env, m: Inbound, ours: string[]): Promise<bool
     // Full mailbox, temporary refusal, unmonitored inbox, person left: not a stop and not a bounce. End quietly.
     const target = m.bounce ? m.failed : m.from;
     if (target) await recordUndeliverable(env, target);
-    await insert("undeliverable", "auto");
+    if (!existing) await insert("undeliverable", "auto");
     return false;
   }
   if (m.bounce) {
     if (m.failed) await recordBounce(env, m.failed);
-    await insert("bounce", "auto");
+    if (!existing) await insert("bounce", "auto");
     if (m.mailbox) await enforceLaneHealth(env, m.mailbox);
     return false;
   }
-  if (m.auto || ours.includes(m.from)) { await insert(null, "skipped"); return false; }
+  if (m.auto || ours.includes(m.from)) { if (!existing) await insert(null, "skipped"); return false; }
 
   const contact = await first<{ id: number; company_id: number }>(env, "SELECT id, company_id FROM contacts WHERE lower(email) = ?", m.from);
   const member = await first<{ id: number }>(env, "SELECT id FROM members WHERE lower(email) = ?", m.from);
   const known = contact || member || (await first(env, "SELECT 1 FROM outbox WHERE to_email = ? AND status = 'sent'", m.from));
-  if (!known) { await insert(null, "skipped"); return false; } // not a reply to us: leave for the human, no LLM spend
+  if (!known) { if (!existing) await insert(null, "skipped"); return false; } // do not suppress unrelated senders
 
-  const intent = (m.kind === "stop" ? "unsubscribe" : null) ?? ruleIntent(m.subject, m.snippet) ?? (await classify(env, `Subject: ${m.subject}\n\n${m.snippet}`, INTENTS,
+  const rule = (m.kind === "stop" ? "unsubscribe" : null) ?? ruleIntent(m.subject, m.snippet);
+  // A stop must be durable even if a previous run inserted a thread and crashed before action.
+  if (rule === "unsubscribe" || rule === "wrong_person") await optOut(env,m.from,historyOnly ? "historical-reply" : "reply");
+  if (existing && !historyOnly) return false;
+  const intent = rule ?? (historyOnly ? "other" : await classify(env, `Subject: ${m.subject}\n\n${m.snippet}`, INTENTS,
     "Classify the intent of this reply to a sales/marketing email about a website audit report.", "other"));
+  if (historyOnly) {
+    // Backfill must never fire automated replies to old conversations. Keep them
+    // for human review, and hold any queued cold/nurture continuation first.
+    await run(env,"UPDATE outbox SET status='skipped', error='historical reply' WHERE lower(to_email)=? AND status='pending' AND class IN ('cold','nurture')",m.from.toLowerCase());
+    if (contact) await run(env,"UPDATE touches SET status='replied' WHERE contact_id=? AND status IN ('queued','sent','accepted')",contact.id);
+    if (!existing) await insert(intent,"new",contact?.id ?? null,member?.id ?? null);
+    return !existing;
+  }
   await insert(intent, "new", contact?.id ?? null, member?.id ?? null);
   if (contact) await run(env, "UPDATE touches SET status = CASE WHEN ? IN ('interested','pricing','link_request') THEN 'positive' ELSE 'replied' END WHERE contact_id = ? AND status IN ('sent','accepted')", intent, contact.id);
   await act(env, { ...m, intent, contactId: contact?.id ?? null, companyId: contact?.company_id ?? null });
