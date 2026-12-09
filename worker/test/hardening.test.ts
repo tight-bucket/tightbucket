@@ -15,7 +15,7 @@ let env: any, q: (sql: string, ...b: unknown[]) => any[];
 beforeEach(async () => {
   const d = await makeD1();
   q = d.q;
-  env = { DB: d.DB, WHOP_PLAN_MAP: PLAN_MAP, SITE_URL: "https://tightbucket.com", OWNER_NAME: "Sam", OWNER_EMAIL: "sam@tightbucket.com", APP_SECRET: "x".repeat(32), DEV_MODE: "false", EMAIL_DAILY_CAP: "400" };
+  env = { DB: d.DB, MAIL_COORDINATOR_TEST: async () => true, WHOP_PLAN_MAP: PLAN_MAP, SITE_URL: "https://tightbucket.com", OWNER_NAME: "Sam", OWNER_EMAIL: "sam@tightbucket.com", APP_SECRET: "x".repeat(32), DEV_MODE: "false", EMAIL_DAILY_CAP: "400" };
 });
 
 const mem = (type: string, id: string, plan: string, extra: Record<string, unknown> = {}) =>
@@ -116,12 +116,12 @@ describe("input coercion and SSRF guards", () => {
 
 describe("outbox resilience", () => {
   const queue = (cls = "transactional") => q("INSERT INTO outbox (to_email, subject, body_text, class, priority) VALUES ('a@b.com', 's', 'hi', ?, 1)", cls);
-  beforeEach(() => { q("INSERT INTO settings (key, value) VALUES ('google_status', 'ok')"); });
-  it("a connection problem (token unusable) keeps the mail pending and backs off, instead of failing it", async () => {
+  beforeEach(() => { q("INSERT INTO settings (key, value) VALUES ('google_status', 'ok'), ('google_email','synthetic@gmail.test')"); });
+  it("a connection problem with unknown outcome quarantines instead of retrying", async () => {
     queue();
     const s = await processOutbox(env, 5);
     const row = q("SELECT status, send_after > datetime('now') AS later FROM outbox")[0];
-    expect(row).toEqual({ status: "pending", later: 1 });
+    expect(row.status).toBe("uncertain");
     expect(s).toMatchObject({ sent: 0, failed: 0, deferred: 1 });
   });
   it("kill_cold holds already-queued cold mail", async () => {

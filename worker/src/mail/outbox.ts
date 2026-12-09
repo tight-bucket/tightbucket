@@ -1,3 +1,5 @@
+import { coordinationClient } from "./coordination";
+import { flushSuppressions, hasPendingSuppressions } from "./suppression-sync";
 import type { Env } from "../env";
 import { all, first, getSetting, logError, run } from "../lib/db";
 import { signToken } from "../lib/crypto";
@@ -19,7 +21,9 @@ export interface EnqueueInput {
 }
 
 export async function isOptedOut(env: Env, email: string) {
-  return !!(await first(env, "SELECT 1 FROM optouts WHERE email = ?", email.toLowerCase()));
+  const r = await env.DB.prepare("SELECT 1 FROM optouts WHERE lower(email) = ? LIMIT 1").bind(email.toLowerCase()).all();
+  if (!r.success || !Array.isArray(r.results)) throw new Error("suppression state unavailable");
+  return r.results.length > 0;
 }
 
 export async function enqueue(env: Env, m: EnqueueInput): Promise<number | null> {
@@ -65,6 +69,8 @@ export async function processOutbox(env: Env, max = 25): Promise<{ sent: number;
   const gmailOk = (await getSetting(env, "google_status")) === "ok";
   const boxes = smtpMailboxes(env);
   if (!gmailOk && !boxes.length) return stats;
+  const coordinator = coordinationClient(env);
+  if (!coordinator || !(await flushSuppressions(env, coordinator))) return stats;
 
   // Read a wider window than we send: rows held back this tick (a capped lane, cold on hold, pacing) must not fill the
   // whole LIMIT and starve sendable mail queued behind them. Sending still stops at `max`.
@@ -132,19 +138,39 @@ export async function processOutbox(env: Env, max = 25): Promise<{ sent: number;
       let attachments: Awaited<ReturnType<typeof attachmentsFor>> = [];
       try { attachments = await attachmentsFor(env, m, postal); } catch (e) { await logError(env, "outbox", `brief: ${e instanceof Error ? e.message : String(e)}`); }
 
+      // The Gmail API identity must be explicit; never substitute OWNER_EMAIL for quota mapping.
+      const mailboxIdentity = lane.kind === "gmail" ? (await getSetting(env, "google_email")) : lane.cfg.user;
+      if (!mailboxIdentity) { stats.deferred++; continue; }
+      const attempt = crypto.randomUUID();
+      if (!(await coordinator('reserve',{request_id:attempt,mailbox:mailboxIdentity,recipient:m.to_email,mail_class:bulk ? 'cold' : 'transactional'}))) {stats.deferred++;continue;}
+      // Claim is independent of mailbox assignment, so denial restores the exact queued row.
+      const claim = await run(env,"UPDATE outbox SET status='sending' WHERE id=? AND status='pending'",m.id);
+      if (!claim.success || !Number(claim.meta?.changes ?? 0)) continue;
+      if (!(await coordinator('consume',{request_id:attempt}))) {
+        await run(env,"UPDATE outbox SET status='pending' WHERE id=? AND status='sending'",m.id); stats.deferred++; continue;
+      }
+      const current = await first<{status:string}>(env,"SELECT status FROM outbox WHERE id=?",m.id);
+      const latestKill = await getSetting(env,"kill_email");
+      const latestCold = bulk && (await getSetting(env,"kill_cold")) === '1';
+      if (current?.status !== 'sending' || latestKill === '1' || latestCold || await isOptedOut(env,m.to_email) || await hasPendingSuppressions(env) ||
+          (lane.kind === 'smtp' && !usable(await getState(env,lane.id),Date.now()))) {
+        await run(env,"UPDATE outbox SET status='pending' WHERE id=? AND status='sending'",m.id);stats.deferred++;continue;
+      }
       if (lane.kind === "gmail") {
         try {
-          const fromEmail = (await getSetting(env, "google_email")) || env.OWNER_EMAIL;
+          const fromEmail = mailboxIdentity;
           const mime = buildMime({
             from: fromEmail, fromName: signer(env), to: m.to_email, subject: m.subject,
             text: m.body_text + foot.text, html: m.body_html ? m.body_html + foot.html : undefined,
             inReplyTo: m.in_reply_to, references: m.references_hdr, listUnsubscribe, attachments,
           });
           const sent = await sendMime(env, mime, m.thread_id);
-          await run(env, "UPDATE outbox SET status = 'sent', sent_at = datetime('now'), mailbox = 'gmail', gmail_message_id = ?, thread_id = COALESCE(thread_id, ?) WHERE id = ?", sent.id, sent.threadId, m.id);
-          await touchStatus(env, m.class === "reply" ? null : m.touch_id, "sent");
-          budget.record(m.class, "gmail");
-          stats.sent++;
+          const saved = await run(env, "UPDATE outbox SET status = 'sent', sent_at = datetime('now'), mailbox = 'gmail', gmail_message_id = ?, thread_id = COALESCE(thread_id, ?) WHERE id = ? AND status = 'sending'", sent.id, sent.threadId, m.id);
+          if (!saved.success) throw new Error('acceptance persistence failed');
+          budget.record(m.class, "gmail"); stats.sent++;
+          if (!Number(saved.meta?.changes ?? 0)) { await logError(env,"outbox",`accepted Gmail send row ${m.id} needs manual reconciliation`); continue; }
+          try { await touchStatus(env, m.class === "reply" ? null : m.touch_id, "sent"); }
+          catch { await logError(env,"outbox","accepted Gmail touch needs manual reconciliation"); }
         } catch (e) {
           const msg = e instanceof Error ? e.message : String(e);
           // Only a Gmail 4xx about THIS message (bad address, malformed MIME) is permanent. Everything else (auth/refresh
@@ -153,14 +179,14 @@ export async function processOutbox(env: Env, max = 25): Promise<{ sent: number;
             || (e instanceof Error && /^Invalid email:/.test(msg));
           if (!permanent) {
             stats.deferred++;
-            const wait = e instanceof GmailError && e.status >= 500 ? "+15 minutes" : "+1 hour";
-            await run(env, "UPDATE outbox SET send_after = datetime('now', ?), error = ? WHERE id = ?", wait, msg.slice(0, 300), m.id);
+            // A timeout or server failure may follow Gmail acceptance: never auto-retry.
+            await run(env, "UPDATE outbox SET status='uncertain', error=? WHERE id=? AND status='sending'", msg.slice(0, 300), m.id);
             await logError(env, "outbox", msg);
             blocked.add("gmail:*");
             continue;
           }
           stats.failed++;
-          await run(env, "UPDATE outbox SET status = 'failed', error = ? WHERE id = ?", msg.slice(0, 300), m.id);
+          await run(env, "UPDATE outbox SET status = 'failed', error = ? WHERE id = ? AND status='sending'", msg.slice(0, 300), m.id);
           await touchStatus(env, m.class === "reply" ? null : m.touch_id, "failed");
           await logError(env, "outbox", msg);
         }
@@ -186,12 +212,16 @@ export async function processOutbox(env: Env, max = 25): Promise<{ sent: number;
           attachments: attachments.length && !(m.body_html && !(cfg.noLinks && bulk)) ? attachments : undefined,
         });
         await session.send(cfg.user, m.to_email, mime);
-        await run(env, "UPDATE outbox SET status = 'sent', sent_at = datetime('now'), mailbox = ?, rfc_message_id = ?, error = NULL WHERE id = ?", lane.id, messageId, m.id);
-        await touchStatus(env, m.class === "reply" ? null : m.touch_id, "sent");
+        const saved = await run(env, "UPDATE outbox SET status = 'sent', sent_at = datetime('now'), mailbox = ?, rfc_message_id = ?, error = NULL WHERE id = ? AND status='sending'", lane.id, messageId, m.id);
+        if (!saved.success) throw new Error('acceptance persistence failed');
         budget.record(m.class, lane.id);
         perTick.set(lane.id, (perTick.get(lane.id) ?? 0) + 1);
-        if (!lane.state.firstSentAt) { lane.state.firstSentAt = new Date().toISOString(); await saveState(env, lane.id, lane.state); }
         stats.sent++;
+        if (!Number(saved.meta?.changes ?? 0)) { await logError(env,"outbox",`accepted SMTP send row ${m.id} needs manual reconciliation`); continue; }
+        try {
+          await touchStatus(env, m.class === "reply" ? null : m.touch_id, "sent");
+          if (!lane.state.firstSentAt) { lane.state.firstSentAt = new Date().toISOString(); await saveState(env, lane.id, lane.state); }
+        } catch { await logError(env,"outbox","accepted SMTP bookkeeping needs manual reconciliation"); }
       } catch (e) {
         const msg = (e instanceof Error ? e.message : String(e)).slice(0, 300);
         // A malformed address/message (buildMime "Invalid email: …") is about THIS row: fail it, keep the lane going.
@@ -203,9 +233,9 @@ export async function processOutbox(env: Env, max = 25): Promise<{ sent: number;
           // A full / temporarily refusing mailbox is not the address's fault: it ends this contact quietly and counts as
           // neither a bounce nor a stop (owner 2026-11-04).
           const soft = f === "recipient" && /\b(5\.2\.2|4\.\d\.\d+)\b|mailbox (is )?full|over (the )?quota|quota exceeded|insufficient (storage|space)|out of storage|temporar/i.test(msg);
-          if (soft) await run(env, "UPDATE outbox SET status = 'failed', mailbox = ?, sent_at = datetime('now'), error = ? WHERE id = ?", lane.id, `undeliverable (smtp): ${msg}`.slice(0, 300), m.id);
-          else if (f === "recipient") await run(env, "UPDATE outbox SET status = 'failed', mailbox = ?, sent_at = datetime('now'), error = ? WHERE id = ?", lane.id, `bounced (smtp): ${msg}`.slice(0, 300), m.id);
-          else await run(env, "UPDATE outbox SET status = 'failed', mailbox = ?, error = ? WHERE id = ?", lane.id, msg, m.id);
+          if (soft) await run(env, "UPDATE outbox SET status = 'failed', mailbox = ?, sent_at = datetime('now'), error = ? WHERE id = ? AND status='sending'", lane.id, `undeliverable (smtp): ${msg}`.slice(0, 300), m.id);
+          else if (f === "recipient") await run(env, "UPDATE outbox SET status = 'failed', mailbox = ?, sent_at = datetime('now'), error = ? WHERE id = ? AND status='sending'", lane.id, `bounced (smtp): ${msg}`.slice(0, 300), m.id);
+          else await run(env, "UPDATE outbox SET status = 'failed', mailbox = ?, error = ? WHERE id = ? AND status='sending'", lane.id, msg, m.id);
           await touchStatus(env, m.class === "reply" ? null : m.touch_id, "failed");
           if (soft) await run(env, "INSERT OR IGNORE INTO optouts (email, source) VALUES (?, 'undeliverable')", m.to_email);
           else if (f === "recipient") {
@@ -215,8 +245,8 @@ export async function processOutbox(env: Env, max = 25): Promise<{ sent: number;
           continue;
         }
         stats.deferred++;
-        const wait = f === "policy" ? "+2 hours" : f === "auth" ? "+6 hours" : "+30 minutes";
-        await run(env, "UPDATE outbox SET send_after = datetime('now', ?), error = ? WHERE id = ?", wait, msg, m.id);
+        // Unknown transport or persistence outcomes must be reconciled, never automatically retried.
+        await run(env, "UPDATE outbox SET status='uncertain', error=? WHERE id=? AND status='sending'", msg, m.id);
         blocked.add(`${lane.id}:*`);
         const s = sessions.get(lane.id); sessions.delete(lane.id); if (s) await s.quit();
         if (f === "auth") await pauseMailbox(env, lane.id, `SMTP login rejected (${msg.slice(0, 120)}). Update the MAILBOX_${lane.id.toUpperCase()}_PASS secret, then resume.`, lane.state);
@@ -228,7 +258,7 @@ export async function processOutbox(env: Env, max = 25): Promise<{ sent: number;
       }
     }
   } finally {
-    for (const s of sessions.values()) await s.quit();
+    for (const s of sessions.values()) await s.quit().catch(() => {});
   }
   return stats;
 }

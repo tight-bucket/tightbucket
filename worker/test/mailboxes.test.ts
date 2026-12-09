@@ -229,6 +229,7 @@ let env: any, q: (sql: string, ...b: unknown[]) => any[];
 const base = {
   SITE_URL: "https://0x.tightbucket.workers.dev", OWNER_NAME: "Sam", OWNER_EMAIL: "sam@x.com", APP_SECRET: "x".repeat(32), DEV_MODE: "false",
   EMAIL_DAILY_CAP: "400", EMAIL_CAP_COLD: "40", GMAIL_MODE: "modify", LLM_MODEL: "@cf/meta/llama-3.1-8b-instruct-fp8-fast",
+  MAIL_COORDINATOR_TEST: async () => true,
   MAILBOXES: '[{"id":"gm1","host":"smtp.gmail.com","fromName":"TightBucket","daily":20,"hourly":8}]', MAILBOX_GM1_USER: "tb@gmail.com", MAILBOX_GM1_PASS: "pw",
 };
 type Sent = { from: string; to: string; mime: string };
@@ -288,7 +289,7 @@ describe("outbox lanes (Gmail API not connected → the Gmail SMTP lane carries 
     const r = await processOutbox(env, 15);
     expect(r).toMatchObject({ sent: 0, deferred: 1 });
     expect((await getState(env, "gm1")).status).toBe("paused");
-    expect(q("SELECT status FROM outbox")[0].status).toBe("pending");
+    expect(q("SELECT status FROM outbox")[0].status).toBe("uncertain");
     expect((await processOutbox(env, 15)).sent).toBe(0); // paused lane: nothing leaves
   });
 });
