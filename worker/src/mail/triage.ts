@@ -212,10 +212,12 @@ async function act(env: Env, x: Acted) {
     if (touch && v && !already) {
       const url = await sampleReportUrl(env, x.companyId);
       if (url) vars.reportUrl = url;
-      await enqueue(env, { to: x.from, subject: reSubject, text: fill(REPLY_AG, { ...vars, ...v, sampleLine: sampleLine(url, String(v.company)) }), cls: "reply",
+      const queued = await enqueue(env, { to: x.from, subject: reSubject, text: fill(REPLY_AG, { ...vars, ...v, sampleLine: sampleLine(url, String(v.company)) }), cls: "reply",
         threadId: x.threadId, inReplyTo: x.rfcId, references: refs, contactId: x.contactId, touchId: touch.id, mailbox: x.mailbox ?? "gmail" });
-      await notifyOwner(env, { title: `✅ ${x.from} (agency) replied`, message: `Sample pack sent automatically (${v.domain}).\n"${x.snippet.slice(0, 200)}"\nIf they want it weekly, set them up on Leads.`, priority: 3, tags: ["white_check_mark"] });
-      sent = true;
+      if (queued) {
+        await notifyOwner(env, { title: `✅ ${x.from} (agency) replied`, message: `Sample pack queued for delivery (${v.domain}); delivery is not confirmed.\n"${x.snippet.slice(0, 200)}"\nIf they want it weekly, set them up on Leads.`, priority: 3, tags: ["white_check_mark"] });
+        sent = true;
+      }
     }
     if (x.intent === "link_request" && (sent || already)) return done();
     return draftForHuman(env, x, vars, reSubject, refs);
@@ -236,9 +238,10 @@ async function act(env: Env, x: Acted) {
       return;
     case "link_request":
       if (vars.reportUrl) { // safe to automate: deterministic content, sent in-thread from the same mailbox
-        await enqueue(env, { to: x.from, subject: reSubject, text: fill(REPLY_FALLBACK.link_request, vars), cls: "reply", threadId: x.threadId, inReplyTo: x.rfcId, references: refs, contactId: x.contactId, mailbox: x.mailbox ?? "gmail" });
+        const queued = await enqueue(env, { to: x.from, subject: reSubject, text: fill(REPLY_FALLBACK.link_request, vars), cls: "reply", threadId: x.threadId, inReplyTo: x.rfcId, references: refs, contactId: x.contactId, mailbox: x.mailbox ?? "gmail" });
+        if (!queued) return draftForHuman(env, x, vars, reSubject, refs);
         await done();
-        await notifyOwner(env, { title: `✅ ${x.from} said yes`, message: `Report sent automatically${vars.domain ? ` (${vars.domain})` : ""}.\n"${x.snippet.slice(0, 200)}"\nWatch for their next reply.`, priority: 3, tags: ["white_check_mark"] });
+        await notifyOwner(env, { title: `✅ ${x.from} said yes`, message: `Report queued for delivery${vars.domain ? ` (${vars.domain})` : ""}; delivery is not confirmed.\n"${x.snippet.slice(0, 200)}"\nWatch for their next reply.`, priority: 3, tags: ["white_check_mark"] });
         return;
       }
       return draftForHuman(env, x, vars, reSubject, refs); // no report found → human drafts
