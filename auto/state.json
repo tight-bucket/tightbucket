@@ -1,14 +1,14 @@
 {
  "used": {
   "shipping-shown-late": 5,
-  "pricing-page-one-question": 4,
+  "pricing-page-one-question": 5,
   "dmarc-before-volume": 2,
   "prospect-audit-opener": 3,
-  "mobile-first-screen": 4,
-  "signup-field-count": 4,
+  "mobile-first-screen": 5,
+  "signup-field-count": 5,
   "promo-store-audit": 1,
   "reports-clients-read": 3,
-  "reviews-near-button": 4,
+  "reviews-near-button": 5,
   "onboarding-email-spam": 4,
   "leak-index-2026-11": 2,
   "returns-policy-clarity": 4,
@@ -30,7 +30,7 @@
   "changelog-trust": 4,
   "white-label-consistency": 3,
   "promo-plans-store": 1,
-  "speed-to-lead": 1,
+  "speed-to-lead": 2,
   "retainer-monitoring": 2,
   "promo-saas-audit": 1,
   "prospect-checks-site": 1,
@@ -51,7 +51,8 @@
   "signature-links": 1,
   "promo-cold-email-grader": 1,
   "promo-sales-dmarc": 1,
-  "promo-sales-monitor": 1
+  "promo-sales-monitor": 1,
+  "promo-plans-sales": 1
  },
  "published": [
   {
@@ -3765,18 +3766,206 @@
    "topic": "at://did:plc:tr2",
    "due": "",
    "ok": true
+  },
+  {
+   "ts": "2026-12-10T00:51:50+00:00",
+   "kind": "value",
+   "platform": "pinterest",
+   "topic": "mobile-first-screen",
+   "due": "2026-12-10T01:06:00Z",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/703f4d98d0146a0357b11b2136f21ffd2a3893d25ef39913f3a182ccaedd0324.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-12-10T00:51:51+00:00",
+   "kind": "value",
+   "platform": "tumblr",
+   "topic": "mobile-first-screen",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/4d2be1983122971d172808424db4de766283358f127295983971ba2eb7b5a352.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-12-10T00:51:54+00:00",
+   "kind": "value",
+   "platform": "pinterest",
+   "topic": "reviews-near-button",
+   "due": "2026-12-10T01:46:00Z",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/86205c70630c4f5e7ad5855d90d9e443c0128578313702187ff2e2aeec168873.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-12-10T00:52:03+00:00",
+   "kind": "value",
+   "platform": "bsky",
+   "topic": "pricing-page-one-question",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "upload",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-12-10T00:52:05+00:00",
+   "kind": "value",
+   "platform": "nostrnote",
+   "topic": "pricing-page-one-question",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/5420d1e752524e8aff103412136a351f183a6f86b40afca34f4fafe9a4c8dac0.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-12-10T00:52:09+00:00",
+   "kind": "value",
+   "platform": "mastodon",
+   "topic": "pricing-page-one-question",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "upload",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-12-10T00:52:11+00:00",
+   "kind": "value",
+   "platform": "discord",
+   "topic": "pricing-page-one-question",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/6fc1f9f57fa65148e116d7537210c6862d45377041f81a3f8ab5203ec1e974fc.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-12-10T00:52:21+00:00",
+   "kind": "value",
+   "platform": "bsky",
+   "topic": "signup-field-count",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "upload",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-12-10T00:52:22+00:00",
+   "kind": "value",
+   "platform": "nostrnote",
+   "topic": "signup-field-count",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/3585192ad0d547a4272501f456b86f0c7dc8a045c8040dd619102513ab211b76.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-12-10T00:52:24+00:00",
+   "kind": "value",
+   "platform": "mastodon",
+   "topic": "signup-field-count",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "upload",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-12-10T00:52:26+00:00",
+   "kind": "value",
+   "platform": "discord",
+   "topic": "signup-field-count",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/8b7d466ff49f04e9b396ea26b83ce4f3713733336c45c830c350850e12f7c237.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-12-10T00:52:32+00:00",
+   "kind": "value",
+   "platform": "whop_private",
+   "topic": "speed-to-lead",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/e5713f667fccb0f8383ffafeb9204fea94527d649ce1de5c85813637c98307fc.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-12-10T00:52:37+00:00",
+   "kind": "promo",
+   "platform": "pinterest",
+   "topic": "promo-plans-sales",
+   "due": "2026-12-10T01:07:00Z",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/9c1928dd6d8f8ef894f2db967c8efe1e0f8afcf9d1c71f61f604563b7b16af1e.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-12-10T00:52:38+00:00",
+   "kind": "promo",
+   "platform": "bsky",
+   "topic": "promo-plans-sales",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "upload",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-12-10T00:52:40+00:00",
+   "kind": "promo",
+   "platform": "nostrnote",
+   "topic": "promo-plans-sales",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/1fe6a9d6dd75a5a241a437cb0d1d32bfb35c2b674988d60d0d32ef749dd256d5.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-12-10T00:53:02+00:00",
+   "kind": "reply",
+   "platform": "bsky",
+   "topic": "at://did:plc:74t",
+   "due": "",
+   "ok": true
   }
  ],
  "channel_last": {
-  "pinterest": "2026-12-08T21:56:42+00:00",
-  "bsky": "2026-12-08T21:56:47+00:00",
-  "nostrnote": "2026-12-08T21:56:50+00:00",
-  "mastodon": "2026-12-08T21:56:21+00:00",
-  "discord": "2026-12-08T21:57:03+00:00",
-  "tumblr": "2026-12-08T21:56:36+00:00",
+  "pinterest": "2026-12-10T00:52:38+00:00",
+  "bsky": "2026-12-10T00:52:38+00:00",
+  "nostrnote": "2026-12-10T00:52:40+00:00",
+  "mastodon": "2026-12-10T00:52:24+00:00",
+  "discord": "2026-12-10T00:52:26+00:00",
+  "tumblr": "2026-12-10T00:51:51+00:00",
   "nostr30023": "2026-12-05T12:20:27+00:00",
   "whop_public": "2026-12-03T12:32:55+00:00",
-  "whop_private": "2026-12-08T21:56:28+00:00"
+  "whop_private": "2026-12-10T00:52:32+00:00"
  },
  "last_longform": "2026-12-05T12:20:30+00:00",
  "ledger": [],
@@ -3872,7 +4061,8 @@
   "at://did:plc:xdcewwte5urg4zdc4ud3esda/app.bsky.feed.post/3n43573vzy22q",
   "at://did:plc:rr6jjxtg2pdoz5fcqp45fedh/app.bsky.feed.post/3n3j7dyo2nk2u",
   "at://did:plc:tr2s5v5bk6vss56msnkj6kvi/app.bsky.feed.post/3n44jjheaar2w",
-  "at://did:plc:tr2s5v5bk6vss56msnkj6kvi/app.bsky.feed.post/3n44jjiqoaj2e"
+  "at://did:plc:tr2s5v5bk6vss56msnkj6kvi/app.bsky.feed.post/3n44jjiqoaj2e",
+  "at://did:plc:74t6qq5tbmmlp3ft2ijwmiiu/app.bsky.feed.post/3n4aldigevh2r"
  ],
  "reply_day": {
   "2026-11-05": {
@@ -3949,6 +4139,9 @@
   },
   "2026-12-08": {
    "bsky": 2
+  },
+  "2026-12-10": {
+   "bsky": 1
   }
  },
  "pin_i": 0,
@@ -4173,6 +4366,15 @@
    "whop_private": 1,
    "tumblr": 1,
    "pinterest": 2
+  },
+  "2026-12-10": {
+   "pinterest": 3,
+   "tumblr": 1,
+   "bsky": 3,
+   "nostrnote": 3,
+   "mastodon": 2,
+   "discord": 2,
+   "whop_private": 1
   }
  },
  "runs_today": {
@@ -4204,18 +4406,19 @@
   "2026-12-05": 3,
   "2026-12-06": 1,
   "2026-12-07": 1,
-  "2026-12-08": 1
+  "2026-12-08": 1,
+  "2026-12-10": 1
  },
  "used_ts": {
   "shipping-shown-late": "2026-12-08T21:56:42+00:00",
-  "pricing-page-one-question": "2026-12-05T12:21:01+00:00",
+  "pricing-page-one-question": "2026-12-10T00:52:12+00:00",
   "dmarc-before-volume": "2026-12-07T23:48:36+00:00",
   "prospect-audit-opener": "2026-12-04T19:01:23+00:00",
-  "mobile-first-screen": "2026-12-05T12:21:05+00:00",
-  "signup-field-count": "2026-12-05T18:45:16+00:00",
+  "mobile-first-screen": "2026-12-10T00:51:52+00:00",
+  "signup-field-count": "2026-12-10T00:52:27+00:00",
   "promo-store-audit": "2026-11-06T00:23:48+00:00",
   "reports-clients-read": "2026-12-05T18:45:10+00:00",
-  "reviews-near-button": "2026-12-05T18:45:13+00:00",
+  "reviews-near-button": "2026-12-10T00:51:55+00:00",
   "onboarding-email-spam": "2026-12-06T18:43:03+00:00",
   "leak-index-2026-11": "2026-11-08T10:46:33+00:00",
   "returns-policy-clarity": "2026-12-06T18:42:48+00:00",
@@ -4237,7 +4440,7 @@
   "changelog-trust": "2026-12-08T21:56:24+00:00",
   "white-label-consistency": "2026-12-08T21:56:37+00:00",
   "promo-plans-store": "2026-11-12T11:08:31+00:00",
-  "speed-to-lead": "2026-11-13T11:04:40+00:00",
+  "speed-to-lead": "2026-12-10T00:52:32+00:00",
   "retainer-monitoring": "2026-11-26T11:03:07+00:00",
   "promo-saas-audit": "2026-11-13T11:05:24+00:00",
   "prospect-checks-site": "2026-11-14T02:14:35+00:00",
@@ -4258,7 +4461,8 @@
   "signature-links": "2026-12-06T18:43:20+00:00",
   "promo-cold-email-grader": "2026-12-06T18:43:24+00:00",
   "promo-sales-dmarc": "2026-12-07T23:48:43+00:00",
-  "promo-sales-monitor": "2026-12-08T21:57:04+00:00"
+  "promo-sales-monitor": "2026-12-08T21:57:04+00:00",
+  "promo-plans-sales": "2026-12-10T00:52:42+00:00"
  },
  "llm_cb": {
   "github-models": {
@@ -4269,7 +4473,7 @@
  },
  "buffer_channels": {
   "fa7e68ba5c424c57": {
-   "at": 1796687251,
+   "at": 1796863903,
    "map": {
     "mastodon": "6aed0bf2e29c69a1717792a9",
     "pinterest": "6aed0b8fe29c69a17177837e"
