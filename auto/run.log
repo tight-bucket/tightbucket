@@ -1094,3 +1094,45 @@
 {"ts": "2026-12-12T03:19:16+00:00", "ev": "reply_sent", "platform": "bsky", "target": "at://did:plc:jll"}
 {"ts": "2026-12-12T03:19:18+00:00", "ev": "author", "provider": "cloudflare-ai", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "reply", "channel": "bsky"}
 {"ts": "2026-12-12T03:19:19+00:00", "ev": "reply_sent", "platform": "bsky", "target": "at://did:plc:7qc"}
+{"ts": "2026-12-13T01:58:48+00:00", "ev": "buffer_discovered", "services": ["mastodon", "pinterest"]}
+{"ts": "2026-12-13T01:59:02+00:00", "ev": "author", "provider": "cloudflare-ai", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "longform", "channel": "nostr30023"}
+{"ts": "2026-12-13T01:59:02+00:00", "ev": "rejected", "channel": "nostr30023", "topic": "saas-email-auth-plain", "attempt": 1, "problems": ["nostr30023: hype vocabulary ('delve')", "longform: 666 words outside 700-1700"]}
+{"ts": "2026-12-13T01:59:17+00:00", "ev": "author", "provider": "cloudflare-ai", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "longform", "channel": "nostr30023"}
+{"ts": "2026-12-13T01:59:17+00:00", "ev": "rejected", "channel": "nostr30023", "topic": "saas-email-auth-plain", "attempt": 2, "problems": ["nostr30023: hype vocabulary ('delve')"]}
+{"ts": "2026-12-13T01:59:21+00:00", "ev": "author", "provider": "cloudflare-ai", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "value", "channel": "whop_private"}
+{"ts": "2026-12-13T01:59:27+00:00", "ev": "whop_readback_reformatted", "id": "post_1Chxu2x35TEyuC719rBzUq", "kept": 1010, "want": 1007}
+{"ts": "2026-12-13T01:59:27+00:00", "ev": "published", "channel": "whop_private", "topic": "saas-email-auth-plain", "live": true}
+{"ts": "2026-12-13T01:59:28+00:00", "ev": "author", "provider": "cloudflare-ai", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "value", "channel": "bsky"}
+{"ts": "2026-12-13T01:59:30+00:00", "ev": "author", "provider": "cloudflare-ai", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "value", "channel": "tumblr"}
+{"ts": "2026-12-13T01:59:30+00:00", "ev": "bsky_session", "mode": "refresh"}
+{"ts": "2026-12-13T01:59:32+00:00", "ev": "published", "channel": "bsky", "topic": "client-onboarding-checklist", "live": true}
+{"ts": "2026-12-13T01:59:32+00:00", "ev": "published", "channel": "tumblr", "topic": "client-onboarding-checklist", "live": true}
+{"ts": "2026-12-13T01:59:34+00:00", "ev": "author", "provider": "cloudflare-ai", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "value", "channel": "bsky"}
+{"ts": "2026-12-13T01:59:34+00:00", "ev": "bsky_session", "mode": "refresh"}
+{"ts": "2026-12-13T01:59:35+00:00", "ev": "published", "channel": "bsky", "topic": "prospect-audit-opener", "live": true}
+{"ts": "2026-12-13T01:59:37+00:00", "ev": "author", "provider": "cloudflare-ai", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "value", "channel": "pinterest"}
+{"ts": "2026-12-13T01:59:37+00:00", "ev": "published", "channel": "pinterest", "topic": "size-guide-placement", "live": true}
+{"ts": "2026-12-13T01:59:39+00:00", "ev": "author", "provider": "cloudflare-ai", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "value", "channel": "pinterest"}
+{"ts": "2026-12-13T01:59:40+00:00", "ev": "published", "channel": "pinterest", "topic": "shipping-shown-late", "live": true}
+{"ts": "2026-12-13T01:59:41+00:00", "ev": "author", "provider": "cloudflare-ai", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "value", "channel": "nostrnote"}
+{"ts": "2026-12-13T01:59:43+00:00", "ev": "author", "provider": "cloudflare-ai", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "value", "channel": "mastodon"}
+{"ts": "2026-12-13T01:59:45+00:00", "ev": "author", "provider": "cloudflare-ai", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "value", "channel": "discord"}
+{"ts": "2026-12-13T01:59:49+00:00", "ev": "published", "channel": "nostrnote", "topic": "slow-marketing-site", "live": true}
+{"ts": "2026-12-13T01:59:50+00:00", "ev": "published", "channel": "mastodon", "topic": "slow-marketing-site", "live": true}
+{"ts": "2026-12-13T01:59:51+00:00", "ev": "published", "channel": "discord", "topic": "slow-marketing-site", "live": true}
+{"ts": "2026-12-13T01:59:52+00:00", "ev": "author", "provider": "cloudflare-ai", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "value", "channel": "nostrnote"}
+{"ts": "2026-12-13T01:59:53+00:00", "ev": "author", "provider": "cloudflare-ai", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "value", "channel": "mastodon"}
+{"ts": "2026-12-13T01:59:55+00:00", "ev": "author", "provider": "cloudflare-ai", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "value", "channel": "discord"}
+{"ts": "2026-12-13T01:59:57+00:00", "ev": "published", "channel": "nostrnote", "topic": "changelog-trust", "live": true}
+{"ts": "2026-12-13T02:00:00+00:00", "ev": "published", "channel": "mastodon", "topic": "changelog-trust", "live": true}
+{"ts": "2026-12-13T02:00:00+00:00", "ev": "published", "channel": "discord", "topic": "changelog-trust", "live": true}
+{"ts": "2026-12-13T02:00:02+00:00", "ev": "author", "provider": "cloudflare-ai", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "promo", "channel": "pinterest"}
+{"ts": "2026-12-13T02:00:02+00:00", "ev": "rejected", "channel": "pinterest", "topic": "promo-agency-leads-pro", "attempt": 1, "problems": ["pinterest: promo with no pointer link is just vibes"]}
+{"ts": "2026-12-13T02:00:02+00:00", "ev": "llm_error", "channel": "pinterest", "topic": "promo-agency-leads-pro", "err": "RuntimeError('Press author request ceiling reached for this process')"}
+{"ts": "2026-12-13T02:00:02+00:00", "ev": "llm_error", "channel": "bsky", "topic": "promo-agency-leads-pro", "err": "RuntimeError('Press author request ceiling reached for this process')"}
+{"ts": "2026-12-13T02:00:02+00:00", "ev": "llm_error", "channel": "nostrnote", "topic": "promo-agency-leads-pro", "err": "RuntimeError('Press author request ceiling reached for this process')"}
+{"ts": "2026-12-13T02:00:02+00:00", "ev": "llm_error", "channel": "mastodon", "topic": "promo-agency-leads-pro", "err": "RuntimeError('Press author request ceiling reached for this process')"}
+{"ts": "2026-12-13T02:00:02+00:00", "ev": "llm_error", "channel": "discord", "topic": "promo-agency-leads-pro", "err": "RuntimeError('Press author request ceiling reached for this process')"}
+{"ts": "2026-12-13T02:00:02+00:00", "ev": "job_skipped", "topic": "promo-agency-leads-pro"}
+{"ts": "2026-12-13T02:00:24+00:00", "ev": "author", "provider": "cloudflare-ai", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "kind": "reply", "channel": "bsky"}
+{"ts": "2026-12-13T02:00:25+00:00", "ev": "reply_sent", "platform": "bsky", "target": "at://did:plc:tr2"}
