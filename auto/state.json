@@ -24,8 +24,8 @@
   "product-schema": 6,
   "demo-vs-trial-cta": 6,
   "promo-store-compare": 1,
-  "size-guide-placement": 5,
-  "slow-marketing-site": 5,
+  "size-guide-placement": 6,
+  "slow-marketing-site": 6,
   "promo-chrome-store": 1,
   "changelog-trust": 5,
   "white-label-consistency": 3,
@@ -5025,14 +5025,70 @@
    "topic": "at://did:plc:tr2",
    "due": "",
    "ok": true
+  },
+  {
+   "ts": "2026-12-16T19:54:23+00:00",
+   "kind": "value",
+   "platform": "nostrnote",
+   "topic": "slow-marketing-site",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/9d285f3ca4735694f9be28e624e638d91d548e4c5cf41786f5d81bcf291f4c80.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-12-16T19:54:25+00:00",
+   "kind": "value",
+   "platform": "mastodon",
+   "topic": "slow-marketing-site",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "upload",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-12-16T19:54:27+00:00",
+   "kind": "value",
+   "platform": "discord",
+   "topic": "slow-marketing-site",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/2e767aa57bb7adaf2d883b5a0c5668b32fd9df566d3c7168241837ca24fb0b34.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-12-16T19:54:31+00:00",
+   "kind": "value",
+   "platform": "pinterest",
+   "topic": "size-guide-placement",
+   "due": "2026-12-16T20:09:00Z",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/69beedfd258841768cbcd3b3ed5795edd43fb86289c7d1feee9d1e83b93214f5.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-12-16T19:54:51+00:00",
+   "kind": "reply",
+   "platform": "bsky",
+   "topic": "at://did:plc:jll",
+   "due": "",
+   "ok": true
   }
  ],
  "channel_last": {
-  "pinterest": "2026-12-16T04:44:51+00:00",
+  "pinterest": "2026-12-16T19:54:32+00:00",
   "bsky": "2026-12-16T04:45:00+00:00",
-  "nostrnote": "2026-12-16T04:44:29+00:00",
-  "mastodon": "2026-12-16T04:44:42+00:00",
-  "discord": "2026-12-16T04:44:56+00:00",
+  "nostrnote": "2026-12-16T19:54:23+00:00",
+  "mastodon": "2026-12-16T19:54:25+00:00",
+  "discord": "2026-12-16T19:54:27+00:00",
   "tumblr": "2026-12-16T04:44:45+00:00",
   "nostr30023": "2026-12-14T01:50:56+00:00",
   "whop_public": "2026-12-03T12:32:55+00:00",
@@ -5146,7 +5202,8 @@
   "at://did:plc:5nm4prurbo7owjrcdc2nb3xr/app.bsky.feed.post/3n4mgzqw3wk2y",
   "at://did:plc:rriymejt5iiyt3suhlnencej/app.bsky.feed.post/3n4po4qurrk25",
   "at://did:plc:jll7lwobhros3dbapdfw2nv7/app.bsky.feed.post/3n4pgssnhdk23",
-  "at://did:plc:tr2s5v5bk6vss56msnkj6kvi/app.bsky.feed.post/3n4owwqosgo2e"
+  "at://did:plc:tr2s5v5bk6vss56msnkj6kvi/app.bsky.feed.post/3n4owwqosgo2e",
+  "at://did:plc:jll7lwobhros3dbapdfw2nv7/app.bsky.feed.post/3n4rxg44u722k"
  ],
  "reply_day": {
   "2026-11-05": {
@@ -5243,7 +5300,7 @@
    "bsky": 3
   },
   "2026-12-16": {
-   "bsky": 3
+   "bsky": 4
   }
  },
  "pin_i": 0,
@@ -5527,11 +5584,11 @@
   "2026-12-16": {
    "whop_private": 1,
    "bsky": 3,
-   "nostrnote": 2,
-   "mastodon": 2,
+   "nostrnote": 3,
+   "mastodon": 3,
    "tumblr": 1,
-   "pinterest": 2,
-   "discord": 2
+   "pinterest": 3,
+   "discord": 3
   }
  },
  "runs_today": {
@@ -5570,7 +5627,7 @@
   "2026-12-13": 1,
   "2026-12-14": 1,
   "2026-12-15": 1,
-  "2026-12-16": 1
+  "2026-12-16": 2
  },
  "used_ts": {
   "shipping-shown-late": "2026-12-13T01:59:40+00:00",
@@ -5597,8 +5654,8 @@
   "product-schema": "2026-12-16T04:44:51+00:00",
   "demo-vs-trial-cta": "2026-12-16T04:44:56+00:00",
   "promo-store-compare": "2026-11-10T10:57:44+00:00",
-  "size-guide-placement": "2026-12-13T01:59:37+00:00",
-  "slow-marketing-site": "2026-12-13T01:59:51+00:00",
+  "size-guide-placement": "2026-12-16T19:54:32+00:00",
+  "slow-marketing-site": "2026-12-16T19:54:29+00:00",
   "promo-chrome-store": "2026-11-11T11:05:35+00:00",
   "changelog-trust": "2026-12-13T02:00:00+00:00",
   "white-label-consistency": "2026-12-08T21:56:37+00:00",
@@ -5643,7 +5700,7 @@
  },
  "buffer_channels": {
   "fa7e68ba5c424c57": {
-   "at": 1797320141,
+   "at": 1797450856,
    "map": {
     "mastodon": "6aed0bf2e29c69a1717792a9",
     "pinterest": "6aed0b8fe29c69a17177837e"
