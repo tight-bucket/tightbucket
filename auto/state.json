@@ -2,7 +2,7 @@
  "used": {
   "shipping-shown-late": 6,
   "pricing-page-one-question": 6,
-  "dmarc-before-volume": 2,
+  "dmarc-before-volume": 3,
   "prospect-audit-opener": 4,
   "mobile-first-screen": 6,
   "signup-field-count": 6,
@@ -15,14 +15,14 @@
   "proof-near-cta": 6,
   "express-checkout": 6,
   "promo-shopify-app": 1,
-  "demo-form-friction": 2,
-  "prove-the-work": 3,
-  "slow-apps-weight": 5,
-  "first-session-value": 5,
+  "demo-form-friction": 3,
+  "prove-the-work": 4,
+  "slow-apps-weight": 6,
+  "first-session-value": 6,
   "promo-store-monitor": 1,
   "fixed-price-scoping": 3,
-  "product-schema": 5,
-  "demo-vs-trial-cta": 5,
+  "product-schema": 6,
+  "demo-vs-trial-cta": 6,
   "promo-store-compare": 1,
   "size-guide-placement": 5,
   "slow-marketing-site": 5,
@@ -58,7 +58,8 @@
   "saas-email-auth-plain": 1,
   "pipeline-leak-map": 1,
   "promo-agency-leads-pro": 1,
-  "promo-agency-chrome": 1
+  "promo-agency-chrome": 1,
+  "promo-agency-wordpress": 1
  },
  "published": [
   {
@@ -4844,18 +4845,198 @@
    "topic": "at://did:plc:5nm",
    "due": "",
    "ok": true
+  },
+  {
+   "ts": "2026-12-16T04:44:03+00:00",
+   "kind": "value",
+   "platform": "whop_private",
+   "topic": "dmarc-before-volume",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/6a59f5f4b6d204a46b59a0479375c793ba356adc121e3f37d064b120c0c65634.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-12-16T04:44:07+00:00",
+   "kind": "value",
+   "platform": "bsky",
+   "topic": "dmarc-before-volume",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "upload",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-12-16T04:44:09+00:00",
+   "kind": "value",
+   "platform": "nostrnote",
+   "topic": "dmarc-before-volume",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/3c6a8ab1e5a0d875e7af13123c73aa1b909f5516a5e0751a1ba3acadae96f48b.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-12-16T04:44:22+00:00",
+   "kind": "value",
+   "platform": "mastodon",
+   "topic": "dmarc-before-volume",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "upload",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-12-16T04:44:27+00:00",
+   "kind": "value",
+   "platform": "bsky",
+   "topic": "demo-form-friction",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "upload",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-12-16T04:44:29+00:00",
+   "kind": "value",
+   "platform": "nostrnote",
+   "topic": "demo-form-friction",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/5953d51aec8275c87377d2c0fcac89d7a6a10612335975a6fef23af5d7f5d0c7.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-12-16T04:44:42+00:00",
+   "kind": "value",
+   "platform": "mastodon",
+   "topic": "demo-form-friction",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "upload",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-12-16T04:44:45+00:00",
+   "kind": "value",
+   "platform": "tumblr",
+   "topic": "prove-the-work",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/9e147fd4562c8f96901678ce45d428fcd944713e0bb1087e5ba908473b704d4d.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-12-16T04:44:48+00:00",
+   "kind": "value",
+   "platform": "pinterest",
+   "topic": "slow-apps-weight",
+   "due": "2026-12-16T04:59:00Z",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/039301f7f5581ffa198c364e633b502cabe6e249dc7cadec4336f5a539074891.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-12-16T04:44:50+00:00",
+   "kind": "value",
+   "platform": "pinterest",
+   "topic": "product-schema",
+   "due": "2026-12-16T05:39:00Z",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/0c13bea5833a63a27219e796b8ff9e005fce1bab86b04e15b76ab87592a97eae.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-12-16T04:44:53+00:00",
+   "kind": "value",
+   "platform": "discord",
+   "topic": "first-session-value",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/f85c7e53af3e16ee489a42f996695a28c7c6f03fb52af5d8fea62859ecaad50d.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-12-16T04:44:56+00:00",
+   "kind": "value",
+   "platform": "discord",
+   "topic": "demo-vs-trial-cta",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "https://0x.tightbucket.workers.dev/api/press/img/623899153d717ef7f9517b6963e2ab525ea7747d443626ea109db9176e36943e.png",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-12-16T04:45:00+00:00",
+   "kind": "promo",
+   "platform": "bsky",
+   "topic": "promo-agency-wordpress",
+   "due": "",
+   "ok": true,
+   "live": true,
+   "img": "upload",
+   "img_src": "card",
+   "img_ok": true
+  },
+  {
+   "ts": "2026-12-16T04:45:21+00:00",
+   "kind": "reply",
+   "platform": "bsky",
+   "topic": "at://did:plc:rri",
+   "due": "",
+   "ok": true
+  },
+  {
+   "ts": "2026-12-16T04:45:23+00:00",
+   "kind": "reply",
+   "platform": "bsky",
+   "topic": "at://did:plc:jll",
+   "due": "",
+   "ok": true
+  },
+  {
+   "ts": "2026-12-16T04:45:24+00:00",
+   "kind": "reply",
+   "platform": "bsky",
+   "topic": "at://did:plc:tr2",
+   "due": "",
+   "ok": true
   }
  ],
  "channel_last": {
-  "pinterest": "2026-12-15T07:36:39+00:00",
-  "bsky": "2026-12-15T07:36:08+00:00",
-  "nostrnote": "2026-12-15T07:36:10+00:00",
-  "mastodon": "2026-12-15T07:36:12+00:00",
-  "discord": "2026-12-15T07:36:32+00:00",
-  "tumblr": "2026-12-15T07:36:16+00:00",
+  "pinterest": "2026-12-16T04:44:51+00:00",
+  "bsky": "2026-12-16T04:45:00+00:00",
+  "nostrnote": "2026-12-16T04:44:29+00:00",
+  "mastodon": "2026-12-16T04:44:42+00:00",
+  "discord": "2026-12-16T04:44:56+00:00",
+  "tumblr": "2026-12-16T04:44:45+00:00",
   "nostr30023": "2026-12-14T01:50:56+00:00",
   "whop_public": "2026-12-03T12:32:55+00:00",
-  "whop_private": "2026-12-15T07:35:58+00:00"
+  "whop_private": "2026-12-16T04:44:03+00:00"
  },
  "last_longform": "2026-12-14T01:51:02+00:00",
  "ledger": [],
@@ -4962,7 +5143,10 @@
   "at://did:plc:zuzyw4u4sxf2haqpampscls3/app.bsky.feed.post/3n4jno4cxak2n",
   "at://did:plc:pqidy6n6gq4lzlqvtwqdxmsy/app.bsky.feed.post/3n4of2a5tbc2b",
   "at://did:plc:r5rafdzgodnkzryhgzasvzbt/app.bsky.feed.post/3n4mwwdsvs52t",
-  "at://did:plc:5nm4prurbo7owjrcdc2nb3xr/app.bsky.feed.post/3n4mgzqw3wk2y"
+  "at://did:plc:5nm4prurbo7owjrcdc2nb3xr/app.bsky.feed.post/3n4mgzqw3wk2y",
+  "at://did:plc:rriymejt5iiyt3suhlnencej/app.bsky.feed.post/3n4po4qurrk25",
+  "at://did:plc:jll7lwobhros3dbapdfw2nv7/app.bsky.feed.post/3n4pgssnhdk23",
+  "at://did:plc:tr2s5v5bk6vss56msnkj6kvi/app.bsky.feed.post/3n4owwqosgo2e"
  ],
  "reply_day": {
   "2026-11-05": {
@@ -5056,6 +5240,9 @@
    "bsky": 2
   },
   "2026-12-15": {
+   "bsky": 3
+  },
+  "2026-12-16": {
    "bsky": 3
   }
  },
@@ -5336,6 +5523,15 @@
    "tumblr": 1,
    "pinterest": 3,
    "discord": 2
+  },
+  "2026-12-16": {
+   "whop_private": 1,
+   "bsky": 3,
+   "nostrnote": 2,
+   "mastodon": 2,
+   "tumblr": 1,
+   "pinterest": 2,
+   "discord": 2
   }
  },
  "runs_today": {
@@ -5373,12 +5569,13 @@
   "2026-12-12": 1,
   "2026-12-13": 1,
   "2026-12-14": 1,
-  "2026-12-15": 1
+  "2026-12-15": 1,
+  "2026-12-16": 1
  },
  "used_ts": {
   "shipping-shown-late": "2026-12-13T01:59:40+00:00",
   "pricing-page-one-question": "2026-12-14T01:51:23+00:00",
-  "dmarc-before-volume": "2026-12-07T23:48:36+00:00",
+  "dmarc-before-volume": "2026-12-16T04:44:23+00:00",
   "prospect-audit-opener": "2026-12-13T01:59:35+00:00",
   "mobile-first-screen": "2026-12-14T01:51:08+00:00",
   "signup-field-count": "2026-12-14T01:51:37+00:00",
@@ -5391,14 +5588,14 @@
   "proof-near-cta": "2026-12-15T07:36:33+00:00",
   "express-checkout": "2026-12-15T07:36:23+00:00",
   "promo-shopify-app": "2026-11-08T10:47:58+00:00",
-  "demo-form-friction": "2026-12-08T21:56:34+00:00",
-  "prove-the-work": "2026-12-06T18:42:43+00:00",
-  "slow-apps-weight": "2026-12-12T03:18:39+00:00",
-  "first-session-value": "2026-12-12T03:18:45+00:00",
+  "demo-form-friction": "2026-12-16T04:44:43+00:00",
+  "prove-the-work": "2026-12-16T04:44:46+00:00",
+  "slow-apps-weight": "2026-12-16T04:44:48+00:00",
+  "first-session-value": "2026-12-16T04:44:53+00:00",
   "promo-store-monitor": "2026-11-09T11:02:49+00:00",
   "fixed-price-scoping": "2026-12-06T18:42:45+00:00",
-  "product-schema": "2026-12-12T03:18:41+00:00",
-  "demo-vs-trial-cta": "2026-12-12T03:18:48+00:00",
+  "product-schema": "2026-12-16T04:44:51+00:00",
+  "demo-vs-trial-cta": "2026-12-16T04:44:56+00:00",
   "promo-store-compare": "2026-11-10T10:57:44+00:00",
   "size-guide-placement": "2026-12-13T01:59:37+00:00",
   "slow-marketing-site": "2026-12-13T01:59:51+00:00",
@@ -5434,7 +5631,8 @@
   "saas-email-auth-plain": "2026-12-13T01:59:27+00:00",
   "pipeline-leak-map": "2026-12-14T01:51:02+00:00",
   "promo-agency-leads-pro": "2026-12-14T01:51:39+00:00",
-  "promo-agency-chrome": "2026-12-15T07:36:39+00:00"
+  "promo-agency-chrome": "2026-12-15T07:36:39+00:00",
+  "promo-agency-wordpress": "2026-12-16T04:45:02+00:00"
  },
  "llm_cb": {
   "github-models": {
