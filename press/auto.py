@@ -32,7 +32,6 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
-import difflib
 import json
 import os
 import random
@@ -1821,14 +1820,16 @@ WHOP_COMPANY_TITLES = ("TightBucket",)
 def _whop_keys() -> list[str]:
     """Account key first: it posts AS the company admin (runtime truth 2026-09-27: the asset-bot
     v2 app key, installed on TightBucket, can create/attach experiences but its bot user gets
-    'cannot post on this feed'). The app key follows for discovery, create and attach."""
-    # 2026-12-05: company key only - it is the only key that can write (measured on all seven
-    # companies: company key 200 on /products and /forum_posts, app key 403 / missing scope).
-    company = os.environ.get("WHOP_API_KEY", "").strip()
-    if company:
-        return [company]
-    app = os.environ.get("WHOP_APP_KEY", "").strip()
-    return [app] if app else []
+    'cannot post on this feed'). The app key follows as fallback for discovery, create and attach.
+    Callers verify each key against the company before writing (pub_whop), so a stale account key
+    never shadows a valid app key and an unverified key never writes. (The 2026-12-05
+    company-key-only cut broke exactly that fallback contract - restored.)"""
+    keys = []
+    for env_name in ("WHOP_API_KEY", "WHOP_APP_KEY"):
+        k = os.environ.get(env_name, "").strip()
+        if k and k not in keys:
+            keys.append(k)
+    return keys
 
 
 def _whop_api(path: str, method: str = "GET", body: dict | None = None,
@@ -1934,6 +1935,16 @@ def _whop_upload(png: bytes, key: str | None) -> str:
     return ""
 
 
+def _whop_readback_norm(s: str) -> str:
+    """Read-back comparison form: markdown inline syntax and URLs removed, whitespace collapsed,
+    case folded - so a Whop-reformatted copy of our text compares equal, and different words do not."""
+    s = re.sub(r"!\[[^\]]*\]\([^)]*\)\s*", "", s or "")
+    s = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", r"\1", s)
+    s = re.sub(r"https?://\S+", " ", s)
+    s = s.replace("**", " ").replace("__", " ")
+    return " ".join(s.split()).casefold()
+
+
 def _whop_forum_post(exp: str, text: str, title: str, key: str | None = None, img: dict | None = None) -> bool:
     """Create a forum post (with the card attached) and verify it by reading it back (rule #2).
     2026-10-13: Whop started requiring account_id alongside experience_id on this route
@@ -1967,6 +1978,7 @@ def _whop_forum_post(exp: str, text: str, title: str, key: str | None = None, im
         log("whop_post_fail", exp=exp, status=st, err=str(d)[:160])
         return False
     want = " ".join(text.split())
+    want_norm = _whop_readback_norm(text)
     got = ""
     st2 = 0
     for attempt in (1, 2, 3):          # the read can trail the write by a beat
@@ -1976,15 +1988,15 @@ def _whop_forum_post(exp: str, text: str, title: str, key: str | None = None, im
         got = re.sub(r"!\[[^\]]*\]\([^)]*\)\s*", "", r2.get("content") or "").strip()   # image mirrored into content
         if st2 == 200 and " ".join(got.split()) == want:
             return True
-    # 2026-12-05 (estate-wide): Whop reformats some bodies - it moves the image card to the front
-    # and normalises markdown. That used to read as "the post never landed", which turned every
-    # Whop rail red on a day it had posted fine. A readable post whose opening is ours is our post;
-    # a body that is nothing like ours still fails, and either way the difference is on the record.
-    if st2 == 200 and got and (
-            want[:60].casefold() in got.casefold()
-            or difflib.SequenceMatcher(None, got[:300].casefold(), want[:300].casefold()).ratio() >= 0.8):
-        log("whop_readback_reformatted", id=pid, kept=len(got), want=len(want))
-        return True
+        # 2026-12-05 (estate-wide): Whop reformats some bodies - it moves the image card to the front
+        # and normalises markdown. That used to read as "the post never landed", which turned every
+        # Whop rail red on a day it had posted fine. Reformatting is not rewording, though: accept
+        # only when both sides normalise to the SAME words (markdown stripped, whitespace collapsed).
+        # A prefix/ratio heuristic (the first cut at this) also waved through a same-prefix body
+        # with different content - that is a different post, so it still fails here.
+        if st2 == 200 and want_norm and _whop_readback_norm(got) == want_norm:
+            log("whop_readback_reformatted", id=pid, kept=len(got), want=len(want))
+            return True
     log("whop_readback_doubt", id=pid, status=st2)
     return False
 

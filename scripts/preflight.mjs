@@ -71,7 +71,10 @@ if (!ci) {
     const out = execFileSync("npx", ["wrangler", "secret", "list", "--format", "json"], { cwd: join(root, "worker"), stdio: ["ignore", "pipe", "pipe"] }).toString();
     const have = new Set(JSON.parse(out).map((s) => s.name));
     if (!have.has("APP_SECRET")) fail("secret APP_SECRET not set (npx wrangler secret put APP_SECRET)");
-    for (const s of ["WHOP_WEBHOOK_SECRET", "WHOP_API_KEY", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"]) if (!have.has(s)) (preview ? warn : fail)(`secret ${s} not set (npx wrangler secret put ${s})`);
+    for (const s of ["WHOP_WEBHOOK_SECRET", "WHOP_API_KEY"]) if (!have.has(s)) (preview ? warn : fail)(`secret ${s} not set (npx wrangler secret put ${s})`);
+    // Gmail OAuth lane (mail/oauth.ts) is optional: the SMTP mailboxes are the sending lanes and this
+    // venture has no Google OAuth client configured (env.ts agrees: both are optional there too).
+    for (const s of ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"]) if (!have.has(s)) warn(`optional secret ${s} not set (Gmail OAuth lane off; SMTP mailboxes carry sending)`);
     // Owner login = OWNER_PASSWORD_HASH; OWNER_TOTP_SECRET is an optional second factor (password-only is supported).
     const ownerLogin = have.has("OWNER_PASSWORD_HASH");
     const access = !!(v("ACCESS_TEAM_DOMAIN") && v("ACCESS_AUD") && !/REPLACE/.test(v("ACCESS_TEAM_DOMAIN") + v("ACCESS_AUD")));
