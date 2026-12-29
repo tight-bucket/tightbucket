@@ -1,0 +1,108 @@
+{
+ "sent": [
+  "shipping-shown-late",
+  "mobile-first-screen",
+  "reviews-near-button",
+  "returns-policy-clarity"
+ ],
+ "by_hash": {
+  "376529f2eb74c59388ae24492465a249": "shipping-shown-late",
+  "d330eeee806d84c70b38230d728a48e2": "mobile-first-screen",
+  "8d9f09523ee27fdf81a22927ba45699f": "reviews-near-button",
+  "723d076994eedbc4ac001d37f989665c": "returns-policy-clarity"
+ },
+ "log": [
+  {
+   "id": "shipping-shown-late",
+   "hash": "376529f2eb74c59388ae24492465a249",
+   "at": "2026-12-29T23:25:03Z",
+   "rails": {
+    "hashnode": {
+     "status": "parked",
+     "at": "2026-12-29T23:25:03Z",
+     "reason": "hashnode: account has no publication — create one at hashnode.com first, or set HASHNODE_PUBLICATION_ID"
+    },
+    "pixelfed": {
+     "status": "verified",
+     "at": "2026-12-29T23:25:04Z",
+     "remote_id": "1043668263198415193",
+     "url": "https://pixelfed.social/p/tightbucket/1043668263198415193"
+    },
+    "itchio": {
+     "status": "parked",
+     "at": "2026-12-29T23:25:04Z",
+     "reason": "itchio: ITCH_USER not set (config itch_user)"
+    }
+   }
+  },
+  {
+   "id": "mobile-first-screen",
+   "hash": "d330eeee806d84c70b38230d728a48e2",
+   "at": "2026-12-29T23:25:04Z",
+   "rails": {
+    "hashnode": {
+     "status": "parked",
+     "at": "2026-12-29T23:25:04Z",
+     "reason": "hashnode: account has no publication — create one at hashnode.com first, or set HASHNODE_PUBLICATION_ID"
+    },
+    "pixelfed": {
+     "status": "verified",
+     "at": "2026-12-29T23:25:05Z",
+     "remote_id": "1043668265432103260",
+     "url": "https://pixelfed.social/p/tightbucket/1043668265432103260"
+    },
+    "itchio": {
+     "status": "parked",
+     "at": "2026-12-29T23:25:05Z",
+     "reason": "itchio: ITCH_USER not set (config itch_user)"
+    }
+   }
+  },
+  {
+   "id": "reviews-near-button",
+   "hash": "8d9f09523ee27fdf81a22927ba45699f",
+   "at": "2026-12-29T23:25:05Z",
+   "rails": {
+    "hashnode": {
+     "status": "parked",
+     "at": "2026-12-29T23:25:05Z",
+     "reason": "hashnode: account has no publication — create one at hashnode.com first, or set HASHNODE_PUBLICATION_ID"
+    },
+    "pixelfed": {
+     "status": "verified",
+     "at": "2026-12-29T23:25:05Z",
+     "remote_id": "1043668267639388510",
+     "url": "https://pixelfed.social/p/tightbucket/1043668267639388510"
+    },
+    "itchio": {
+     "status": "parked",
+     "at": "2026-12-29T23:25:05Z",
+     "reason": "itchio: ITCH_USER not set (config itch_user)"
+    }
+   }
+  },
+  {
+   "id": "returns-policy-clarity",
+   "hash": "723d076994eedbc4ac001d37f989665c",
+   "at": "2026-12-29T23:25:05Z",
+   "rails": {
+    "hashnode": {
+     "status": "parked",
+     "at": "2026-12-29T23:25:05Z",
+     "reason": "hashnode: account has no publication — create one at hashnode.com first, or set HASHNODE_PUBLICATION_ID"
+    },
+    "pixelfed": {
+     "status": "verified",
+     "at": "2026-12-29T23:25:06Z",
+     "remote_id": "1043668269833341280",
+     "url": "https://pixelfed.social/p/tightbucket/1043668269833341280"
+    },
+    "itchio": {
+     "status": "parked",
+     "at": "2026-12-29T23:25:06Z",
+     "reason": "itchio: ITCH_USER not set (config itch_user)"
+    }
+   }
+  }
+ ]
+}
