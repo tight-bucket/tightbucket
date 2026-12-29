@@ -7,8 +7,7 @@ import { normalizeUrl } from "../src/lib/util";
 import { fetchPage, safeTarget } from "../src/audit/fetchPage";
 import { cspFor, assertSameOrigin, isProdHost, secure } from "../src/lib/security";
 import { BRAND, band, markInner } from "../src/brand";
-import { COLD, FOLLOWUPS, LINKEDIN_MSG } from "../src/outreach";
-import { ONBOARDING, TRANSACTIONAL, REPLY_FALLBACK } from "../src/mail/templates";
+import { ONBOARDING, TRANSACTIONAL } from "../src/mail/templates";
 import { badgeSvg } from "../src/growth/badge";
 
 const env: any = { SITE_URL: "https://tightbucket.com", BRAND_NAME: undefined };
@@ -142,7 +141,7 @@ describe("brand consistency", () => {
   });
   it("customer-facing copy has no em dashes and is signed", () => {
     const all = [...Object.values(TRANSACTIONAL).flatMap((t) => [t.subject, t.text]), ...Object.values(ONBOARDING).flat().flatMap((s) => [s.tpl.subject, s.tpl.text]),
-      ...Object.values(COLD).flatMap((t) => [t.subject, t.text]), ...FOLLOWUPS, ...Object.values(LINKEDIN_MSG), ...Object.values(REPLY_FALLBACK)];
+];
     for (const s of all) expect(s, s.slice(0, 40)).not.toContain("—");
     for (const t of Object.values(TRANSACTIONAL)) expect(t.text).toContain("{sig}");
   });

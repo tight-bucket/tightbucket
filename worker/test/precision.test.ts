@@ -8,7 +8,6 @@ import { renderReport } from "../src/render/report";
 import { makeD1 } from "./helpers/d1";
 import { dohStrict, emailAuth } from "../src/audit/dns";
 import { leadFinding, phraseFor } from "../src/leakPhrase";
-import { COLD, COLD_P, LINKEDIN_MSG } from "../src/outreach";
 import type { DnsFacts, Finding } from "../src/audit/types";
 
 /** Precision work 2026-11-06: every rule here came from a false claim found on real stores (scripts/precision). */
@@ -225,10 +224,6 @@ describe("first-touch phrasing", () => {
     expect(p.cost).toBe("customers your emails never reach");
     expect(phraseFor(f({ checkId: "ecom.shipping_clarity" }), "c").leak).toMatch(/^no clear shipping cost/);
   });
-  it("templates carry no raw metric slot any more", () => {
-    for (const t of [...Object.values(COLD), ...Object.values(COLD_P)]) expect(t.text).not.toContain("({metric})");
-    for (const t of Object.values(LINKEDIN_MSG)) expect(t).not.toContain("({metric})");
-  });
 });
 
 describe("reading a page", () => {
@@ -249,20 +244,6 @@ describe("reading a page", () => {
     vi.stubGlobal("fetch", vi.fn(async () => stream(3, 200_000)()));
     const p = await fetchPage({ SITE_URL: "https://0x.tightbucket.workers.dev" } as any, "https://acme-goods.com/", { maxBytes: 4_000_000, rawBytes: 4_000_000, textChars: 4_000_000 });
     expect(p.truncated).toBe(false);
-  });
-});
-
-describe("outbound signals", () => {
-  const audit = (dns: Record<string, unknown>) => ({ module: "ecom", url: "https://acme.io/", domain: "acme.io", score: 60, findings: [], checksVersion: "t", facts: { dns } }) as any;
-  const run = async (dns: Record<string, unknown>) => {
-    const d = await makeD1();
-    await persistAudit({ DB: d.DB, SITE_URL: "https://0x.tightbucket.workers.dev" } as any, audit(dns), { url: "acme.io", module: "ecom", source: "auto", summary: "s" } as any);
-    return d.q("SELECT type FROM signals").map((r: any) => r.type);
-  };
-  it("no_dmarc only for a missing record seen by a lookup that worked", async () => {
-    expect(await run({ dmarc: false, dmarcPolicy: null })).toContain("no_dmarc");
-    expect(await run({ dmarc: true, dmarcPolicy: "none" })).not.toContain("no_dmarc");
-    expect(await run({ dmarc: false, dmarcPolicy: null, failed: ["dmarc"] })).not.toContain("no_dmarc");
   });
 });
 

@@ -1,22 +1,12 @@
 import type { Env } from "./env";
 import { warmSweep } from "./leads/warm";
-import { discoverAgencies } from "./growth/agencies";
 import { logError, setSetting } from "./lib/db";
 import { canBackground, flushMeter, reconcileWithCloudflare } from "./lib/quota";
 import { pruneJobs, runJobs } from "./jobs";
 import { processOutbox } from "./mail/outbox";
-import { pollInbox, pollMailboxes } from "./mail/triage";
-import { enforceLaneHealth } from "./mail/mailboxes";
-import { placementCheck, placementProbe } from "./mail/placement";
 import { ownerDigest } from "./mail/digest";
 import { processScheduledPosts } from "./social/linkedin";
-import { pollAts } from "./sources/ats";
-import { pollHn } from "./sources/hn";
-import { pollFunding } from "./sources/funding";
 import { pollCommunity } from "./sources/community";
-import { recomputePriorities } from "./score";
-import { buildDailyQueue } from "./outreach";
-import { evaluateGates } from "./experiments";
 import { buildDataReport } from "./growth/dataReport";
 import { draftBenchmarkPages } from "./growth/pages";
 import { weeklyContentDrafts } from "./growth/content";
@@ -33,8 +23,7 @@ const step = async (env: Env, name: string, fn: () => Promise<unknown>) => {
  *  Free plan: 50 external subrequests per invocation, so each minute runs ONE kind of work (5-minute rotation):
  *    minutes 0,2,4 → job queue: ≤2 audits (≈15 fetches each incl. PSI, DNS, subpages) + Hunter       ≈ 32
  *    minute 1      → outbox: Gmail 1 token + sends; 1 SMTP session per mailbox (≤4 msgs); ≤2 LinkedIn posts ≈ 21
- *    minute 3      → Gmail inbox 1 list + ≤6 × (metadata + draft + AI); 1 IMAP session per mailbox
- *                    (INBOX + spam folder, ≤8 new each); every 30 min: Cloudflare analytics            ≈ 30
+ *    minute 3      → idle (every 30 min: Cloudflare analytics reconcile + quota heartbeat)          ≈ 30
  *    04:00–04:09   → daily pipeline, one phase per minute (see dailyPhase)
  *  Capacity: 1,728 audits/day and 4,320 sends/day, far above what the 20% budget and Gmail allow, so the
  *  pipeline always runs at the governor's limit ("full tilt") and never above it.
@@ -60,8 +49,6 @@ export async function scheduled(controller: ScheduledController, env: Env): Prom
     await step(env, "posts", () => processScheduledPosts(env));
   } else {
     // Exactly once per 5 minutes: frequent enough for replies, polite to the mailbox provider.
-    await step(env, "inbox", () => pollInbox(env, 6));
-    await step(env, "mailboxes", () => pollMailboxes(env, 8));
     if (minute % 30 === 3) {
       // Saves Cloudflare's numbers, the meter and the cron heartbeat (quota_daily.beat) in one billed write.
       // Without an analytics token it returns null and the heartbeat goes out with a plain meter flush instead.
@@ -85,24 +72,16 @@ export async function dailyPhase(env: Env, phase: number) {
   };
   switch (phase) {
     case 0: await step(env, "quota", () => reconcileWithCloudflare(env)); break;
-    case 1: await discovery("ats", () => pollAts(env, 15)); break;
-    case 2: await discovery("hn", () => pollHn(env)); await discovery("funding", () => pollFunding(env)); break;
-    case 3: await discovery("community", () => pollCommunity(env, 5)); await discovery("agencies", () => discoverAgencies(env)); break;
-    case 4: await step(env, "priorities", () => recomputePriorities(env)); break;
+    case 3: await discovery("community", () => pollCommunity(env, 5)); break;
     case 5:
-      await step(env, "gates", () => evaluateGates(env));
-      await step(env, "lane_health", () => enforceLaneHealth(env));
       await step(env, "monitors", () => scheduleMonitors(env));
       await step(env, "warm_requests", () => warmSweep(env));
       break;
-    case 6: await step(env, "queue", () => buildDailyQueue(env)); break;
     case 7:
       if (now.getUTCDay() === 1) {
         await step(env, "content", () => weeklyContentDrafts(env));
-        await step(env, "placement_probe", () => placementProbe(env));
         await step(env, "leads_packs", () => queueLeadPacks(env));
       }
-      if (now.getUTCDay() === 2) await step(env, "placement_check", () => placementCheck(env));
       if (now.getUTCDate() === 1) {
         const prev = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
         await step(env, "data_report", async () => { const s = await buildDataReport(env, prev); await draftBenchmarkPages(env, s); return s.sample; });

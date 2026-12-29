@@ -154,15 +154,16 @@ describe("quota governor", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("paused prospecting still runs customer jobs (monitors), and finished jobs are deleted", async () => {
+  it("customer jobs (monitors) run and finished jobs are deleted; prospect jobs no longer exist", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(`${new Date().toISOString().slice(0, 10)}T01:00:00Z`));
-    setUsage({ d1w: 5000 });
-    q("INSERT INTO jobs (type, payload_json, run_after) VALUES ('audit', '{\"companyId\":1,\"domain\":\"a.com\",\"module\":\"saas\"}', '2000-01-01 00:00:00')");
+    setUsage({ d1w: 5000 }); // background paced off at 01:00, but customer jobs may still run
     q("INSERT INTO jobs (type, payload_json, run_after) VALUES ('monitor', '{\"monitorId\":999}', '2000-01-01 00:00:00')");
     const r = await runJobs(env, 2);
     expect(r.done).toBe(1);
-    expect(q("SELECT type, status FROM jobs")).toEqual([{ type: "audit", status: "pending" }]);
+    expect(q("SELECT type, status FROM jobs")).toEqual([]);
+    // Over quota: the run pauses.
+    q("INSERT INTO jobs (type, payload_json, run_after) VALUES ('monitor', '{\"monitorId\":999}', '2000-01-01 00:00:00')");
     q("UPDATE quota_daily SET d1w = ?", BUDGET.d1w); _resetQuotaState();
     expect((await runJobs(env, 2)).paused).toMatch(/d1w/);
   });
@@ -175,15 +176,14 @@ describe("quota governor", () => {
 });
 
 describe("mail budget: one query per run", () => {
-  it("enforces the cold cap and the transactional reserve from a single grouped count", async () => {
-    for (let i = 0; i < 40; i++) q("INSERT INTO outbox (to_email, subject, body_text, class, priority, status, sent_at) VALUES (?, 's', 'b', 'cold', 4, 'sent', datetime('now','-1 hour'))", `p${i}@x.com`);
+  it("enforces the transactional reserve from a single grouped count", async () => {
     const b = await mailBudget(env);
-    expect(b.check("cold")).toMatchObject({ ok: false, reason: "cold cap" });
     expect(b.check("transactional").ok).toBe(true);
-    for (let i = 0; i < 320; i++) b.record("nurture");
+    expect(b.check("nurture").ok).toBe(true);
+    for (let i = 0; i < 360; i++) b.record("nurture");
     expect(b.check("nurture")).toMatchObject({ ok: false });
-    expect(b.check("reply").ok).toBe(true);
-    for (let i = 0; i < 40; i++) b.record("reply");
+    expect(b.check("transactional").ok).toBe(true); // the reserved 10% still serves transactional
+    for (let i = 0; i < 40; i++) b.record("transactional");
     expect(b.check("transactional")).toMatchObject({ ok: false, reason: "daily cap" });
   });
 });

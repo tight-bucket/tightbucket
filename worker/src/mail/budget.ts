@@ -1,11 +1,11 @@
 import type { Env } from "../env";
 import { all } from "../lib/db";
 
-export type MailClass = "transactional" | "reply" | "digest" | "nurture" | "cold";
-export const CLASS_PRIORITY: Record<MailClass, number> = { transactional: 1, reply: 2, digest: 3, nurture: 3, cold: 4 };
+export type MailClass = "transactional" | "digest" | "nurture";
+export const CLASS_PRIORITY: Record<MailClass, number> = { transactional: 1, digest: 3, nurture: 3 };
 
 /** Limits for one SMTP lane (see mailboxes.ts). The Gmail lane uses the EMAIL_* vars. */
-export interface LaneLimits { coldDaily: number; hourly: number }
+export interface LaneLimits { hourly: number }
 
 /** Per-run mail budget: ONE grouped query over the last 24h (served by idx_outbox_sent), then tracked in memory.
  *  Counts are per lane: Gmail's caps never borrow from an SMTP mailbox's, and vice versa. */
@@ -27,7 +27,7 @@ export async function mailBudget(env: Env) {
     [...day.entries()].filter(([k]) => k.startsWith(`${lane}|`) && (!cls || cls.includes(k.split("|")[1] as MailClass))).reduce((n, [, v]) => n + v, 0);
 
   const cap = Number(env.EMAIL_DAILY_CAP || 400);
-  const bulkCap = Math.floor(cap * 0.9); // Gmail: transactional + replies get the last 10%
+  const bulkCap = Math.floor(cap * 0.9); // Gmail: transactional mail gets the last 10%
 
   return {
     check(cls: MailClass, lane = "gmail", limits?: LaneLimits): { ok: boolean; reason?: string } {
@@ -35,16 +35,12 @@ export async function mailBudget(env: Env) {
         if (!limits) return { ok: false, reason: "unknown lane" };
         // Hourly ceiling covers everything the mailbox sends (the provider counts every message).
         if ((hour.get(lane) ?? 0) >= limits.hourly) return { ok: false, reason: "hourly cap" };
-        if (cls === "cold" || cls === "nurture") {
-          if (sumLane(lane, ["cold", "nurture"]) >= limits.coldDaily) return { ok: false, reason: "lane daily cap" };
-        }
         return { ok: true };
       }
       const total = sumLane("gmail");
       if (total >= cap) return { ok: false, reason: "daily cap" };
-      if (cls === "transactional" || cls === "reply") return { ok: true };
+      if (cls === "transactional") return { ok: true };
       if (total >= bulkCap) return { ok: false, reason: "reserved for transactional" };
-      if (cls === "cold" && sumLane("gmail", ["cold"]) >= Number(env.EMAIL_CAP_COLD || 40)) return { ok: false, reason: "cold cap" };
       if ((cls === "nurture" || cls === "digest") && sumLane("gmail", ["nurture", "digest"]) >= Number(env.EMAIL_CAP_NURTURE || 300)) return { ok: false, reason: "nurture cap" };
       return { ok: true };
     },
@@ -54,7 +50,7 @@ export async function mailBudget(env: Env) {
       last.set(`${lane}|${cls}`, Date.now());
     },
     /** Epoch ms of the lane's most recent send (of these classes) in the last 24h; 0 = none. */
-    lastSent(lane: string, cls: MailClass[] = ["transactional", "reply", "digest", "nurture", "cold"]) {
+    lastSent(lane: string, cls: MailClass[] = ["transactional", "digest", "nurture"]) {
       return Math.max(0, ...cls.map((c) => last.get(`${lane}|${c}`) ?? 0));
     },
     sentToday(lane: string, cls?: MailClass[]) { return sumLane(lane, cls); },

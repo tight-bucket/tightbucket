@@ -4,16 +4,15 @@ import { signToken } from "../lib/crypto";
 import { escapeHtml, sqlIn } from "../lib/util";
 import { CLASS_PRIORITY, mailBudget, type LaneLimits, type MailClass } from "./budget";
 import { SmtpError, SmtpSession } from "./smtp";
-import { coldCapFor, coldGapSec, getState, mailboxById, newMessageId, pauseMailbox, saveState, smtpMailboxes, usable, type MailboxConfig, type MailboxState } from "./mailboxes";
+import { getState, mailboxById, newMessageId, pauseMailbox, saveState, smtpMailboxes, usable, type MailboxConfig, type MailboxState } from "./mailboxes";
 import { buildMime } from "./mime";
-import { attachmentsFor } from "./brief";
 import { GmailError, sendMime } from "./gmail";
 import { signer } from "../lib/identity";
 
 export interface EnqueueInput {
   to: string; subject: string; text: string; html?: string; cls: MailClass;
   sendAfter?: Date; threadId?: string | null; inReplyTo?: string | null; references?: string | null;
-  contactId?: number | null; memberId?: number | null; touchId?: number | null;
+  contactId?: number | null; memberId?: number | null;
   /** Pin to a sending lane ("gmail" or a MAILBOXES id). Omit to let the outbox choose. */
   mailbox?: string | null;
 }
@@ -26,10 +25,10 @@ export async function enqueue(env: Env, m: EnqueueInput): Promise<number | null>
   const to = m.to.trim().toLowerCase();
   if (m.cls !== "transactional" && (await isOptedOut(env, to))) return null;
   const r = await first<{ id: number }>(env,
-    `INSERT INTO outbox (to_email, subject, body_text, body_html, class, priority, thread_id, in_reply_to, references_hdr, send_after, contact_id, member_id, touch_id, mailbox)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+    `INSERT INTO outbox (to_email, subject, body_text, body_html, class, priority, thread_id, in_reply_to, references_hdr, send_after, contact_id, member_id, mailbox)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
     to, m.subject, m.text, m.html ?? null, m.cls, CLASS_PRIORITY[m.cls], m.threadId ?? null, m.inReplyTo ?? null, m.references ?? null,
-    sqlIn(m.sendAfter ?? new Date()), m.contactId ?? null, m.memberId ?? null, m.touchId ?? null, m.mailbox ?? null);
+    sqlIn(m.sendAfter ?? new Date()), m.contactId ?? null, m.memberId ?? null, m.mailbox ?? null);
   return r?.id ?? null;
 }
 
@@ -41,17 +40,22 @@ type Lane =
   | { id: "gmail"; kind: "gmail" }
   | { id: string; kind: "smtp"; cfg: MailboxConfig; state: MailboxState; limits: LaneLimits };
 
-/** Footer per lane and class. Link-free lanes carry a reply-based opt-out (valid under CAN-SPAM/CASL) instead of
- *  URLs; the one-click List-Unsubscribe header is still set. Bulk mail always carries the postal address. */
-export function footerFor(o: { cls: MailClass; noLinks: boolean; unsub: string; postal: string; toOwner: boolean }) {
-  const bulk = o.cls === "cold" || o.cls === "nurture";
+/** Footer per class. Transactional mail carries only the delete-my-data link; nurture (consented drip)
+ *  also carries unsubscribe + the postal address. The owner digest carries no footer. */
+export function footerFor(o: { cls: MailClass; unsub: string; postal: string; toOwner: boolean }) {
+  const bulk = o.cls === "nurture";
   const del = `${o.unsub}?do=delete`;
   if (o.toOwner) return { text: "", html: "" };
-  if (bulk && o.noLinks) {
-    return { text: `\n\n--\nNot relevant? Reply "no" and I won't write again. Reply "delete" and we'll erase your details.${o.postal ? `\n${o.postal}` : ""}`, html: "" };
-  }
   return {
-    text: bulk ? `\n\n--\nNot useful? Unsubscribe: ${o.unsub}\nDelete my data: ${del}${o.postal ? `\n${o.postal}` : ""}` : `\n\n--\nDelete my data: ${del}`,
+    text: bulk ? `
+
+--
+Not useful? Unsubscribe: ${o.unsub}
+Delete my data: ${del}${o.postal ? `
+${o.postal}` : ""}` : `
+
+--
+Delete my data: ${del}`,
     html: `<p style="color:#94a3b8;font-size:12px;margin-top:24px">${bulk ? `Not useful? <a href="${o.unsub}">Unsubscribe</a> · ` : ""}<a href="${del}">Delete my data</a>${bulk && o.postal ? `<br>${escapeHtml(o.postal)}` : ""}</p>`,
   };
 }
@@ -75,13 +79,11 @@ export async function processOutbox(env: Env, max = 25): Promise<{ sent: number;
   if (gmailOk) lanes.set("gmail", { id: "gmail", kind: "gmail" });
   for (const cfg of boxes) {
     const state = await getState(env, cfg.id);
-    lanes.set(cfg.id, { id: cfg.id, kind: "smtp", cfg, state, limits: { coldDaily: coldCapFor(cfg, state), hourly: cfg.hourly } });
+    lanes.set(cfg.id, { id: cfg.id, kind: "smtp", cfg, state, limits: { hourly: cfg.hourly } });
   }
   const postal = (await getSetting(env, "postal_address")) || "";
   const budget = await mailBudget(env);
   const blocked = new Set<string>(); // "lane:class" or "lane:*"
-  // kill_cold (set by hand or by the bounce-rate gate) must also hold cold mail that is ALREADY queued.
-  const killCold = (await getSetting(env, "kill_cold")) === "1";
   const sessions = new Map<string, SmtpSession>();
   const perTick = new Map<string, number>();
   const now = Date.now();
@@ -100,12 +102,16 @@ export async function processOutbox(env: Env, max = 25): Promise<{ sent: number;
   try {
     for (const m of rows) {
       if (stats.sent >= max) break;
-      if (killCold && m.class === "cold") { stats.deferred++; continue; }
+      // Legacy cold/reply rows queued before the outreach engine was removed must never send.
+      if (!Object.prototype.hasOwnProperty.call(CLASS_PRIORITY, m.class)) {
+        await run(env, "UPDATE outbox SET status = 'skipped', error = 'unsupported mail class' WHERE id = ?", m.id);
+        continue;
+      }
       const lane = pick(m);
       if (!lane) {
         stats.deferred++;
-        // A pinned lane that no longer exists: replies/transactional may leave from another lane; cold waits.
-        if (m.mailbox && !lanes.has(m.mailbox) && m.mailbox !== "gmail" && !mailboxById(env, m.mailbox) && m.class !== "cold") {
+        // A pinned lane that no longer exists: transactional mail may leave from another lane.
+        if (m.mailbox && !lanes.has(m.mailbox) && m.mailbox !== "gmail" && !mailboxById(env, m.mailbox)) {
           await run(env, "UPDATE outbox SET mailbox = NULL WHERE id = ?", m.id);
         }
         continue;
@@ -113,24 +119,20 @@ export async function processOutbox(env: Env, max = 25): Promise<{ sent: number;
       if (blocked.has(`${lane.id}:${m.class}`) || blocked.has(`${lane.id}:*`)) { stats.deferred++; continue; }
       const b = lane.kind === "gmail" ? budget.check(m.class) : budget.check(m.class, lane.id, lane.limits);
       if (!b.ok) { blocked.add(b.reason === "hourly cap" ? `${lane.id}:*` : `${lane.id}:${m.class}`); stats.deferred++; continue; }
-      const bulk = m.class === "cold" || m.class === "nurture";
+      const bulk = m.class === "nurture";
       if (bulk && !postal) { blocked.add(`${lane.id}:${m.class}`); stats.deferred++; continue; } // CAN-SPAM: physical address required
       if (lane.kind === "smtp") {
-        // Providers also limit bursts: at most 4 per tick, cold paced with jitter (Gmail lanes are capped at 18/hour).
+        // Providers also limit bursts: at most 4 per tick per SMTP lane.
         if ((perTick.get(lane.id) ?? 0) >= 4) { blocked.add(`${lane.id}:*`); stats.deferred++; continue; }
-        if (bulk && Date.now() - budget.lastSent(lane.id, ["cold", "nurture"]) < coldGapSec(lane.cfg) * 1000) { blocked.add(`${lane.id}:${m.class}`); stats.deferred++; continue; }
       }
       if (m.class !== "transactional" && (await isOptedOut(env, m.to_email))) {
         await run(env, "UPDATE outbox SET status = 'skipped', error = 'opted out' WHERE id = ?", m.id);
-        await touchStatus(env, m.class === "reply" ? null : m.touch_id, "skipped");
         continue;
       }
       const toOwner = m.class === "digest";
       const unsub = await unsubscribeUrl(env, m.to_email);
-      const foot = footerFor({ cls: m.class, noLinks: lane.kind === "smtp" && lane.cfg.noLinks, unsub, postal, toOwner });
-      const listUnsubscribe = m.class === "transactional" || toOwner ? undefined : unsub;
-      let attachments: Awaited<ReturnType<typeof attachmentsFor>> = [];
-      try { attachments = await attachmentsFor(env, m, postal); } catch (e) { await logError(env, "outbox", `brief: ${e instanceof Error ? e.message : String(e)}`); }
+      const foot = footerFor({ cls: m.class, unsub, postal, toOwner });
+      const listUnsubscribe = m.class === "nurture" ? unsub : undefined;
 
       if (lane.kind === "gmail") {
         try {
@@ -138,11 +140,10 @@ export async function processOutbox(env: Env, max = 25): Promise<{ sent: number;
           const mime = buildMime({
             from: fromEmail, fromName: signer(env), to: m.to_email, subject: m.subject,
             text: m.body_text + foot.text, html: m.body_html ? m.body_html + foot.html : undefined,
-            inReplyTo: m.in_reply_to, references: m.references_hdr, listUnsubscribe, attachments,
+            inReplyTo: m.in_reply_to, references: m.references_hdr, listUnsubscribe,
           });
           const sent = await sendMime(env, mime, m.thread_id);
           await run(env, "UPDATE outbox SET status = 'sent', sent_at = datetime('now'), mailbox = 'gmail', gmail_message_id = ?, thread_id = COALESCE(thread_id, ?) WHERE id = ?", sent.id, sent.threadId, m.id);
-          await touchStatus(env, m.class === "reply" ? null : m.touch_id, "sent");
           budget.record(m.class, "gmail");
           stats.sent++;
         } catch (e) {
@@ -161,7 +162,6 @@ export async function processOutbox(env: Env, max = 25): Promise<{ sent: number;
           }
           stats.failed++;
           await run(env, "UPDATE outbox SET status = 'failed', error = ? WHERE id = ?", msg.slice(0, 300), m.id);
-          await touchStatus(env, m.class === "reply" ? null : m.touch_id, "failed");
           await logError(env, "outbox", msg);
         }
         continue;
@@ -179,15 +179,12 @@ export async function processOutbox(env: Env, max = 25): Promise<{ sent: number;
         const mime = buildMime({
           from: cfg.user, fromName: cfg.fromName, to: m.to_email, subject: m.subject,
           text: m.body_text + foot.text,
-          // Link-free lanes send plain text only: one part, no HTML, nothing that looks like a template.
-          html: m.body_html && !(cfg.noLinks && bulk) ? m.body_html + foot.html : undefined,
+          html: m.body_html ? m.body_html + foot.html : undefined,
           inReplyTo: m.in_reply_to, references: m.references_hdr, messageId,
           listUnsubscribe, listUnsubscribeMailto: listUnsubscribe ? cfg.user : undefined,
-          attachments: attachments.length && !(m.body_html && !(cfg.noLinks && bulk)) ? attachments : undefined,
         });
         await session.send(cfg.user, m.to_email, mime);
         await run(env, "UPDATE outbox SET status = 'sent', sent_at = datetime('now'), mailbox = ?, rfc_message_id = ?, error = NULL WHERE id = ?", lane.id, messageId, m.id);
-        await touchStatus(env, m.class === "reply" ? null : m.touch_id, "sent");
         budget.record(m.class, lane.id);
         perTick.set(lane.id, (perTick.get(lane.id) ?? 0) + 1);
         if (!lane.state.firstSentAt) { lane.state.firstSentAt = new Date().toISOString(); await saveState(env, lane.id, lane.state); }
@@ -206,7 +203,6 @@ export async function processOutbox(env: Env, max = 25): Promise<{ sent: number;
           if (soft) await run(env, "UPDATE outbox SET status = 'failed', mailbox = ?, sent_at = datetime('now'), error = ? WHERE id = ?", lane.id, `undeliverable (smtp): ${msg}`.slice(0, 300), m.id);
           else if (f === "recipient") await run(env, "UPDATE outbox SET status = 'failed', mailbox = ?, sent_at = datetime('now'), error = ? WHERE id = ?", lane.id, `bounced (smtp): ${msg}`.slice(0, 300), m.id);
           else await run(env, "UPDATE outbox SET status = 'failed', mailbox = ?, error = ? WHERE id = ?", lane.id, msg, m.id);
-          await touchStatus(env, m.class === "reply" ? null : m.touch_id, "failed");
           if (soft) await run(env, "INSERT OR IGNORE INTO optouts (email, source) VALUES (?, 'undeliverable')", m.to_email);
           else if (f === "recipient") {
             await run(env, "UPDATE contacts SET verified = -1 WHERE lower(email) = ?", m.to_email);
@@ -233,15 +229,8 @@ export async function processOutbox(env: Env, max = 25): Promise<{ sent: number;
   return stats;
 }
 
-/** Keep the outreach touch in step with the email that carries it (queued → sent | failed | skipped). */
-async function touchStatus(env: Env, touchId: number | null | undefined, status: "sent" | "failed" | "skipped") {
-  if (!touchId) return;
-  await run(env, `UPDATE touches SET status = ?, sent_at = CASE WHEN ? = 'sent' THEN datetime('now') ELSE sent_at END WHERE id = ? AND status = 'queued'`, status, status, touchId);
-}
-
 export async function optOut(env: Env, email: string, source: string) {
   const e = email.toLowerCase();
   await run(env, "INSERT OR IGNORE INTO optouts (email, source) VALUES (?, ?)", e, source);
   await run(env, "UPDATE outbox SET status = 'skipped', error = 'opted out' WHERE to_email = ? AND status = 'pending' AND class != 'transactional'", e);
-  await run(env, "UPDATE touches SET status = 'skipped' WHERE status = 'queued' AND contact_id IN (SELECT id FROM contacts WHERE lower(email) = ?)", e);
 }

@@ -1,5 +1,5 @@
 import type { Env } from "../env";
-import { all, getSetting, setSetting } from "../lib/db";
+import { getSetting, setSetting } from "../lib/db";
 import { safeJson } from "../lib/util";
 import { notifyOwner } from "../lib/notify";
 import { CLASS_PRIORITY, type MailClass } from "./budget";
@@ -29,17 +29,11 @@ export interface MailboxConfig {
   user: string;
   pass: string;
   fromName: string;
-  /** Cold emails per day while warming up, and after `rampAfterDays` clean days. */
-  daily: number;
-  rampTo: number;
-  rampAfterDays: number;
   /** Hard ceiling per rolling hour for everything this mailbox sends (provider limit minus headroom). */
   hourly: number;
-  /** Classes this mailbox may carry. Cold always; the others only as a fallback while Gmail isn't connected. */
+  /** Classes this mailbox may carry (fallback while Gmail isn't connected). */
   classes: MailClass[];
   spamFolder: string;
-  /** Plain-text, link-free first touches (permission ask). Default true: free/new mailboxes earn trust slowly. */
-  noLinks: boolean;
 }
 
 export interface MailboxState {
@@ -50,10 +44,6 @@ export interface MailboxState {
   cooldownUntil?: string;
   firstSentAt?: string;
   lastPauseAt?: string;
-  /** IMAP high-water marks per folder: { INBOX: { v: uidValidity, u: lastUid } } */
-  imap?: Record<string, { v: number; u: number }>;
-  lastPollOk?: string;
-  placement?: { at: string; token?: string; toGmail?: string; fromGmail?: string };
 }
 
 const ID = /^[a-z][a-z0-9]{1,15}$/;
@@ -76,16 +66,13 @@ export function smtpMailboxes(env: Env): MailboxConfig[] {
     if (!user || !pass || !host) continue; // not configured on this deployment
     const num = (v: unknown, d: number, max: number) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? Math.min(n, max) : d; };
     const hourly = Math.min(num(m.hourly, 8, 60), preset?.hourlyMax ?? 60);
-    const daily = num(m.daily, 25, 500);
     out.push({
       id, provider, host, imapHost: String(m.imapHost || preset?.imapHost || host), smtpPort: num(m.smtpPort, 465, 65535), imapPort: num(m.imapPort, 993, 65535),
       user: user.toLowerCase(), pass, fromName: String(m.fromName || (/REPLACE|YOUR_/i.test(env.OWNER_NAME || "") ? "" : env.OWNER_NAME) || BRAND.name).slice(0, 60),
-      daily, rampTo: Math.max(daily, num(m.rampTo, daily, 500)), rampAfterDays: num(m.rampAfterDays, 14, 365),
       hourly,
       // Unknown class names (typos) would silently strand mail: keep only real classes, else the default set.
-      classes: (() => { const c = Array.isArray(m.classes) ? m.classes.filter((x: unknown): x is MailClass => typeof x === "string" && x in CLASS_PRIORITY) : []; return c.length ? c : ["cold", "reply", "transactional", "digest"] as MailClass[]; })(),
+      classes: (() => { const c = Array.isArray(m.classes) ? m.classes.filter((x: unknown): x is MailClass => typeof x === "string" && x in CLASS_PRIORITY) : []; return c.length ? c : ["transactional", "digest", "nurture"] as MailClass[]; })(),
       spamFolder: String(m.spamFolder || preset?.spamFolder || "INBOX/spam"),
-      noLinks: m.noLinks !== false,
     });
   }
   return out;
@@ -107,7 +94,7 @@ export async function pauseMailbox(env: Env, id: string, reason: string, state?:
   const now = new Date().toISOString();
   Object.assign(s, { status: "paused", reason: reason.slice(0, 200), since: now, lastPauseAt: now });
   await saveState(env, id, s);
-  await notifyOwner(env, { title: `Mailbox ${id} paused`, message: `${reason}\nCold email on this lane is stopped until you resume it in the cockpit (Health).`, priority: 4, tags: ["warning"], click: `${env.SITE_URL}/admin/#health` });
+  await notifyOwner(env, { title: `Mailbox ${id} paused`, message: `${reason}\nSending on this lane is stopped until you resume it in the cockpit (Health).`, priority: 4, tags: ["warning"], click: `${env.SITE_URL}/admin/#health` });
 }
 
 export async function resumeMailbox(env: Env, id: string) {
@@ -116,62 +103,8 @@ export async function resumeMailbox(env: Env, id: string) {
   await saveState(env, id, s);
 }
 
-/** Today's cold cap: warm-up volume until the lane has `rampAfterDays` days of history with no pause. */
-export function coldCapFor(m: MailboxConfig, s: MailboxState, now = Date.now()): number {
-  if (s.status !== "ok") return 0;
-  const day = 86_400_000;
-  const since = Math.max(s.firstSentAt ? Date.parse(s.firstSentAt) : now, s.lastPauseAt ? Date.parse(s.lastPauseAt) : 0);
-  return now - since >= m.rampAfterDays * day ? m.rampTo : m.daily;
-}
-
 export const usable = (s: MailboxState, now = Date.now()) => s.status === "ok" && !(s.cooldownUntil && Date.parse(s.cooldownUntil) > now);
 
-/** Seconds between cold sends on a lane: spreads the hour evenly with ±25% jitter (no bursts, human cadence). */
-export const coldGapSec = (m: MailboxConfig, rnd = Math.random()) => Math.round((3600 / Math.max(1, m.hourly)) * (0.75 + rnd * 0.5));
-
-export interface LaneHealth { lane: string; sent7d: number; bounced7d: number; replies7d: number; negative7d: number; positive7d: number }
-
-/** 7-day reputation per lane (served by idx_outbox_sent / a bounded email_threads range). */
-export async function laneHealth(env: Env): Promise<LaneHealth[]> {
-  const sent = await all<{ lane: string; sent: number; bounced: number }>(env,
-    `SELECT COALESCE(mailbox,'gmail') AS lane, COUNT(*) AS sent, SUM(CASE WHEN error LIKE 'bounced%' THEN 1 ELSE 0 END) AS bounced
-     FROM outbox WHERE status IN ('sent','failed') AND sent_at > datetime('now','-7 days') AND class IN ('cold','nurture') GROUP BY lane`);
-  const th = await all<{ lane: string; replies: number; negative: number; positive: number }>(env,
-    `SELECT COALESCE(mailbox,'gmail') AS lane, COUNT(*) AS replies,
-       SUM(CASE WHEN intent = 'unsubscribe' THEN 1 ELSE 0 END) AS negative,   -- only a person's stop (owner 2026-11-04)
-       SUM(CASE WHEN intent IN ('interested','pricing','link_request') THEN 1 ELSE 0 END) AS positive
-     FROM email_threads WHERE received_at > datetime('now','-7 days') AND intent IS NOT NULL AND intent NOT IN ('bounce','undeliverable') GROUP BY lane`);
-  const lanes = new Set([...sent.map((r) => r.lane), ...th.map((r) => r.lane)]);
-  return [...lanes].map((lane) => {
-    const s = sent.find((r) => r.lane === lane); const t = th.find((r) => r.lane === lane);
-    return { lane, sent7d: Number(s?.sent ?? 0), bounced7d: Number(s?.bounced ?? 0), replies7d: Number(t?.replies ?? 0), negative7d: Number(t?.negative ?? 0), positive7d: Number(t?.positive ?? 0) };
-  });
-}
-
-/** Auto-pause rule for a lane. Pure (unit-tested). */
-export function healthVerdict(h: Pick<LaneHealth, "sent7d" | "bounced7d" | "negative7d">): string | null {
-  const rate = (n: number) => (h.sent7d ? n / h.sent7d : 0);
-  // owner 2026-11-04: a wrong address or missing domain is not a failure; it never brakes or pauses outreach
-  if (h.negative7d >= 3 && rate(h.negative7d) > 0.08)
-    return `opt-out rate ${(rate(h.negative7d) * 100).toFixed(1)}% (${h.negative7d}/${h.sent7d}, 7 days): the message or targeting is off`;
-  return null;
-}
-
-/** Pause any SMTP lane whose 7-day numbers breach the rules. Called daily and after each bounce/opt-out. */
-export async function enforceLaneHealth(env: Env, only?: string) {
-  const boxes = smtpMailboxes(env).filter((m) => !only || m.id === only);
-  if (!boxes.length) return 0;
-  const health = await laneHealth(env);
-  let paused = 0;
-  for (const m of boxes) {
-    const h = health.find((x) => x.lane === m.id);
-    const verdict = h && healthVerdict(h);
-    if (!verdict) continue;
-    const s = await getState(env, m.id);
-    if (s.status === "ok") { await pauseMailbox(env, m.id, verdict, s); paused++; }
-  }
-  return paused;
-}
 
 /** Message-ID on the mailbox's own domain (threading for SMTP lanes is by RFC headers, not Gmail thread ids). */
 export const newMessageId = (m: Pick<MailboxConfig, "user">) => `<${crypto.randomUUID()}@${m.user.split("@")[1] || "mail.local"}>`;

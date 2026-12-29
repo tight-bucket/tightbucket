@@ -3,8 +3,6 @@ import { all, first, logError, run } from "./lib/db";
 import { safeJson, sqlIn } from "./lib/util";
 import { runAudit } from "./audit/runner";
 import { sendTransactional } from "./mail/sequences";
-import { bumpUsage, getUsage } from "./lib/usage";
-import { addSignal } from "./sources/companies";
 import { HttpError } from "./lib/http";
 import { canBackground, canInteractive } from "./lib/quota";
 import { buildPack } from "./leads/packs";
@@ -13,7 +11,7 @@ export async function enqueueJob(env: Env, type: string, payload: Record<string,
   await run(env, "INSERT INTO jobs (type, payload_json, run_after) VALUES (?, ?, ?)", type, JSON.stringify(payload), sqlIn(new Date(Date.now() + delaySec * 1000)));
 }
 
-/** Jobs that serve paying customers run whenever the full 20% budget allows; prospecting jobs are paced by the governor. */
+/** Customer jobs (monitors, leads packs) run whenever the full 20% budget allows. */
 const CUSTOMER_JOBS = ["monitor", "shopify_monitor", "leads_pack"];
 
 /** Claim + run up to `max` jobs. An audit uses ~15 external subrequests → keep max ≤ 2 (Free: 50 per invocation). */
@@ -63,15 +61,6 @@ const HANDLERS: Record<string, (env: Env, p: any) => Promise<void>> = {
     if (o?.email) await sendTransactional(env, "leads_ready", o.email, { name: (o.name || "").split(/\s+/)[0] || "there", count: added, workspaceName: o.wsname, leadsUrl: `${env.SITE_URL}/app/w/${o.slug}/leads` });
   },
 
-  async audit(env, p: { companyId: number; domain: string; module: Module }) {
-    await runAudit(env, { url: p.domain, module: p.module, source: "auto", reuseHours: 24 * 14 }); // prospects get the template summary: no AI spend on cold leads
-    // Only queue enrichment that can actually run (each queued job costs ~6 billed row writes).
-    if (env.HUNTER_API_KEY && (await getUsage(env, "hunter", "month")) < 24) {
-      const c = await first<{ priority: number }>(env, "SELECT priority FROM companies WHERE id = ?", p.companyId);
-      if ((c?.priority ?? 0) >= 0.6) await enqueueJob(env, "enrich", { companyId: p.companyId, domain: p.domain });
-    }
-  },
-
   async monitor(env, p: { monitorId: number }) {
     // Only monitors of members in good standing (a cancelled/refunded member's monitors are paused by the webhook,
     // but a job queued just before that must not run on their behalf).
@@ -112,25 +101,6 @@ const HANDLERS: Record<string, (env: Env, p: any) => Promise<void>> = {
       name: "there", domain: s.domain, prev: s.last_score, score: a.score, direction: delta >= 0 ? "up" : "down",
       changes: top || "Score moved; see the report.", reportUrl: `${env.SITE_URL}/r/${a.slug}`,
     });
-  },
-
-  /** Email discovery via Hunter free tier (≈25–50 searches/month) — only for top-priority prospects. */
-  async enrich(env, p: { companyId: number; domain: string }) {
-    if (!env.HUNTER_API_KEY) return;
-    if (await first(env, "SELECT 1 FROM contacts WHERE company_id = ? AND email IS NOT NULL AND IFNULL(email_source, '') != 'site'", p.companyId)) return;
-    if ((await getUsage(env, "hunter", "month")) >= 24) return;
-    const c = await first<{ priority: number }>(env, "SELECT priority FROM companies WHERE id = ?", p.companyId);
-    if ((c?.priority ?? 0) < 0.6) return;
-    await bumpUsage(env, "hunter", "month");
-    const res = await fetch(`https://api.hunter.io/v2/domain-search?domain=${encodeURIComponent(p.domain)}&type=personal&limit=5&api_key=${encodeURIComponent(env.HUNTER_API_KEY)}`, { signal: AbortSignal.timeout(10000) });
-    if (res.status === 401 || res.status === 403) throw new HttpError(422, `hunter ${res.status}: check HUNTER_API_KEY`);
-    if (!res.ok) throw new Error(`hunter ${res.status}`);
-    const d: any = await res.json().catch(() => ({}));
-    const best = (d.data?.emails ?? []).filter((e: any) => (e.confidence ?? 0) >= 80).sort((a: any, b: any) => (b.seniority === "executive" ? 1 : 0) - (a.seniority === "executive" ? 1 : 0))[0];
-    if (!best?.value) return;
-    await run(env, "INSERT INTO contacts (company_id, name, role, linkedin_url, email, email_source, verified) VALUES (?, ?, ?, ?, ?, 'hunter', ?)",
-      p.companyId, [best.first_name, best.last_name].filter(Boolean).join(" ") || null, best.position ?? null, best.linkedin ?? null, String(best.value || "").toLowerCase() || null, best.verification?.status === "valid" ? 1 : 0);
-    if (d.data?.pattern) await addSignal(env, p.companyId, "email_pattern", 0.1, d.data.pattern);
   },
 };
 

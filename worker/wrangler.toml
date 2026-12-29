@@ -67,7 +67,6 @@ OWNER_EMAIL = "tafadzwamchikanya@gmail.com"   # daily digest + owner alerts (the
 CONTACT_EMAIL = "hello@tightbucket.com"       # public address (Cloudflare Email Routing → your Gmail)
 GMAIL_MODE = "modify"                # "send" (gmail.send only) | "modify" (triage + drafts)
 EMAIL_DAILY_CAP = "400"              # personal Gmail ~500/day shared with manual sending
-EMAIL_CAP_COLD = "40"
 EMAIL_CAP_NURTURE = "300"
 # Sending lanes (SMTP 465 + IMAP 993): personal Gmail with an app password (docs/GMAIL.md; no Google Cloud account).
 # Secrets MAILBOX_GM1_USER (Gmail address) and MAILBOX_GM1_PASS (16-character app password); a lane without both
@@ -119,7 +118,7 @@ D1_DATABASE_ID = "4b6ffce6-6623-429b-8f15-e10d34855b3b"
 #   whop:      WHOP_API_KEY, WHOP_CLIENT_SECRET         (CLIENT_SECRET is for "Sign in with Whop" on /app; PKCE alone works without it)
 #   google:    GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET   (Gmail lane; see docs/GMAIL.md)
 #   mailboxes: MAILBOX_<ID>_USER, MAILBOX_<ID>_PASS      e.g. MAILBOX_GM1_USER / MAILBOX_GM1_PASS (Gmail app password)
-#   audits:    PSI_API_KEY (PageSpeed), HUNTER_API_KEY (contact discovery), GEMINI_API_KEY (LLM fallback)
+#   audits:    PSI_API_KEY (PageSpeed), GEMINI_API_KEY (LLM fallback)
 #   social:    LINKEDIN_CLIENT_ID, LINKEDIN_CLIENT_SECRET
 #   press:     TB_PRESS_TOKEN (bearer for /api/press/*; unset = the press lane is off)
 #   alerts:    NTFY_TOPIC (owner phone push; anyone who knows it can read the notifications)

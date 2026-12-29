@@ -1,23 +1,12 @@
 // Regression tests for the full-code review fixes (see docs: each one is a way the pipeline could break).
 import { describe, expect, it } from "vitest";
 import { makeD1 } from "./helpers/d1";
-import { recordBounce, ruleIntent } from "../src/mail/triage";
 import { encodeHeaderWord, formatAddress } from "../src/mail/mime";
 import { classify } from "../src/llm";
 import { readTextLimited } from "../src/lib/security";
 import { HttpError } from "../src/lib/http";
 import { contactEmail, signer } from "../src/lib/identity";
 import { smtpMailboxes } from "../src/mail/mailboxes";
-
-describe("reply rules read the sender's own words, not our quoted mail", () => {
-  it.each([
-    ["Re: quick question", "Interesting.\n\nOn Mon, TightBucket wrote:\n> Reply 'stop' or delete my data here: https://x/u/1", null],
-    ["Re: what would it cost to fix acme.io?", "Interesting", null],
-    ["Re: x", "Thanks!\n\n> What would the fix cost?", null],
-    ["unsubscribe", "", "unsubscribe"],
-    ["Re: x", "unsubscribe", "unsubscribe"],
-  ])("%s / %j → %s", (s, b, want) => expect(ruleIntent(s, b)).toBe(want));
-});
 
 describe("MIME headers", () => {
   it("long non-ASCII subjects are split into several ≤75-char encoded words that decode back intact", () => {
@@ -34,19 +23,6 @@ describe("MIME headers", () => {
     expect(formatAddress("a@b.com", "TightBucket")).toBe("TightBucket <a@b.com>");
     // the injected quote is stripped, so the fake address stays inside the quoted display name
     expect(formatAddress("a@b.com", 'Evil" <x@y.z>, "')).toBe('"Evil <x@y.z>," <a@b.com>');
-  });
-});
-
-describe("bounces", () => {
-  it("only addresses we actually sent to are opted out / marked bounced", async () => {
-    const { DB, q } = await makeD1();
-    const env: any = { DB };
-    q("INSERT INTO outbox (to_email, subject, body_text, class, priority, status, sent_at) VALUES ('real@acme.io', 's', 'b', 'cold', 4, 'sent', datetime('now'))");
-    await recordBounce(env, "quoted-stranger@other.io");
-    expect(q("SELECT COUNT(*) AS n FROM optouts")[0].n).toBe(0);
-    await recordBounce(env, "REAL@acme.io");
-    expect(q("SELECT email, source FROM optouts")).toEqual([{ email: "real@acme.io", source: "bounce" }]);
-    expect(q("SELECT error FROM outbox")[0].error).toBe("bounced");
   });
 });
 
@@ -78,7 +54,7 @@ describe("identity while placeholders are still set", () => {
   });
   it("mailbox classes: typos are dropped, an all-typo list falls back to the defaults", () => {
     const mk = (classes: unknown) => smtpMailboxes({ ...base, MAILBOXES: JSON.stringify([{ id: "gm1", host: "h", classes }]) })[0].classes;
-    expect(mk(["cold", "replys"])).toEqual(["cold"]);
-    expect(mk(["nope"])).toEqual(["cold", "reply", "transactional", "digest"]);
+    expect(mk(["nurture", "replys"])).toEqual(["nurture"]);
+    expect(mk(["nope"])).toEqual(["transactional", "digest", "nurture"]);
   });
 });

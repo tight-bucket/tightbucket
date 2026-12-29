@@ -3,16 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeD1 } from "./helpers/d1";
 import { connFromStreams } from "../src/mail/wire";
 import { SmtpError, SmtpSession, classify, dotStuff } from "../src/mail/smtp";
-import { ImapSession, parseFetch, readResponse } from "../src/mail/imap";
-import { bodyText, decodeWords, failedRecipient, freshText, isAutoReply, isBounce, parseHeaders } from "../src/mail/parse";
-import { ruleIntent, ingest, pollMailboxes } from "../src/mail/triage";
-import { decodeCfEmail, emailsInPage, pickContacts, rankEmail } from "../src/audit/contacts";
-import { coldCapFor, coldGapSec, getState, healthVerdict, smtpMailboxes } from "../src/mail/mailboxes";
-import { nextSendTime, sendWindowUtc, buildDailyQueue, COLD_P, FOLLOWUPS_P, outreachRamp, brakeReason } from "../src/outreach";
+import { decodeCfEmail, pickContacts, rankEmail, emailsInPage } from "../src/audit/contacts";
+import { getState, smtpMailboxes } from "../src/mail/mailboxes";
 import { enqueue, footerFor, processOutbox } from "../src/mail/outbox";
-import { persistAudit } from "../src/audit/runner";
 import { _resetQuotaState } from "../src/lib/quota";
-import type { Finding } from "../src/audit/types";
 
 const enc = new TextEncoder();
 
@@ -75,83 +69,6 @@ describe("SMTP client", () => {
   });
 });
 
-describe("IMAP client", () => {
-  it("reads literals by byte count (UTF-8 safe) and parses FETCH items", async () => {
-    const header = "From: Ana <ana@shop.co>\r\nSubject: Re: quick question\r\n\r\n";
-    const text = "Jā, sūtiet! 👍\r\n";
-    const tb = enc.encode(text).length;
-    const hb = enc.encode(header).length;
-    const { conn } = fakeServer("", () => null);
-    const s2 = fakeServer(`* 3 FETCH (UID 41 FLAGS (\\Seen) BODY[HEADER.FIELDS (FROM SUBJECT)] {${hb}}\r\n${header} BODY[TEXT]<0> {${tb}}\r\n${text})\r\n`, () => null);
-    void conn;
-    const r = await readResponse(s2.conn);
-    const m = parseFetch(r)!;
-    expect(m.uid).toBe(41);
-    expect(m.flags).toEqual(["\\Seen"]);
-    expect(parseHeaders(m.header).subject).toBe("Re: quick question");
-    expect(new TextDecoder().decode(m.text)).toBe(text);
-  });
-
-  it("LOGIN / EXAMINE / UID SEARCH round-trip", async () => {
-    const { conn, writes } = fakeServer("", (c) => {
-      const tag = c.split(" ")[0];
-      if (c.includes(" LOGIN ")) return `${tag} OK LOGIN completed\r\n`;
-      if (c.includes(" EXAMINE ")) return `* 12 EXISTS\r\n* OK [UIDVALIDITY 777] ok\r\n* OK [UIDNEXT 90] ok\r\n${tag} OK [READ-ONLY] done\r\n`;
-      if (c.includes(" UID SEARCH ")) return `* SEARCH 88 89\r\n${tag} OK done\r\n`;
-      return `${tag} BAD\r\n`;
-    });
-    const s = ImapSession.over(conn);
-    await s.login("me@gmail.com", 'pa"ss');
-    expect(writes[0]).toBe('t1 LOGIN "me@gmail.com" "pa\\"ss"\r\n');
-    expect(await s.examine("INBOX")).toEqual({ uidValidity: 777, uidNext: 90, exists: 12 });
-    expect(await s.uidSearch("UID 88:*")).toEqual([88, 89]);
-  });
-
-  it("a rejected LOGIN is an auth failure", async () => {
-    const { conn } = fakeServer("", (c) => `${c.split(" ")[0]} NO [AUTHENTICATIONFAILED] Invalid credentials\r\n`);
-    await expect(ImapSession.over(conn).login("a", "b")).rejects.toMatchObject({ failure: "auth" });
-  });
-});
-
-describe("inbound parsing", () => {
-  it("decodes encoded words, multipart, quoted-printable and base64", () => {
-    expect(decodeWords("=?UTF-8?B?SsSBLCBzxat0aWV0?= =?UTF-8?Q?_l=C5=ABdzu?=")).toBe("Jā, sūtiet lūdzu");
-    const mp = `--b1\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\nYes please =E2=80=94 send it=\r\n over.\r\n\r\nOn Mon, Sam wrote:\r\n> original\r\n--b1\r\nContent-Type: text/html\r\n\r\n<p>Yes</p>\r\n--b1--`;
-    const t = bodyText('multipart/alternative; boundary="b1"', "", Uint8Array.from(mp, (c) => c.charCodeAt(0)));
-    expect(t).toContain("Yes please — send it over.");
-    expect(freshText(t)).toBe("Yes please — send it over.");
-    expect(bodyText("text/plain", "base64", enc.encode(btoa("No action needed.").replace(/=+$/, ""))).trim()).toBe("No action needed."); // padding stripped in transit
-    const b64 = btoa("Sure, go ahead.\r\n");
-    expect(bodyText("text/plain", "base64", enc.encode(b64)).trim()).toBe("Sure, go ahead.");
-    expect(bodyText("text/html", "", enc.encode("<div>Hi<br>there</div><blockquote>old</blockquote>"))).toContain("Hi\nthere");
-  });
-
-  it("recognises bounces and finds the failed recipient", () => {
-    const h = parseHeaders("From: Mail Delivery System <MAILER-DAEMON@mx.google.com>\r\nSubject: Undelivered Mail Returned to Sender\r\nContent-Type: multipart/report; report-type=delivery-status; boundary=x\r\n");
-    expect(isBounce(h)).toBe(true);
-    expect(failedRecipient(h, "Reporting-MTA: dns; mx1\r\nFinal-Recipient: rfc822; ghost@acme.io\r\nAction: failed", ["me@gmail.com"])).toBe("ghost@acme.io");
-    expect(failedRecipient({ "x-failed-recipients": "a@b.co" }, "", [])).toBe("a@b.co");
-    expect(isAutoReply(parseHeaders("Subject: Out of office until Monday\r\n"))).toBe(true);
-    expect(isAutoReply(parseHeaders("Auto-Submitted: auto-replied\r\nSubject: Re: hi\r\n"))).toBe(true);
-    expect(isAutoReply(parseHeaders("Subject: Re: quick question\r\n"))).toBe(false);
-  });
-});
-
-describe("reply rules for permission asks", () => {
-  it.each([
-    ["Re: quick question about acme.io", "Yes please", "link_request"],
-    ["Re: x", "Hi Sam,\nSure, send it over.\n\nOn Mon, Sam wrote:\n> Want me to send it?", "link_request"],
-    ["Re: x", "ok", "link_request"],
-    ["Re: x", "yes, how much would the fix cost?", "pricing"],
-    ["Re: x", "no", "unsubscribe"],
-    ["Re: x", "Delete", "unsubscribe"],
-    ["Re: x", "Please don't email me again", "unsubscribe"],
-    ["Re: x", "Okay, stop.", "unsubscribe"],
-    ["Re: x", "Not interested, thanks", "unsubscribe"],
-    ["Re: x", "We already use a vendor for this and I'm not sure what the report would add beyond what they give us every month, can you explain what is different about it in a few lines please? yes I read it.", null],
-  ])("%s / %s → %s", (s, b, want) => expect(ruleIntent(s, b)).toBe(want));
-});
-
 describe("published-address discovery", () => {
   it("finds mailto, text, obfuscated, Cloudflare-protected and JSON-LD addresses", () => {
     const cf = "5b" + [..."sam@acme.io"].map((c) => (c.charCodeAt(0) ^ 0x5b).toString(16).padStart(2, "0")).join("");
@@ -185,42 +102,9 @@ describe("lane config, warm-up and pacing", () => {
   it("reads mailboxes from MAILBOXES + secrets and ignores unconfigured ones", () => {
     const boxes = smtpMailboxes(env);
     expect(boxes).toHaveLength(1);
-    expect(boxes[0]).toMatchObject({ id: "gm1", user: "me@gmail.com", smtpPort: 465, imapPort: 993, daily: 20, rampTo: 40, hourly: 8, noLinks: true, spamFolder: "[Gmail]/Spam", imapHost: "imap.gmail.com" });
-    expect(boxes[0].classes).toContain("cold");
+    expect(boxes[0]).toMatchObject({ id: "gm1", user: "me@gmail.com", smtpPort: 465, imapPort: 993, hourly: 8, spamFolder: "[Gmail]/Spam", imapHost: "imap.gmail.com" });
+    expect(boxes[0].classes).toEqual(["transactional", "digest", "nurture"]);
     expect(smtpMailboxes({ MAILBOXES: "not json" } as any)).toEqual([]);
-  });
-  it("ramps after N clean days; a pause restarts the clock; paused lanes get 0", () => {
-    const m = smtpMailboxes(env)[0];
-    const now = Date.parse("2026-11-20T12:00:00Z");
-    expect(coldCapFor(m, { status: "ok" }, now)).toBe(20);
-    expect(coldCapFor(m, { status: "ok", firstSentAt: "2026-11-01T00:00:00Z" }, now)).toBe(40);
-    expect(coldCapFor(m, { status: "ok", firstSentAt: "2026-11-01T00:00:00Z", lastPauseAt: "2026-11-15T00:00:00Z" }, now)).toBe(20);
-    expect(coldCapFor(m, { status: "paused" }, now)).toBe(0);
-    expect(coldGapSec(m, 0)).toBe(338); // 3600/8 × 0.75
-    expect(coldGapSec(m, 1)).toBe(563);
-  });
-  it("auto-pause rules", () => {
-    expect(healthVerdict({ sent7d: 30, bounced7d: 2, negative7d: 0 })).toBeNull();
-    expect(healthVerdict({ sent7d: 30, bounced7d: 15, negative7d: 0 })).toBeNull(); // owner 2026-11-04: a wrong address is not a failure
-    expect(healthVerdict({ sent7d: 100, bounced7d: 40, negative7d: 0 })).toBeNull();
-    expect(healthVerdict({ sent7d: 100, bounced7d: 3, negative7d: 0 })).toBeNull();
-    expect(healthVerdict({ sent7d: 30, bounced7d: 0, negative7d: 3 })).toMatch(/opt-out/);
-  });
-  it("sends in the recipient's morning, weekdays only", () => {
-    expect(sendWindowUtc("acme.io")).toEqual([13.5, 18.5]);
-    expect(sendWindowUtc("shop.co.uk")).toEqual([8.5, 12]);
-    const fri = new Date("2026-10-30T19:00:00Z"); // Friday, after the US window
-    const t = nextSendTime("acme.io", fri, 0);
-    expect(t.toISOString()).toBe("2026-11-02T13:30:00.000Z"); // Monday 9:30 ET
-    const mon = new Date("2026-11-02T04:05:00Z");
-    expect(nextSendTime("shop.fr", mon, 0.5).getUTCHours()).toBe(9);
-  });
-  it("link-free footer has no URLs but keeps the postal address", () => {
-    const f = footerFor({ cls: "cold", noLinks: true, unsub: "https://x/u/t", postal: "1 Main St, Harare", toOwner: false });
-    expect(f.text).not.toMatch(/https?:/);
-    expect(f.text).toContain("1 Main St, Harare");
-    expect(f.text).toContain('Reply "no"');
-    expect(footerFor({ cls: "cold", noLinks: false, unsub: "https://x/u/t", postal: "P", toOwner: false }).text).toContain("https://x/u/t");
   });
 });
 
@@ -228,7 +112,7 @@ describe("lane config, warm-up and pacing", () => {
 let env: any, q: (sql: string, ...b: unknown[]) => any[];
 const base = {
   SITE_URL: "https://0x.tightbucket.workers.dev", OWNER_NAME: "Sam", OWNER_EMAIL: "sam@x.com", APP_SECRET: "x".repeat(32), DEV_MODE: "false",
-  EMAIL_DAILY_CAP: "400", EMAIL_CAP_COLD: "40", GMAIL_MODE: "modify", LLM_MODEL: "@cf/meta/llama-3.1-8b-instruct-fp8-fast",
+  EMAIL_DAILY_CAP: "400", GMAIL_MODE: "modify", LLM_MODEL: "@cf/meta/llama-3.1-8b-instruct-fp8-fast",
   MAILBOXES: '[{"id":"gm1","host":"smtp.gmail.com","fromName":"TightBucket","daily":20,"hourly":8}]', MAILBOX_GM1_USER: "tb@gmail.com", MAILBOX_GM1_PASS: "pw",
 };
 type Sent = { from: string; to: string; mime: string };
@@ -244,33 +128,16 @@ beforeEach(async () => {
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
 const decodeBody = (mime: string) => new TextDecoder().decode(Uint8Array.from(atob(mime.split("\r\n\r\n")[1].replace(/\s/g, "")), (c) => c.charCodeAt(0)));
 
-describe("outbox lanes (Gmail API not connected → the Gmail SMTP lane carries the mail)", () => {
-  it("sends transactional via fallback and paces cold with a gap; rows record lane + Message-ID", async () => {
+describe("outbox lanes (Gmail API not connected \u2192 the Gmail SMTP lane carries the mail)", () => {
+  it("sends via the fallback lane; rows record lane + Message-ID", async () => {
     await enqueue(env, { to: "member@a.com", subject: "Welcome", text: "Hi", cls: "transactional" });
-    for (const to of ["p1@a.io", "p2@b.io", "p3@c.io"]) await enqueue(env, { to, subject: "quick question about a.io", text: "Hi there,\n\nWant me to send it?", cls: "cold", mailbox: "gm1" });
     const r = await processOutbox(env, 15);
-    expect(r.sent).toBe(2); // transactional + ONE cold (the next cold waits ~6–9 minutes)
-    expect(sent.map((s) => s.to)).toEqual(["member@a.com", "p1@a.io"]);
-    const rows = q("SELECT to_email, status, mailbox, rfc_message_id FROM outbox ORDER BY id");
-    expect(rows.filter((x) => x.status === "sent").every((x) => x.mailbox === "gm1" && /^<[0-9a-f-]+@gmail\.com>$/.test(x.rfc_message_id))).toBe(true);
-    const cold = sent[1].mime;
-    expect(cold).toMatch(/^From: TightBucket <tb@gmail\.com>/m);
-    expect(cold).toContain("List-Unsubscribe: <mailto:tb@gmail.com?subject=unsubscribe>, <https://");
-    expect(cold).not.toContain("multipart");
-    const body = decodeBody(cold);
-    expect(body).not.toMatch(/https?:\/\//);
-    expect(body).toContain("1 Main St, Harare");
-    // Right after: cold is still inside the gap.
-    expect((await processOutbox(env, 15)).sent).toBe(0);
-  });
-
-  it("holds cold without a postal address; respects the lane's daily cap", async () => {
-    q("DELETE FROM settings WHERE key = 'postal_address'");
-    await enqueue(env, { to: "p1@a.io", subject: "s", text: "t", cls: "cold", mailbox: "gm1" });
-    expect((await processOutbox(env, 15)).sent).toBe(0);
-    q("INSERT INTO settings (key, value) VALUES ('postal_address', 'P')");
-    for (let i = 0; i < 20; i++) q("INSERT INTO outbox (to_email, subject, body_text, class, status, sent_at, mailbox) VALUES (?, 's', 't', 'cold', 'sent', datetime('now','-3 hours'), 'gm1')", `x${i}@a.io`);
-    expect((await processOutbox(env, 15)).sent).toBe(0); // 20/20 today
+    expect(r.sent).toBe(1);
+    const rows = q("SELECT to_email, status, mailbox, rfc_message_id, body_text FROM outbox ORDER BY id");
+    expect(rows.every((x) => x.mailbox === "gm1" && /^<[0-9a-f-]+@gmail\.com>$/.test(x.rfc_message_id))).toBe(true);
+    expect(sent[0].mime).toMatch(/^From: TightBucket <tb@gmail\.com>/m);
+    // The SMTP fallback sends the assembled MIME (text + transactional footer), not the stored body.
+    expect(decodeBody(sent[0].mime)).toContain("Delete my data:");
   });
 
   it("a malformed address fails that row only; the lane keeps sending", async () => {
@@ -282,148 +149,25 @@ describe("outbox lanes (Gmail API not connected → the Gmail SMTP lane carries 
     expect((await getState(env, "gm1")).status).toBe("ok");
   });
 
+  it("legacy cold/reply rows are skipped, never sent", async () => {
+    q("INSERT INTO outbox (to_email, subject, body_text, class, priority, mailbox) VALUES ('old@a.io', 's', 't', 'cold', 4, 'gm1')");
+    q("INSERT INTO outbox (to_email, subject, body_text, class, priority, mailbox) VALUES ('old@b.io', 's', 't', 'reply', 2, 'gm1')");
+    const r = await processOutbox(env, 15);
+    expect(r.sent).toBe(0);
+    expect(sent).toEqual([]);
+    expect(q("SELECT class, status, error FROM outbox ORDER BY id")).toEqual([
+      { class: "cold", status: "skipped", error: "unsupported mail class" },
+      { class: "reply", status: "skipped", error: "unsupported mail class" },
+    ]);
+  });
+
   it("an SMTP login failure pauses the lane and keeps the mail", async () => {
     vi.spyOn(SmtpSession, "open").mockRejectedValue(new SmtpError("auth", 535, "SMTP auth 535: authentication failed"));
-    await enqueue(env, { to: "p1@a.io", subject: "s", text: "t", cls: "cold", mailbox: "gm1" });
+    await enqueue(env, { to: "member@a.com", subject: "Welcome", text: "Hi", cls: "transactional", mailbox: "gm1" });
     const r = await processOutbox(env, 15);
     expect(r).toMatchObject({ sent: 0, deferred: 1 });
     expect((await getState(env, "gm1")).status).toBe("paused");
     expect(q("SELECT status FROM outbox")[0].status).toBe("pending");
     expect((await processOutbox(env, 15)).sent).toBe(0); // paused lane: nothing leaves
-  });
-});
-
-describe("replies on a mailbox lane", () => {
-  it("a 'yes' over IMAP → report sent in-thread from the same mailbox", async () => {
-    q("INSERT INTO companies (id, domain, name, status) VALUES (1, 'acme.io', 'Acme', 'contacted')");
-    q("INSERT INTO contacts (id, company_id, email, email_source) VALUES (1, 1, 'sam@acme.io', 'site')");
-    q("INSERT INTO audits (slug, company_id, domain, url, module, score) VALUES ('acme-1', 1, 'acme.io', 'https://acme.io/', 'saas', 55)");
-    q("INSERT INTO touches (company_id, contact_id, channel, step, variant, status) VALUES (1, 1, 'email', 1, 'P1', 'sent')");
-    vi.spyOn(ImapSession, "open").mockResolvedValue({
-      examine: async () => ({ uidValidity: 5, uidNext: 11, exists: 3 }),
-      uidSearch: async () => [10],
-      fetch: async () => [{ uid: 10, flags: [], header: "From: Sam <sam@acme.io>\r\nSubject: Re: quick question about acme.io\r\nMessage-ID: <r1@acme.io>\r\nReferences: <o1@gmail.com>\r\nContent-Type: text/plain\r\n", text: enc.encode("Yes please!\r\n\r\nOn Mon, TightBucket wrote:\r\n> Want me to send it?\r\n") }],
-      logout: async () => {},
-    } as any);
-    q("INSERT INTO settings (key, value) VALUES ('mbx:gm1', ?)", JSON.stringify({ status: "ok", imap: { INBOX: { v: 5, u: 9 }, "[Gmail]/Spam": { v: 5, u: 10 } } }));
-    expect(await pollMailboxes(env)).toBe(1);
-    const th = q("SELECT intent, status, mailbox, rfc_message_id FROM email_threads")[0];
-    expect(th).toMatchObject({ intent: "link_request", status: "auto", mailbox: "gm1", rfc_message_id: "<r1@acme.io>" });
-    const out = q("SELECT to_email, class, mailbox, in_reply_to, references_hdr, body_text FROM outbox")[0];
-    expect(out).toMatchObject({ to_email: "sam@acme.io", class: "reply", mailbox: "gm1", in_reply_to: "<r1@acme.io>", references_hdr: "<o1@gmail.com> <r1@acme.io>" });
-    expect(out.body_text).toContain("/r/acme-1");
-    expect(q("SELECT status FROM touches")[0].status).toBe("positive");
-    expect(JSON.parse(q("SELECT value FROM settings WHERE key = 'mbx:gm1'")[0].value).imap.INBOX.u).toBe(10);
-  });
-
-  it("first poll only sets the high-water mark (no replay of old mail)", async () => {
-    const fetch = vi.fn();
-    vi.spyOn(ImapSession, "open").mockResolvedValue({ examine: async () => ({ uidValidity: 9, uidNext: 6, exists: 5 }), uidSearch: async () => [1, 2, 3, 4, 5], fetch, logout: async () => {} } as any);
-    expect(await pollMailboxes(env)).toBe(0);
-    expect(fetch).not.toHaveBeenCalled();
-    expect(JSON.parse(q("SELECT value FROM settings WHERE key = 'mbx:gm1'")[0].value).imap.INBOX).toEqual({ v: 9, u: 5 });
-  });
-
-  it("a bounce suppresses the address and counts against the lane", async () => {
-    q("INSERT INTO contacts (id, email) VALUES (1, 'ghost@acme.io')");
-    q("INSERT INTO outbox (to_email, subject, body_text, class, status, sent_at, mailbox) VALUES ('ghost@acme.io', 's', 't', 'cold', 'sent', datetime('now'), 'gm1')");
-    await ingest(env, { key: "gm1:i:1:1", mailbox: "gm1", threadId: null, from: "mailer-daemon@mx.google.com", subject: "Undelivered", snippet: "", bounce: true, failed: "ghost@acme.io", auto: false }, ["tb@gmail.com"]);
-    expect(q("SELECT verified FROM contacts")[0].verified).toBe(-1);
-    expect(q("SELECT error FROM outbox")[0].error).toBe("bounced");
-    expect(q("SELECT source FROM optouts")[0].source).toBe("bounce");
-  });
-});
-
-describe("daily queue with a mailbox lane", () => {
-  const F = (id: string, pass: boolean): Finding => ({ checkId: id, title: `Missing ${id}`, pass, severity: "high", weight: 1, metric: `m-${id}`, evidence: "e", fix: "f" });
-  it("link-free permission ask, pinned to the lane, timed for the recipient; DE domains go to LinkedIn", async () => {
-    for (const [domain, email] of [["acme.io", "sam@acme.io"], ["firma.de", "info@firma.de"]] as const) {
-      await persistAudit(env, { module: "saas", url: `https://${domain}/`, domain, score: 50, findings: [F("email.dmarc", false), F("x", false), F("y", true)], checksVersion: "t", facts: { dns: { dmarcPolicy: null, mx: ["mx.x"] } } } as any,
-        { url: domain, module: "saas", source: "auto", summary: "s", contacts: [{ email, quality: 3, url: `https://${domain}/contact` }] });
-    }
-    q("UPDATE companies SET status = 'new', audience = 'saas'");
-    const r = await buildDailyQueue(env, new Date("2026-11-09T04:06:00Z")); // Monday, outreach v2 ramp week 1
-    expect(r).toMatchObject({ cold: 1, linkedin: 1, perLane: { gm1: 1 } });
-    const o = q("SELECT to_email, subject, body_text, mailbox, send_after FROM outbox")[0];
-    expect(o.mailbox).toBe("gm1");
-    expect(o.to_email).toBe("sam@acme.io");
-    expect(o.body_text).not.toMatch(/https?:\/\/|workers\.dev/);
-    expect(o.body_text).toMatch(/Want me to send it over\?|Should I send it to you/);
-    expect(o.body_text).toContain("plus 1 smaller finding");
-    expect(o.send_after >= "2026-11-09 13:30:00" && o.send_after <= "2026-11-09 18:30:00").toBe(true);
-    expect(Object.keys(COLD_P)).toEqual(["P1", "P2"]);
-    expect(q("SELECT source_url, quality FROM contacts WHERE email = 'sam@acme.io'")[0]).toEqual({ source_url: "https://acme.io/contact", quality: 3 });
-  });
-
-  it("no cold email on weekends or while OWNER_NAME is the placeholder", async () => {
-    expect((await buildDailyQueue(env, new Date("2026-10-31T04:06:00Z"))).cold).toBe(0); // Saturday
-    env.OWNER_NAME = "REPLACE_WITH_YOUR_FIRST_NAME";
-    expect((await buildDailyQueue(env, new Date("2026-11-02T04:06:00Z"))).coldBlocked).toMatch(/OWNER_NAME/);
-  });
-
-  it("outreach v2: ramp 10/25/50 from 5 Nov, brake on bounces/stops, follow-ups carry the link", () => {
-    expect(outreachRamp(new Date("2026-11-04T12:00:00Z"))).toBe(0);
-    expect(outreachRamp(new Date("2026-11-05T00:00:00Z"))).toBe(10);
-    expect(outreachRamp(new Date("2026-11-11T23:59:00Z"))).toBe(10);
-    expect(outreachRamp(new Date("2026-11-12T00:00:00Z"))).toBe(25);
-    expect(outreachRamp(new Date("2026-11-19T00:00:00Z"))).toBe(50);
-    expect(outreachRamp(new Date("2027-03-01T00:00:00Z"))).toBe(50);
-    expect(brakeReason([{ sent7d: 19, bounced7d: 5, negative7d: 5 }])).toBe("");
-    expect(brakeReason([{ sent7d: 20, bounced7d: 1, negative7d: 0 }, { sent7d: 20, bounced7d: 1, negative7d: 0 }])).toBe(""); // exactly 5%: fine
-    expect(brakeReason([{ sent7d: 20, bounced7d: 10, negative7d: 0 }, { sent7d: 20, bounced7d: 10, negative7d: 0 }])).toBe(""); // bounces never brake
-    expect(brakeReason([{ sent7d: 40, bounced7d: 0, negative7d: 1 }])).toBe("");
-    expect(brakeReason([{ sent7d: 40, bounced7d: 0, negative7d: 2 }])).toMatch(/stop/);
-    expect(FOLLOWUPS_P).toHaveLength(2);
-    for (const f of FOLLOWUPS_P) expect(f).toContain("{reportUrl}");
-    for (const t of Object.values(COLD_P)) expect(t.text).not.toMatch(/\{reportUrl\}|\{site\}|https?:/);
-  });
-
-  it("the ramp caps the day: no more cold than the week allows", async () => {
-    for (let i = 0; i < 12; i++) {
-      const domain = `co${i}.io`;
-      await persistAudit(env, { module: "saas", url: `https://${domain}/`, domain, score: 50, findings: [F("email.dmarc", false)], checksVersion: "t", facts: { dns: { dmarcPolicy: null, mx: ["mx.x"] } } } as any,
-        { url: domain, module: "saas", source: "auto", summary: "s", contacts: [{ email: `a@${domain}`, quality: 3, url: `https://${domain}/contact` }] });
-    }
-    q("UPDATE companies SET status = 'new', audience = 'saas'");
-    const r = await buildDailyQueue(env, new Date("2026-11-09T04:06:00Z"));
-    expect(r.cold).toBe(10);
-    expect(r.ramp).toBe(10);
-    expect((await buildDailyQueue(env, new Date("2026-11-09T05:06:00Z"))).cold).toBe(0); // same day: room used up
-  });
-});
-
-describe("day-7 follow-up carries the audit as a PDF (owner 2026-11-04)", () => {
-  const F = (id: string, pass: boolean): Finding => ({ checkId: id, title: `Missing ${id}`, pass, severity: "high", weight: 1, metric: `m-${id}`, evidence: `seen on /${id}`, fix: `add ${id}` });
-  it("step 2 is multipart/mixed with the report PDF; step 1 and step 3 stay plain text", async () => {
-    const a = await persistAudit(env, { module: "saas", url: "https://acme.io/", domain: "acme.io", score: 41, findings: [F("dmarc", false), F("og", false), F("ok", true)], checksVersion: "t", facts: {} } as any,
-      { url: "acme.io", module: "saas", source: "auto", summary: "Two leaks.", contacts: [{ email: "sam@acme.io", quality: 3, url: "https://acme.io/contact" }] });
-    const slug = (a as any)?.slug ?? q("SELECT slug FROM audits LIMIT 1")[0].slug;
-    const co = q("SELECT id FROM companies LIMIT 1")[0].id;
-    const ct = q("SELECT id FROM contacts LIMIT 1")[0].id;
-    const touch = (step: number) => q(`INSERT INTO touches (company_id, contact_id, channel, step, variant, audit_slug, status, queued_for) VALUES (${co}, ${ct}, 'email', ${step}, 'P1', '${slug}', 'queued', date('now')) RETURNING id`)[0].id;
-    const t2 = touch(2);
-    await enqueue(env, { to: "sam@acme.io", subject: "Re: x", text: "Hi Sam, rather than ask twice, I've attached the acme.io report as a PDF.", cls: "cold", mailbox: "gm1", touchId: t2, contactId: ct });
-    await processOutbox(env, 5);
-    expect(sent.length).toBe(1);
-    const m = sent[0].mime;
-    expect(m).toMatch(/Content-Type: multipart\/mixed; boundary="jl_/);
-    expect(m).toContain('filename="acme.io-tightbucket-report.pdf"');
-    const pdfB64 = m.split('filename="acme.io-tightbucket-report.pdf"')[1].split("\r\n\r\n")[1].split("\r\n--")[0];
-    const pdf = atob(pdfB64.replace(/\s/g, ""));
-    expect(pdf.startsWith("%PDF-1.4")).toBe(true);
-    expect(pdf).toContain("acme.io: 41/100");
-    expect(pdf).toContain("Missing dmarc");
-    expect(pdf).toContain("add dmarc");
-    expect(pdf.indexOf("Missing dmarc")).toBeLessThan(pdf.indexOf("Already working"));
-    const t1 = touch(1);
-    q("DELETE FROM outbox"); sent.length = 0;
-    await enqueue(env, { to: "sam@acme.io", subject: "x", text: "Hi Sam, want me to send it?", cls: "cold", mailbox: "gm1", touchId: t1, contactId: ct });
-    await processOutbox(env, 5);
-    expect(sent[0].mime).not.toContain("multipart");
-    expect(sent[0].mime).not.toContain("application/pdf");
-  });
-  it("the copy: T1 has no link or attachment promise, T2 says the PDF is attached", () => {
-    for (const k of ["P1", "P2"] as const) expect(COLD_P[k].text).not.toMatch(/https?:|\{reportUrl\}|attached/);
-    expect(FOLLOWUPS_P[0]).toMatch(/attached the \{domain\} report as a PDF/);
   });
 });

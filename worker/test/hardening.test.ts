@@ -124,14 +124,6 @@ describe("outbox resilience", () => {
     expect(row).toEqual({ status: "pending", later: 1 });
     expect(s).toMatchObject({ sent: 0, failed: 0, deferred: 1 });
   });
-  it("kill_cold holds already-queued cold mail", async () => {
-    q("INSERT INTO settings (key, value) VALUES ('kill_cold', '1')");
-    q("INSERT INTO settings (key, value) VALUES ('postal_address', '1 Main St')");
-    queue("cold");
-    const s = await processOutbox(env, 5);
-    expect(q("SELECT status FROM outbox")[0].status).toBe("pending");
-    expect(s.deferred).toBeGreaterThanOrEqual(1);
-  });
 });
 
 describe("job queue", () => {
@@ -168,26 +160,11 @@ describe("cockpit API validation", async () => {
     expect((await call(`content/${id}`, { status: "hacked" })).status).toBe(400);
     expect((await call("content/abc", { status: "draft" })).status).toBe(400);
   });
-  it("settings: numeric cap validated, kill switches normalised", async () => {
-    expect((await call("settings", { key: "linkedin_daily_cap", value: "lots" })).status).toBe(400);
-    expect((await call("settings", { key: "linkedin_daily_cap", value: "12" })).status).toBe(200);
-    expect((await call("settings", { key: "kill_cold", value: "true" })).status).toBe(200);
-    expect(q("SELECT value FROM settings WHERE key = 'kill_cold'")[0].value).toBe("1");
+  it("settings: kill switch normalised; unknown keys rejected", async () => {
+    expect((await call("settings", { key: "kill_email", value: "true" })).status).toBe(200);
+    expect(q("SELECT value FROM settings WHERE key = 'kill_email'")[0].value).toBe("1");
+    expect((await call("settings", { key: "kill_cold", value: "1" })).status).toBe(400);
     expect((await call("settings", { key: "google_status", value: "ok" })).status).toBe(400);
-  });
-  it("inbox: the cockpit's 'Sent in Gmail' and 'Skip' statuses are accepted; junk becomes skipped", async () => {
-    q("INSERT INTO email_threads (gmail_message_id, gmail_thread_id, from_email, subject) VALUES ('m1', 't1', 'a@b.com', 'Hi')");
-    expect((await call("inbox/1", { status: "sent" })).status).toBe(200);
-    expect(q("SELECT status FROM email_threads")[0].status).toBe("sent");
-    expect((await call("inbox/1", { status: "<script>" })).status).toBe(200);
-    expect(q("SELECT status FROM email_threads")[0].status).toBe("skipped");
-  });
-  it("contacts: junk domain → 400 (not 500), bad email → 400", async () => {
-    expect((await call("contacts", { domain: "" })).status).toBe(400);
-    expect((await call("contacts", { domain: "::::" })).status).toBe(400);
-    expect((await call("contacts", { domain: "acme.com", email: "not-an-email" })).status).toBe(400);
-    expect((await call("contacts", { domain: "acme.com", email: "Jo@Acme.com" })).status).toBe(200);
-    expect(q("SELECT email FROM contacts")[0].email).toBe("jo@acme.com");
   });
   it("health reports a numeric email cap even when the var is unset", async () => {
     const r = await adminApi(new Request("http://localhost:8787/admin/api/health"), { ...env, DEV_MODE: "true", EMAIL_DAILY_CAP: undefined }, {} as any);

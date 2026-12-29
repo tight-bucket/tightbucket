@@ -1,6 +1,6 @@
 import type { Env, Module } from "../env";
 import { MODULES } from "../env";
-import { batch, first, run } from "../lib/db";
+import { first, run } from "../lib/db";
 import { checksMap, packFindings, reportOrder, unpackFindings } from "./store";
 import { canInteractive } from "../lib/quota";
 import { HttpError } from "../lib/http";
@@ -165,28 +165,8 @@ export async function persistAudit(env: Env, r: AuditResult, o: RunOptions & { s
     await packFindings(r.findings), checksMap(r.findings));
   if (!audit) throw new Error("audit insert failed");
 
-  // Signals derived from the audit feed outbound scoring (score.ts).
-  const stmts: [string, ...unknown[]][] = [];
-  // A widget audit is the agency's lead: it must never feed TightBucket's own prospecting (signals/contacts).
-  if (company && o.source !== "widget") {
-    const psi = r.facts.psi as { performance: number | null } | null;
-    const dns = r.facts.dns as { dmarc?: boolean; dmarcPolicy: string | null; failed?: string[] } | null;
-    const sig = (type: string, strength: number, detail: string): [string, ...unknown[]] =>
-      ["INSERT OR IGNORE INTO signals (company_id, type, strength, detail, evidence_url) VALUES (?, ?, ?, ?, ?)", company.id, type, strength, detail, `${env.SITE_URL}/r/${slug}`];
-    if (psi?.performance != null && psi.performance < 40) stmts.push(sig("slow_mobile", 0.6, `psi:${psi.performance}`));
-    // "no_dmarc" means no record at all, seen by a lookup that worked (not p=none, not a DNS timeout).
-    if (dns && dns.dmarc === false && !dns.failed?.includes("dmarc")) stmts.push(sig("no_dmarc", 0.5, "no_dmarc"));
-    const dnsMx = (r.facts.dns as { mx?: string[] } | null)?.mx;
-    for (const c of (o.contacts ?? []).slice(0, 2)) {
-      const email = c.email.trim().toLowerCase();
-      // An on-domain address on a domain without MX records would bounce: skip it (bounces hurt every lane).
-      if (emailOnDomain(email, r.domain) && Array.isArray(dnsMx) && dnsMx.length === 0) continue;
-      // lower(email) is backed by the expression index idx_contacts_email_lc (migration 0005), so no table scan.
-      stmts.push(["INSERT INTO contacts (company_id, email, email_source, source_url, quality) SELECT ?, ?, 'site', ?, ? WHERE NOT EXISTS (SELECT 1 FROM contacts WHERE lower(email) = ?)",
-        company.id, email, c.url.slice(0, 300), c.quality, email]);
-    }
-  }
-  await batch(env, stmts);
+  // (Outbound signals/contacts feeding was removed 2026-12-29 with the outreach engine;
+  //  companies/contacts tables are no longer written by audits.)
 
   return { ...r, id: audit.id, slug, summary: o.summary, createdAt: audit.created_at, memberId: o.memberId ?? null, source: o.source };
 }

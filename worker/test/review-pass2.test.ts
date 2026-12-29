@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeD1 } from "./helpers/d1";
 import { connFromStreams } from "../src/mail/wire";
 import { SmtpError, SmtpSession } from "../src/mail/smtp";
-import { wantsErasure, ingest } from "../src/mail/triage";
 import { handleEvent } from "../src/webhooks/whop";
 import { deleteDataFor } from "../src/lib/privacy";
 import { portalApp } from "../src/portal/routes";
@@ -41,30 +40,6 @@ describe("#34 HEAD on portal pages", () => {
     const root = await portalApp(new Request(`${SITE}/app/`, { method: "HEAD" }), env, ctx, "/app/");
     expect(root.status).toBe(303);
     expect(root.headers.get("location")).toBe("/app/login");
-  });
-});
-
-describe("#35 erasure only on an explicit request", () => {
-  it.each([
-    ["Re: x", "delete", true],
-    ["Re: x", "Delete please.", true],
-    ["Re: x", "Unsubscribe me and delete my data", true],
-    ["Re: x", "please erase all of my personal information", true],
-    ["Re: x", "GDPR erasure request", true],
-    ["Re: x", "How do I delete a monitor? Also unsubscribe me from the newsletter", false],
-    ["Re: x", "unsubscribe. we deleted the old page anyway", false],
-    ["Re: x", "stop", false],
-  ])("%s / %j → %s", (s, b, want) => expect(wantsErasure(s, b)).toBe(want));
-
-  it("an LLM-classified unsubscribe that merely mentions 'delete' opts out but keeps the member's data", async () => {
-    q("INSERT INTO members (id, whop_user_id, email, plan, status) VALUES (5, 'user_5', 'kim@shop.io', 'free', 'inactive')");
-    q("INSERT INTO monitors (member_id, url, domain, module, active) VALUES (5, 'https://shop.io/', 'shop.io', 'ecom', 1)");
-    env.AI = { run: async () => ({ response: "unsubscribe" }) };
-    const ok = await ingest(env, { key: "k1", threadId: "t1", from: "kim@shop.io", subject: "Re: your site", snippet: "Can you delete my old monitor and stop the newsletter emails, thanks", mailbox: null } as any, []);
-    expect(ok).toBe(true);
-    expect(q("SELECT email FROM members WHERE id = 5")[0].email).toBe("kim@shop.io");
-    expect(q("SELECT active FROM monitors WHERE member_id = 5")[0].active).toBe(1);
-    expect(q("SELECT COUNT(*) AS n FROM optouts WHERE email = 'kim@shop.io'")[0].n).toBe(1);
   });
 });
 
@@ -128,19 +103,6 @@ describe("#37/#38 Whop webhooks respect comped accounts; $0 payments aren't conv
     await handleEvent(env, { type: "payment.succeeded", data: { user: { id: "user_c" }, membership: { id: "m1" }, plan: { id: "plan_PRO" }, total: 39 } });
     await handleEvent(env, { type: "payment.succeeded", data: { user: { id: "user_c" }, membership: { id: "m1" }, plan: { id: "plan_PRO" }, total: 39 } });
     expect(q("SELECT COUNT(*) AS n FROM payments WHERE whop_payment_id IS NULL")[0].n).toBe(0);
-  });
-});
-
-describe("#39 cockpit touch update validates before writing", () => {
-  it("a bad LinkedIn URL returns 400 and leaves the card's status unchanged", async () => {
-    q("INSERT INTO companies (id, domain) VALUES (1, 'acme.io')");
-    q("INSERT INTO touches (id, company_id, channel, status) VALUES (1, 1, 'linkedin', 'queued')");
-    const e2 = { ...env, DEV_MODE: "true" };
-    const req = new Request("http://localhost:8787/admin/api/touches/1", { method: "POST", headers: { "content-type": "application/json", "x-requested-with": "tightbucket-cockpit", origin: "http://localhost:8787" }, body: JSON.stringify({ status: "sent", linkedinUrl: "https://evil.example/x" }) });
-    const err = await adminApi(req, e2, ctx).catch((e) => e);
-    expect(err).toBeInstanceOf(HttpError);
-    expect((err as HttpError).status).toBe(400);
-    expect(q("SELECT status FROM touches WHERE id = 1")[0].status).toBe("queued");
   });
 });
 

@@ -13,7 +13,6 @@ export interface Env {
   CONTACT_EMAIL?: string;
   GMAIL_MODE: "send" | "modify";
   EMAIL_DAILY_CAP: string;
-  EMAIL_CAP_COLD: string;
   EMAIL_CAP_NURTURE: string;
   LLM_MODEL: string;
   GEMINI_MODEL: string;
@@ -61,7 +60,6 @@ export interface Env {
   GOOGLE_CLIENT_SECRET?: string;
   PSI_API_KEY?: string;
   GEMINI_API_KEY?: string;
-  HUNTER_API_KEY?: string;
   LINKEDIN_CLIENT_ID?: string;
   LINKEDIN_CLIENT_SECRET?: string;
   NTFY_TOPIC?: string;

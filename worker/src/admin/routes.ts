@@ -9,25 +9,18 @@ import { assertSameOrigin } from "../lib/security";
 import { addBotOptout, deleteDataFor } from "../lib/privacy";
 import { googleStart } from "../mail/oauth";
 import { linkedinStart, postToLinkedIn } from "../social/linkedin";
-import { inboxQueue } from "../mail/triage";
 import { quotaReport } from "../lib/quota";
-import { todaysTouches, buildDailyQueue, outreachDeck, markDeckSent, deckSummary } from "../outreach";
-import { evaluateGates, variantStats } from "../experiments";
 import { runAudit } from "../audit/runner";
-import { upsertCompany } from "../sources/companies";
-import { enqueue } from "../mail/outbox";
-import { coldCapFor, getState, laneHealth, newMessageId, pauseMailbox, resumeMailbox, smtpMailboxes } from "../mail/mailboxes";
+import { getState, newMessageId, pauseMailbox, resumeMailbox, smtpMailboxes } from "../mail/mailboxes";
 import { SmtpSession } from "../mail/smtp";
-import { ImapSession } from "../mail/imap";
 import { buildMime } from "../mail/mime";
-import { coldBlocker } from "../outreach";
 import { ownerNameMissing } from "../lib/identity";
 import { sendHandover, updateSprint, type Workspace } from "../portal/workspaces";
 import { pressOverview, setMeshOverride, setPressControl, setPressKey } from "../press/hooks";
 
 /** Cockpit API (/admin/api/*). Static cockpit UI is served from /admin/ (apps/cockpit → dist/admin). */
 const r = new Router<Env>();
-const SETTABLE = new Set(["kill_email", "kill_cold", "postal_address", "linkedin_daily_cap", "paused_sources"]);
+const SETTABLE = new Set(["kill_email", "postal_address"]);
 const CHANNELS = ["linkedin", "x", "newsletter"];
 const id = (p: Record<string, string>) => {
   const n = Number(p.id);
@@ -51,11 +44,9 @@ const sqlTime = (v: unknown): string | null => {
 };
 
 r.get("/admin/api/today", async (_q, env) => {
-  const [touches, inbox, community, content, gates] = await Promise.all([
-    todaysTouches(env), inboxQueue(env),
+  const [community, content] = await Promise.all([
     all(env, "SELECT * FROM community_items WHERE status = 'new' ORDER BY id DESC LIMIT 20"),
     all(env, "SELECT * FROM content_items WHERE status IN ('draft','failed') ORDER BY id DESC LIMIT 20"),
-    evaluateGates(env),
   ]);
   const kpi = await first(env, `SELECT
     (SELECT COUNT(*) FROM audits WHERE created_at > datetime('now','-1 day')) AS audits24h,
@@ -65,67 +56,7 @@ r.get("/admin/api/today", async (_q, env) => {
     (SELECT COALESCE(SUM(amount_cents),0) FROM payments WHERE status = 'succeeded' AND created_at > datetime('now','-30 days')) AS revenue30d_cents,
     (SELECT COUNT(*) FROM shares WHERE created_at > datetime('now','-7 days')) AS shares7d,
     (SELECT COUNT(*) FROM compares WHERE created_at > datetime('now','-7 days')) AS compares7d`);
-  return json({ kpi, touches, inbox, community, content, gates, coldBlocked: await coldBlocker(env) });
-});
-
-r.post("/admin/api/touches/:id", async (q, env, _c, p) => {
-  const b = await readJson<{ status: string; contactName?: string; linkedinUrl?: string }>(q);
-  if (!["sent", "accepted", "replied", "positive", "skipped"].includes(b.status)) throw new HttpError(400, "bad status");
-  const tid = id(p);
-  const t = await first<{ company_id: number; contact_id: number | null }>(env, "SELECT company_id, contact_id FROM touches WHERE id = ?", tid);
-  if (!t) throw new HttpError(404, "Touch not found");
-  // Validate everything before the first write: a 400 must leave the card unchanged.
-  const name = text(b.contactName, 200, "contactName"), li = text(b.linkedinUrl, 500, "linkedinUrl");
-  if (li && !/^https:\/\/([a-z]+\.)?linkedin\.com\//i.test(li)) throw new HttpError(400, "linkedinUrl must be a linkedin.com link");
-  await run(env, "UPDATE touches SET status = ?, sent_at = CASE WHEN ? = 'sent' THEN datetime('now') ELSE sent_at END WHERE id = ?", b.status, b.status, tid);
-  if ((name || li) && !t.contact_id) { // attach once; later status changes on the same card must not duplicate the contact
-    const c = await first<{ id: number }>(env, "INSERT INTO contacts (company_id, name, linkedin_url, email_source) VALUES (?, ?, ?, 'manual') RETURNING id", t.company_id, name, li);
-    await run(env, "UPDATE touches SET contact_id = ? WHERE id = ?", c?.id ?? null, tid);
-  }
-  return json({ ok: true });
-});
-
-r.post("/admin/api/contacts", async (q, env) => {
-  const b = await readJson<{ domain: string; name?: string; role?: string; email?: string; linkedinUrl?: string; kind?: string; audience?: Module }>(q);
-  const domain = domainOf(normalizeUrl(text(b.domain, 300, "domain", true)!)); // normalizeUrl throws a 400 on junk
-  const email = text(b.email, 254, "email")?.toLowerCase() ?? null;
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError(400, "email is not valid");
-  const audience = b.audience && MODULES.includes(b.audience) ? b.audience : null;
-  const cid = await upsertCompany(env, domain, { audience, source: "manual" });
-  await run(env, "INSERT INTO contacts (company_id, kind, name, role, email, linkedin_url, email_source, verified) VALUES (?, ?, ?, ?, ?, ?, 'manual', ?)",
-    cid, b.kind === "partner" ? "partner" : "buyer", text(b.name, 200, "name"), text(b.role, 200, "role"), email, text(b.linkedinUrl, 500, "linkedinUrl"), email ? 1 : 0);
-  return json({ ok: true, companyId: cid });
-});
-
-r.get("/admin/api/inbox", async (_q, env) => json(await inboxQueue(env)));
-r.post("/admin/api/inbox/:id", async (q, env, _c, p) => {
-  const b = await readJson<{ status?: string; reply?: string }>(q);
-  const t = await first<any>(env, "SELECT * FROM email_threads WHERE id = ?", id(p));
-  if (!t) throw new HttpError(404, "not found");
-  const reply = text(b.reply, 10000, "reply");
-  const status = reply ? "sent" : ["skipped", "sent", "new"].includes(String(b.status)) ? String(b.status) : "skipped";
-  if (reply) { // send from the cockpit instead of Gmail drafts
-    // Atomic claim: a double-click or two open tabs can't queue the same reply twice.
-    const claimed = await first(env, "UPDATE email_threads SET status = 'sent' WHERE id = ? AND status != 'sent' RETURNING id", t.id);
-    if (!claimed) throw new HttpError(409, "Already replied to this thread");
-    const subj = String(t.subject || "");
-    // Leaves from the mailbox the reply arrived in, threaded on their message.
-    const refs = [t.references_hdr, t.rfc_message_id].filter(Boolean).join(" ") || null;
-    let qid: number | null;
-    try {
-      qid = await enqueue(env, { to: t.from_email, subject: /^re:/i.test(subj) ? subj : `Re: ${subj}`, text: reply, cls: "reply", threadId: t.gmail_thread_id, inReplyTo: t.rfc_message_id, references: refs, contactId: t.contact_id, mailbox: t.mailbox || "gmail" });
-    } catch (e) {
-      await run(env, "UPDATE email_threads SET status = ? WHERE id = ?", t.status, t.id); // release the claim
-      throw e;
-    }
-    if (!qid) {
-      await run(env, "UPDATE email_threads SET status = 'skipped' WHERE id = ?", t.id);
-      throw new HttpError(409, "Not sent: this address has opted out of email from us");
-    }
-    return json({ ok: true, queued: qid });
-  }
-  await run(env, "UPDATE email_threads SET status = ? WHERE id = ?", status, t.id);
-  return json({ ok: true });
+  return json({ kpi, touches: [], inbox: [], community, content, gates: [] });
 });
 
 r.post("/admin/api/community/:id", async (q, env, _c, p) => {
@@ -192,11 +123,9 @@ r.post("/admin/api/clients/:id", async (q, env, _c, p) => {
   return json({ ok: true, ...(await updateSprint(env, wid, { status: b.sprintStatus, notes })) });
 });
 
-r.get("/admin/api/gates", async (_q, env) => json({ gates: await evaluateGates(env), variants: await variantStats(env) }));
-
 r.get("/admin/api/health", async (_q, env) => {
   const settings = Object.fromEntries((await all<{ key: string; value: string }>(env,
-    "SELECT key, value FROM settings WHERE key IN ('google_status','google_email','google_scopes','linkedin_expires','kill_email','kill_cold','postal_address','linkedin_daily_cap','last_cron_10','last_cron_daily')")).map((r) => [r.key, r.value]));
+    "SELECT key, value FROM settings WHERE key IN ('google_status','google_email','google_scopes','linkedin_expires','kill_email','postal_address','last_cron_10','last_cron_daily')")).map((r) => [r.key, r.value]));
   // Frequent-cron heartbeat lives in quota_daily.beat (written with the 30-minute quota save, no extra write).
   const beat = await first<{ beat: string | null }>(env, "SELECT beat FROM quota_daily WHERE beat IS NOT NULL ORDER BY day DESC LIMIT 1");
   if (beat?.beat && (!settings.last_cron_10 || beat.beat.replace(" ", "T") > settings.last_cron_10)) settings.last_cron_10 = `${beat.beat.replace(" ", "T")}Z`;
@@ -221,38 +150,32 @@ r.get("/admin/api/health", async (_q, env) => {
   });
 });
 
-/** Sending lanes: Gmail + each SMTP/IMAP mailbox with today's numbers, 7-day reputation and state. */
+/** Sending lanes: Gmail + each SMTP mailbox with today's numbers and state. */
 async function mailboxReport(env: Env) {
   const rows = await all<{ lane: string; cls: string; n: number; h: number }>(env,
     `SELECT COALESCE(mailbox,'gmail') AS lane, class AS cls, COUNT(*) AS n, SUM(CASE WHEN sent_at > datetime('now','-1 hour') THEN 1 ELSE 0 END) AS h
      FROM outbox WHERE status = 'sent' AND sent_at > datetime('now','-1 day') GROUP BY lane, cls`);
-  const pending = await all<{ lane: string; n: number }>(env, "SELECT COALESCE(mailbox,'gmail') AS lane, COUNT(*) AS n FROM outbox WHERE status = 'pending' AND class = 'cold' GROUP BY lane");
-  const health = await laneHealth(env);
-  const day = (lane: string, cold?: boolean) => rows.filter((r) => r.lane === lane && (!cold || r.cls === "cold" || r.cls === "nurture")).reduce((a, r) => a + Number(r.n), 0);
+  const sent = (lane: string) => rows.filter((r) => r.lane === lane).reduce((a, r) => a + Number(r.n), 0);
   const hour = (lane: string) => rows.filter((r) => r.lane === lane).reduce((a, r) => a + Number(r.h || 0), 0);
   const gmailOk = (await getSetting(env, "google_status")) === "ok";
   const lanes: any[] = [{
     id: "gmail", kind: "gmail", address: (await getSetting(env, "google_email")) || null, status: gmailOk ? "ok" : "not connected",
-    coldCap: Number(env.EMAIL_CAP_COLD || 40), cold24h: day("gmail", true), sent24h: day("gmail"), sent1h: hour("gmail"),
-    pendingCold: Number(pending.find((p) => p.lane === "gmail")?.n ?? 0), health: health.find((h) => h.lane === "gmail") ?? null,
+    sent24h: sent("gmail"), sent1h: hour("gmail"),
   }];
   for (const m of smtpMailboxes(env)) {
     const st = await getState(env, m.id);
     lanes.push({
       id: m.id, kind: "smtp", address: m.user, fromName: m.fromName, host: m.host, status: st.status, reason: st.reason ?? null,
-      cooldownUntil: st.cooldownUntil ?? null, lastPollOk: st.lastPollOk ?? null, placement: st.placement ?? null,
-      coldCap: coldCapFor(m, st), warmup: { daily: m.daily, rampTo: m.rampTo, afterDays: m.rampAfterDays, firstSentAt: st.firstSentAt ?? null },
-      hourly: m.hourly, noLinks: m.noLinks, classes: m.classes,
-      cold24h: day(m.id, true), sent24h: day(m.id), sent1h: hour(m.id),
-      pendingCold: Number(pending.find((p) => p.lane === m.id)?.n ?? 0), health: health.find((h) => h.lane === m.id) ?? null,
+      cooldownUntil: st.cooldownUntil ?? null, hourly: m.hourly, classes: m.classes,
+      sent24h: sent(m.id), sent1h: hour(m.id),
     });
   }
-  return { lanes, coldBlocked: await coldBlocker(env), configured: (env.MAILBOXES || "[]") !== "[]" };
+  return { lanes, configured: (env.MAILBOXES || "[]") !== "[]" };
 }
 
 r.get("/admin/api/mailboxes", async (_q, env) => json(await mailboxReport(env)));
 
-/** pause | resume | test (SMTP login + IMAP login, nothing sent) | test with sendTo (one real message, now). */
+/** pause | resume | test (SMTP login, nothing sent) | test with sendTo (one real message, now). */
 r.post("/admin/api/mailboxes/:mbx", async (q, env, _c, p) => {
   const m = smtpMailboxes(env).find((x) => x.id === p.mbx);
   if (!m) throw new HttpError(404, "No such mailbox (check MAILBOXES and its MAILBOX_<ID>_USER/_PASS secrets)");
@@ -274,10 +197,6 @@ r.post("/admin/api/mailboxes/:mbx", async (q, env, _c, p) => {
       }
     } finally { await s.quit(); }
   } catch (e) { out.smtp = `error: ${e instanceof Error ? e.message : e}`; }
-  try {
-    const i = await ImapSession.open({ host: m.imapHost, port: m.imapPort, user: m.user, pass: m.pass });
-    try { const box = await i.examine("INBOX"); out.imap = "ok"; out.inbox = box.exists; } finally { await i.logout(); }
-  } catch (e) { out.imap = `error: ${e instanceof Error ? e.message : e}`; }
   return json(out);
 });
 
@@ -285,69 +204,16 @@ r.post("/admin/api/settings", async (q, env) => {
   const b = await readJson<{ key: string; value: string }>(q);
   if (!SETTABLE.has(b.key)) throw new HttpError(400, "not settable");
   let value = String(b.value ?? "").trim();
-  if (b.key === "kill_email" || b.key === "kill_cold") value = value === "1" || value === "true" ? "1" : "0";
-  if (b.key === "linkedin_daily_cap") {
-    const n = Number(value);
-    if (!Number.isInteger(n) || n < 0 || n > 25) throw new HttpError(400, "linkedin_daily_cap must be a whole number from 0 to 25");
-    value = String(n);
-  }
+  if (b.key === "kill_email") value = value === "1" || value === "true" ? "1" : "0";
   if (value.length > 500) throw new HttpError(400, "value is too long");
   await setSetting(env, b.key, value);
   return json({ ok: true });
-});
-
-/** Seed ATS boards: lines of "provider,slug,domain[,Company Name]". */
-r.post("/admin/api/seeds/ats", async (q, env) => {
-  const b = await readJson<{ lines: string }>(q);
-  let n = 0;
-  for (const line of String(b.lines || "").split(/\r?\n/).slice(0, 500)) {
-    const [provider, slug, domain, ...name] = line.split(",").map((s) => s.trim());
-    if (!["greenhouse", "lever", "ashby"].includes(provider) || !/^[A-Za-z0-9_-]{1,100}$/.test(slug || "") || !domain) continue;
-    let d: string;
-    try { d = domainOf(normalizeUrl(domain)); } catch { continue; }
-    await run(env, "INSERT OR IGNORE INTO ats_boards (provider, slug, domain, company_name) VALUES (?, ?, ?, ?)", provider, slug, d, name.join(",") || null);
-    n++;
-  }
-  return json({ ok: true, added: n });
-});
-
-/** Seed companies directly: lines of "domain,audience[,name]". */
-r.post("/admin/api/seeds/companies", async (q, env) => {
-  const b = await readJson<{ lines: string }>(q);
-  let n = 0;
-  for (const line of String(b.lines || "").split(/\r?\n/).slice(0, 500)) {
-    const [domain, audience, ...name] = line.split(",").map((s) => s.trim());
-    if (!domain || !MODULES.includes(audience as Module)) continue;
-    try { await upsertCompany(env, domainOf(normalizeUrl(domain)), { audience: audience as Module, name: name.join(",") || null, source: "manual" }); n++; } catch { /* skip bad */ }
-  }
-  return json({ ok: true, added: n });
 });
 
 r.post("/admin/api/audit", async (q, env) => {
   const b = await readJson<{ url: string; module: Module }>(q);
   const a = await runAudit(env, { url: text(b.url, 2000, "url", true)!, module: MODULES.includes(b.module) ? b.module : "saas", source: "manual", withLlm: true });
   return json({ slug: a.slug, score: a.score, url: `${env.SITE_URL}/r/${a.slug}` });
-});
-
-r.post("/admin/api/queue/build", async (_q, env) => json(await buildDailyQueue(env)));
-
-// The copy deck: messages already written, ready to send by hand. Reading it queues and sends nothing.
-r.get("/admin/api/deck", async (q, env) => {
-  const u = new URL(q.url);
-  const mod = u.searchParams.get("module");
-  const module = mod && MODULES.includes(mod as Module) ? (mod as Module) : undefined;
-  const withEmailOnly = u.searchParams.get("email") === "1";
-  return json({ items: await outreachDeck(env, 60, { module, withEmailOnly }), summary: await deckSummary(env) });
-});
-// The owner sent one by hand: record it so the automatic lane skips this company.
-r.post("/admin/api/deck/sent", async (q, env) => {
-  const b = await readJson<{ companyId: number; channel: string; contactId?: number }>(q);
-  const id = Number(b.companyId);
-  if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, "companyId must be a positive integer");
-  if (!["email", "linkedin", "skip"].includes(b.channel)) throw new HttpError(400, "channel must be email, linkedin or skip");
-  const ok = await markDeckSent(env, id, b.channel as "email" | "linkedin" | "skip", b.contactId ?? null);
-  if (!ok) throw new HttpError(404, "Company not found");
-  return json({ ok: true });
 });
 
 r.get("/admin/api/pages", async (_q, env) => json(await all(env, "SELECT id, type, slug, title, status FROM pages ORDER BY id DESC LIMIT 50")));
