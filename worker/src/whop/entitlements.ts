@@ -2,6 +2,7 @@ import type { Env } from "../env";
 import { first, run } from "../lib/db";
 import { PLAN_LIMITS, getUsage, type Plan } from "../lib/usage";
 import { bonusMonitors } from "../growth/referrals";
+import { claimMemberShell } from "../portal/tenants";
 
 export interface Member {
   id: number; whop_user_id: string | null; email: string | null; name: string | null; plan: "free" | "pro" | "agency" | "leads" | "leads_pro";
@@ -24,6 +25,11 @@ export async function memberByWhopUser(env: Env, userId: string): Promise<Member
 
 /** App view: users with access but no webhook yet (race) get a free row. */
 export async function ensureMember(env: Env, userId: string, profile?: { email?: string; name?: string }): Promise<Member> {
+  const existing = await memberByWhopUser(env, userId);
+  if (existing) return existing;
+  // Pool first (flow 06 §6.3): a free shell claimed by Whop id; any miss runs today's INSERT OR IGNORE verbatim.
+  const claim = await claimMemberShell(env, { tier: "free", whopUserId: userId, email: profile?.email ?? null, name: profile?.name ?? null });
+  if (claim.ok) return claim.member as unknown as Member;
   await run(env, "INSERT OR IGNORE INTO members (whop_user_id, email, name, plan, status) VALUES (?, ?, ?, 'free', 'active')", userId, profile?.email ?? null, profile?.name ?? null);
   return (await memberByWhopUser(env, userId))!;
 }

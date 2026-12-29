@@ -6,6 +6,7 @@ import { bumpUsage, getUsage } from "../lib/usage";
 import { sendTransactional } from "../mail/sequences";
 import { isOptedOut } from "../mail/outbox";
 import type { Member } from "../whop/entitlements";
+import { claimMemberShell } from "./tenants";
 
 /** Tenant workspaces (migration 0009).
  *
@@ -69,7 +70,7 @@ export function defaultName(email: string | null, name: string | null): string {
   return firstName ? `${firstName}'s workspace` : "My workspace";
 }
 export const slugify = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 24) || "team";
-const randomSuffix = () => [...crypto.getRandomValues(new Uint8Array(3))].map((b) => b.toString(16).padStart(2, "0")).join("");
+export const randomSuffix = () => [...crypto.getRandomValues(new Uint8Array(3))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
 /** Create the member's workspace if it doesn't exist (idempotent, race-safe); optionally start a Fix Sprint in it. */
 export async function ensureWorkspace(env: Env, memberId: number, o: { sprint?: boolean } = {}): Promise<{ ws: Workspace; created: boolean }> {
@@ -106,8 +107,8 @@ export async function handoverLink(env: Env, memberId: number, ttlSec = HANDOVER
 
 /** Hand the workspace over to its owner by email: welcome_paid / sprint_intake at purchase, workspace_ready on resend. */
 export async function sendHandover(env: Env, ws: Workspace, template: "welcome_paid" | "sprint_intake" | "workspace_ready", vars: Record<string, unknown> = {}) {
-  const owner = await first<Member & { comped: number }>(env, "SELECT * FROM members WHERE id = ?", ws.owner_member_id);
-  if (!owner?.email) return false;
+  const owner = await first<Member & { comped: number; pool_state?: string }>(env, "SELECT * FROM members WHERE id = ?", ws.owner_member_id);
+  if (!owner?.email || owner.pool_state === "unclaimed") return false; // pool guard (flow 06 §7): never mail a shell
   await sendTransactional(env, template, owner.email, {
     ...vars, name: String(vars.name && vars.name !== "there" ? vars.name : owner.name || "").trim().split(/\s+/)[0] || "there",
     workspaceName: ws.name, workspaceUrl: workspaceUrl(env, ws), claimUrl: await handoverLink(env, owner.id), seats: seatLimit(owner, ws),
@@ -200,7 +201,13 @@ export async function acceptInvite(env: Env, inviteId: number, workspaceId: numb
   let member = await first<{ id: number }>(env, `SELECT id FROM members WHERE lower(email) = ?
     ORDER BY CASE WHEN status IN ('active','trialing','past_due') AND plan != 'free' THEN 0 ELSE 1 END, id LIMIT 1`, inv.email);
   // A portal-only account for someone new (no Whop id; Sign in with Whop links it later by verified email).
-  if (!member) member = await first<{ id: number }>(env, "INSERT INTO members (whop_user_id, email, plan, status) VALUES (NULL, ?, 'free', 'active') RETURNING id", inv.email);
+  if (!member) {
+    // Pool first (flow 06 §6.4): a free shell claimed by the invite email; any miss runs today's INSERT verbatim.
+    const claim = await claimMemberShell(env, { tier: "free", email: inv.email });
+    member = claim.ok
+      ? { id: claim.member.id }
+      : await first<{ id: number }>(env, "INSERT INTO members (whop_user_id, email, plan, status) VALUES (NULL, ?, 'free', 'active') RETURNING id", inv.email);
+  }
   if (!member) return { error: "Something went wrong. Please try the link again." };
   await run(env, "INSERT OR IGNORE INTO workspace_members (workspace_id, member_id, role) VALUES (?, ?, 'member')", ws.id, member.id);
   return { ws, memberId: member.id };

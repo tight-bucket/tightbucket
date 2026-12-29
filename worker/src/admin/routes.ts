@@ -16,6 +16,7 @@ import { SmtpSession } from "../mail/smtp";
 import { buildMime } from "../mail/mime";
 import { ownerNameMissing } from "../lib/identity";
 import { sendHandover, updateSprint, type Workspace } from "../portal/workspaces";
+import { poolCounts, provisionShells, POOL_TIERS, type PoolTier } from "../portal/tenants";
 import { pressOverview, setMeshOverride, setPressControl, setPressKey } from "../press/hooks";
 
 /** Cockpit API (/admin/api/*). Static cockpit UI is served from /admin/ (apps/cockpit → dist/admin). */
@@ -51,8 +52,8 @@ r.get("/admin/api/today", async (_q, env) => {
   const kpi = await first(env, `SELECT
     (SELECT COUNT(*) FROM audits WHERE created_at > datetime('now','-1 day')) AS audits24h,
     (SELECT COUNT(*) FROM audits WHERE source = 'instant' AND created_at > datetime('now','-7 days')) AS instant7d,
-    (SELECT COUNT(*) FROM members WHERE created_at > datetime('now','-7 days')) AS members7d,
-    (SELECT COUNT(*) FROM members WHERE plan IN ('pro','agency','leads','leads_pro') AND status = 'active' AND comped = 0) AS paying,
+    (SELECT COUNT(*) FROM members WHERE created_at > datetime('now','-7 days') AND COALESCE(pool_state,'') <> 'unclaimed') AS members7d,
+    (SELECT COUNT(*) FROM members WHERE plan IN ('pro','agency','leads','leads_pro') AND status = 'active' AND comped = 0 AND COALESCE(pool_state,'') <> 'unclaimed') AS paying,
     (SELECT COALESCE(SUM(amount_cents),0) FROM payments WHERE status = 'succeeded' AND created_at > datetime('now','-30 days')) AS revenue30d_cents,
     (SELECT COUNT(*) FROM shares WHERE created_at > datetime('now','-7 days')) AS shares7d,
     (SELECT COUNT(*) FROM compares WHERE created_at > datetime('now','-7 days')) AS compares7d`);
@@ -109,7 +110,19 @@ r.get("/admin/api/clients", async (_q, env) => json(await all(env, `SELECT w.id,
     (SELECT COUNT(*) FROM workspace_members wm WHERE wm.workspace_id = w.id) AS seats_used,
     (SELECT COUNT(*) FROM workspace_invites wi WHERE wi.workspace_id = w.id AND wi.accepted_at IS NULL AND wi.created_at > datetime('now','-7 days')) AS invites_pending
   FROM workspaces w JOIN members m ON m.id = w.owner_member_id
+  WHERE COALESCE(w.pool_state, '') <> 'unclaimed' AND COALESCE(m.pool_state, '') <> 'unclaimed'
   ORDER BY CASE WHEN w.sprint_status IN ('intake','scheduled','in_progress') THEN 0 ELSE 1 END, w.id DESC LIMIT 200`)));
+
+// Tenant pools (flow 06): provision + counts behind requireAdmin (owner session / CF Access JWT).
+r.get("/admin/api/tenant-pool/counts", async (_q, env) => json({ ok: true, pool: await poolCounts(env) }));
+r.post("/admin/api/tenant-pool/provision", async (q, env) => {
+  const b = await readJson<{ tier?: string; count?: number }>(q);
+  const tier = String(b.tier || "");
+  if (!(POOL_TIERS as readonly string[]).includes(tier)) throw new HttpError(422, `unknown pool tier: ${tier}`);
+  const count = Math.min(100, Math.max(1, Math.trunc(Number(b.count ?? 25)) || 25));
+  const made = await provisionShells(env, { tier: tier as PoolTier, count });
+  return json({ ok: true, tier, created: made.made.length, pool: made.pool });
+});
 r.post("/admin/api/clients/:id", async (q, env, _c, p) => {
   const b = await readJson<{ sprintStatus?: string | null; sprintNotes?: string | null; resend?: boolean }>(q);
   const wid = id(p);

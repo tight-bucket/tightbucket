@@ -13,6 +13,7 @@ import { weeklyContentDrafts } from "./growth/content";
 import { enqueueJob } from "./jobs";
 import { all, changes, run } from "./lib/db";
 import { retentionSweep } from "./lib/privacy";
+import { reapShells } from "./portal/tenants";
 
 const step = async (env: Env, name: string, fn: () => Promise<unknown>) => {
   try { const r = await fn(); console.log(`[cron] ${name}`, JSON.stringify(r ?? null)); return r; }
@@ -91,6 +92,7 @@ export async function dailyPhase(env: Env, phase: number) {
     case 9:
       await step(env, "retention", () => retentionSweep(env));
       await step(env, "jobs_prune", () => pruneJobs(env));
+      await step(env, "pool_reap", () => reapShells(env, { tier: "free" })); // free shells only; paid pairs are explicit-only (flow 06 §8)
       await setSetting(env, "last_cron_daily", new Date().toISOString());
       break;
   }
