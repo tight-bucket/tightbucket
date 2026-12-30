@@ -1,0 +1,63 @@
+name: render
+# Free video renderer for the press dispatch loop: a Cloudflare Worker (or any
+# operator) dispatches this with a topic; presskit.video renders the mp4
+# (ffmpeg+Pillow+espeak/gTTS, no paid services) and commits it + manifest to
+# videos-out/, where the caller's journal picks it up by topic id.
+on:
+  workflow_dispatch:
+    inputs:
+      topic_id: { description: 'Topic id (manifest key; kebab-case)', required: true, type: string }
+      title: { description: 'Video hook title', required: true, type: string }
+      angle: { description: 'Angle line', required: false, type: string, default: '' }
+      beats_json: { description: 'JSON array of beat strings', required: false, type: string, default: '[]' }
+      asset: { description: 'CTA asset URL', required: false, type: string, default: '' }
+      brand_name: { description: 'Brand name burned into cards', required: false, type: string, default: 'Press' }
+      brand_color: { description: 'r,g,b', required: false, type: string, default: '32,64,160' }
+permissions:
+  contents: write
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: toolchain (ffmpeg preinstalled on runners)
+        run: |
+          pip install pillow gTTS
+          (sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng) || true
+      - name: build topic + config from inputs
+        env:
+          IN_ID: ${{ inputs.topic_id }}
+          IN_TITLE: ${{ inputs.title }}
+          IN_ANGLE: ${{ inputs.angle }}
+          IN_BEATS: ${{ inputs.beats_json }}
+          IN_ASSET: ${{ inputs.asset }}
+          IN_BRAND: ${{ inputs.brand_name }}
+          IN_COLOR: ${{ inputs.brand_color }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          topic = {'id': os.environ['IN_ID'], 'kind': 'promo', 'format': 'video',
+                   'mix': 'content:promo:video', 'title': os.environ['IN_TITLE'],
+                   'angle': os.environ.get('IN_ANGLE', ''),
+                   'beats': json.loads(os.environ.get('IN_BEATS') or '[]'),
+                   'asset': os.environ.get('IN_ASSET', '') or None}
+          json.dump([topic], open('/tmp/render-topics.json', 'w'))
+          color = [int(x) for x in os.environ.get('IN_COLOR', '32,64,160').split(',')]
+          cfg = {'brand': {'name': os.environ.get('IN_BRAND') or 'Press', 'color': color},
+                 'video': {'narration': True}}
+          json.dump(cfg, open('/tmp/render-press.json', 'w'))
+          PY
+      - name: render video
+        run: python3 -m presskit.video --config /tmp/render-press.json --topics /tmp/render-topics.json --out videos-out/shorts
+      - name: commit rendered video
+        run: |
+          git config user.name "presskit[bot]"
+          git config user.email "presskit@users.noreply.github.com"
+          git add videos-out
+          if ! git diff --cached --quiet; then
+            git commit -m "press: rendered video ${{ inputs.topic_id }} (dispatch loop)"
+            git push
+          fi
