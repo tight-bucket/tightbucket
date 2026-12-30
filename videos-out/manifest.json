@@ -1,0 +1,11 @@
+{
+ "videos": [
+  {
+   "id": "diag-dispatch-2",
+   "file": "shorts/Press-Promo-Short-diag-dispatch-2.mp4",
+   "title": "Dispatch diagnostic two",
+   "caption": "Render workflow retry after ffmpeg install fix.",
+   "kind": "short"
+  }
+ ]
+}
