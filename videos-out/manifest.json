@@ -6,6 +6,13 @@
    "title": "Dispatch diagnostic two",
    "caption": "Render workflow retry after ffmpeg install fix.",
    "kind": "short"
+  },
+  {
+   "id": "legalsi-smoke-vid",
+   "file": "shorts/LegalSi-Promo-Short-legalsi-smoke-vid.mp4",
+   "title": "Legal Si smoke render",
+   "caption": "Dispatch loop end-to-end check from inside a Worker.",
+   "kind": "short"
   }
  ]
 }
