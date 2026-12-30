@@ -28,8 +28,8 @@ jobs:
           python-version: '3.12'
       - name: toolchain (ffmpeg preinstalled on runners)
         run: |
-          pip install pillow gTTS
-          (sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng) || true
+          pip install pillow gTTS imageio-ffmpeg
+          (sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng ffmpeg) || true
       - name: build topic + config from inputs
         env:
           IN_ID: ${{ inputs.topic_id }}

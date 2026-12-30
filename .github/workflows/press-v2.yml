@@ -15,8 +15,8 @@ jobs:
           python-version: '3.12'
       - name: video toolchain (ffmpeg is preinstalled on GH runners)
         run: |
-          pip install pillow
-          (sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng) || true
+          pip install pillow imageio-ffmpeg
+          (sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng ffmpeg) || true
       - name: run presskit
         env:
           PIXELFED_TOKEN: ${{ secrets.PIXELFED_TOKEN }}
