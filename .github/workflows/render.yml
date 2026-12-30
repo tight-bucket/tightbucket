@@ -15,6 +15,9 @@ on:
       brand_color: { description: 'r,g,b', required: false, type: string, default: '32,64,160' }
 permissions:
   contents: write
+concurrency:
+  group: render
+  cancel-in-progress: false
 jobs:
   render:
     runs-on: ubuntu-latest
