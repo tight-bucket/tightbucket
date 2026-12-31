@@ -102,3 +102,15 @@
 {"ts": "2026-12-31T20:40:37Z", "event": "result", "mode": "queue", "rail": "buffer", "item": "pin-promo-store-audit", "hash": "9db5cd49132142776a0c5cdc", "status": "failed", "ref": {}, "detail": "InvalidInputError: Invalid post: Image could not be read from its URL."}
 {"ts": "2026-12-31T20:40:37Z", "event": "intent", "mode": "queue", "rail": "buffer", "item": "pin-promo-shopify-app", "hash": "6e237e42143965ff7ecd5c4c"}
 {"ts": "2026-12-31T20:40:37Z", "event": "result", "mode": "queue", "rail": "buffer", "item": "pin-promo-shopify-app", "hash": "6e237e42143965ff7ecd5c4c", "status": "failed", "ref": {}, "detail": "InvalidInputError: Invalid post: Image could not be read from its URL."}
+{"ts": "2026-12-31T20:40:50Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-shipping-shown-late", "reason": "repo private: card hosting unavailable"}
+{"ts": "2026-12-31T20:40:50Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-mobile-first-screen", "reason": "repo private: card hosting unavailable"}
+{"ts": "2026-12-31T20:40:50Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-reviews-near-button", "reason": "repo private: card hosting unavailable"}
+{"ts": "2026-12-31T20:40:50Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-returns-policy-clarity", "reason": "repo private: card hosting unavailable"}
+{"ts": "2026-12-31T20:40:50Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-express-checkout", "reason": "repo private: card hosting unavailable"}
+{"ts": "2026-12-31T20:40:50Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-slow-apps-weight", "reason": "repo private: card hosting unavailable"}
+{"ts": "2026-12-31T20:40:50Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-product-schema", "reason": "repo private: card hosting unavailable"}
+{"ts": "2026-12-31T20:40:50Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-size-guide-placement", "reason": "repo private: card hosting unavailable"}
+{"ts": "2026-12-31T20:40:50Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-store-leak-map", "reason": "repo private: card hosting unavailable"}
+{"ts": "2026-12-31T20:40:50Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-weekly-store-check", "reason": "repo private: card hosting unavailable"}
+{"ts": "2026-12-31T20:40:50Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-promo-store-audit", "reason": "repo private: card hosting unavailable"}
+{"ts": "2026-12-31T20:40:50Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-promo-shopify-app", "reason": "repo private: card hosting unavailable"}
