@@ -1,5 +1,5 @@
-// TightBucket Chrome extension popup. Talks only to https://tightbucket.com (host_permissions); no page access beyond the tab URL.
-const API = "https://tightbucket.com";
+// TightBucket Chrome extension popup. Talks only to https://tightbucket.pages.dev (host_permissions); no page access beyond the tab URL.
+const API = "https://tightbucket.pages.dev";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const band = (n) => (n >= 90 ? ["Watertight", "#15803D"] : n >= 75 ? ["Tight", "#0F766E"] : n >= 50 ? ["Leaky", "#B45309"] : ["Pouring out", "#B91C1C"]);

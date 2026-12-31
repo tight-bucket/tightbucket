@@ -4,7 +4,7 @@ Your cockpit is the command centre for the whole pipeline. It's a private page o
 
 | What | Where |
 |---|---|
-| **Cockpit (you)** | `https://0x.tightbucket.workers.dev/admin/` (moves to `https://tightbucket.com/admin/` when the domain is connected) |
+| **Cockpit (you)** | `https://0x.tightbucket.workers.dev/admin/` (moves to `https://tightbucket.pages.dev/admin/` when the domain is connected) |
 | Public site (visitors) | `https://0x.tightbucket.workers.dev/`: free audits, tools, [products](https://0x.tightbucket.workers.dev/products), [downloads](https://0x.tightbucket.workers.dev/downloads), [guides](https://0x.tightbucket.workers.dev/guides) |
 | Paying customers | Inside **Whop** only: checkout, billing, and the TightBucket app (member dashboard) |
 | Incidents and procedures | [RUNBOOKS.md](RUNBOOKS.md) |

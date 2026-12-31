@@ -16,7 +16,7 @@ npm run dev        # builds the site, creates worker/.dev.vars, applies local D1
 - Before every push, run `npm run check` (typecheck, 114 tests, methodology drift) and `node scripts/smoke.mjs http://localhost:8787 --browser`.
 
 ## 1. Domain, Cloudflare zone, email address (30 min)
-1. **Register `tightbucket.com`** at Cloudflare Registrar (Domain Registration → Register; at-cost pricing). It was unregistered on 2026-10-26, so do this first. Any registrar works if you then point its nameservers at Cloudflare.
+1. **Register `tightbucket.pages.dev`** at Cloudflare Registrar (Domain Registration → Register; at-cost pricing). It was unregistered on 2026-10-26, so do this first. Any registrar works if you then point its nameservers at Cloudflare.
 2. **www → apex redirect.** Static pages are served before the Worker runs, so do this with a free rule rather than in code.
    - DNS → Add record: `AAAA`, name `www`, content `100::`, **Proxied**.
    - Rules → Redirect Rules → *Create from template* → **Redirect from WWW to root**. Use status 301 and keep the query string.
@@ -66,7 +66,7 @@ Set each one with `npx wrangler secret put NAME` (from `worker/`):
 - **From GitHub:** push to `main` and `.github/workflows/deploy.yml` runs typecheck, tests, PHP lint, a full build, remote migrations, deploy and a production smoke test. It's one job of about 3 minutes, held under 400 Actions minutes a month. The headless-browser crawl runs weekly or on demand (Actions → Run workflow → e2e). Set these in the repo:
   - Secrets: `CLOUDFLARE_API_TOKEN` (template *Edit Cloudflare Workers*, plus D1:Edit) and `CLOUDFLARE_ACCOUNT_ID`.
   - Variables:
-    - `SITE_URL`: currently `https://0x.tightbucket.workers.dev`; `https://tightbucket.com` once the domain is live.
+    - `SITE_URL`: currently `https://0x.tightbucket.workers.dev`; `https://tightbucket.pages.dev` once the domain is live.
     - `CF_BEACON_TOKEN`.
     - `PREFLIGHT_PREVIEW=1` while Whop and Gmail are still being set up. Delete it at launch so preflight enforces everything.
     - `DEPLOY_SHOPIFY=true` once step 10 is done.
@@ -101,10 +101,10 @@ A gmail lane is clamped to 18/hour, so no 24-hour window can pass 432.
 1. In Google Cloud Console, create a project called "TightBucket" and **enable the Gmail API**.
 2. Set up the OAuth consent screen:
    - External. App name **TightBucket**, logo `release/art/whop-icon-512.png`, support email your Gmail.
-   - Home page `https://tightbucket.com`, privacy `https://tightbucket.com/privacy`, terms `https://tightbucket.com/terms`.
+   - Home page `https://tightbucket.pages.dev`, privacy `https://tightbucket.pages.dev/privacy`, terms `https://tightbucket.pages.dev/terms`.
    - Scopes: `openid`, `email`, `gmail.send`, and `gmail.modify` (only if `GMAIL_MODE="modify"`, which enables reply triage and drafts).
 3. **Publish app → In production.** In *Testing*, refresh tokens expire after 7 days and silently kill all email. An unverified production app shows a warning screen during consent. That's fine, because you're the only person who ever connects.
-4. Credentials → OAuth client ID → Web application. Redirect URI: `https://tightbucket.com/oauth/google/callback`.
+4. Credentials → OAuth client ID → Web application. Redirect URI: `https://tightbucket.pages.dev/oauth/google/callback`.
 5. Put the ID and secret into secrets (step 3). Then cockpit → Health → **Connect Gmail**, using the same account as `OWNER_EMAIL`.
 6. Cockpit → Health → set your **postal address**. CAN-SPAM requires it in every marketing email, and the outbox refuses nurture and cold mail without it. A PO box or registered-agent address is fine.
 
@@ -118,11 +118,11 @@ Limits: personal Gmail allows about 500 recipients/day, shared with your manual 
    - **Fix Sprint:** one-time, from $300. Add $300/$750/$1,500 plans if you like.
 3. Copy the plan ids into `WHOP_PLAN_MAP` (`{"plan_xxx":"free","plan_yyy":"pro","plan_zzz":"agency"}`) and the checkout links into `WHOP_CHECKOUT_*`. The site only ever links to `/go/free`, `/go/pro` and so on, which redirect to Whop with UTM tags.
 4. **Webhook:** Developer → Webhooks.
-   - URL `https://tightbucket.com/webhooks/whop`, API version v1.
+   - URL `https://tightbucket.pages.dev/webhooks/whop`, API version v1.
    - Events: `payment.succeeded`, `payment.failed`, `membership.activated`, `membership.deactivated`, `membership.updated`.
    - Copy the `ws_…` secret into `WHOP_WEBHOOK_SECRET`. **Send test event**, then check cockpit → Health → Webhooks.
 5. **App (member area):** Developer → Apps → create app.
-   - Base URL `https://tightbucket.com/whop`, Experience path `/experiences/[experienceId]`, Dashboard path `/dashboard/[companyId]`.
+   - Base URL `https://tightbucket.pages.dev/whop`, Experience path `/experiences/[experienceId]`, Dashboard path `/dashboard/[companyId]`.
    - Put the app id in `WHOP_APP_ID`. Install the app in your company and attach it to every product.
    - Members get their monitors, API key (`tb_…`), CSV export and white-label settings here.
    - **Sign in with Whop on the customer portal (`/app`):** in the same app's OAuth section add the redirect URI
@@ -136,7 +136,7 @@ Limits: personal Gmail allows about 500 recipients/day, shared with your manual 
 ## 7. LinkedIn posting (optional, 20 min)
 1. Create a LinkedIn Company Page for TightBucket. Use `brand/` logos; the banner is `release/art/chrome-marquee-1400x560.png`, cropped.
 2. At developer.linkedin.com, create an app tied to that page. Add **Sign In with LinkedIn using OpenID Connect** and **Share on LinkedIn**.
-3. Redirect URL: `https://tightbucket.com/oauth/linkedin/callback`. Then cockpit → Health → Connect LinkedIn.
+3. Redirect URL: `https://tightbucket.pages.dev/oauth/linkedin/callback`. Then cockpit → Health → Connect LinkedIn.
 
 Tokens last about 60 days, and the Gates tab warns 7 days before expiry. The app is used **only** to publish posts you approved in the Content tab. Connection requests and DMs stay manual (the cockpit gives you copy-paste text), because LinkedIn forbids automating them.
 
@@ -147,7 +147,7 @@ Cockpit → Seeds:
 - `COMMUNITY_FEEDS` in wrangler.toml holds the Reddit/HN search RSS feeds for each audience.
 
 ## 9. Chrome extension and WordPress plugin (1 hour, mostly waiting for review)
-Run `SITE_URL=https://<your live origin> npm run package`. The extension and plugin are pointed at that origin (they default to `https://tightbucket.com` in source), and listing screenshots are cut from the real captures in `apps/web/static/shots`. The same zips are also offered on the site at `/downloads`. It writes:
+Run `SITE_URL=https://<your live origin> npm run package`. The extension and plugin are pointed at that origin (they default to `https://tightbucket.pages.dev` in source), and listing screenshots are cut from the real captures in `apps/web/static/shots`. The same zips are also offered on the site at `/downloads`. It writes:
 ```
 release/chrome/tightbucket-chrome-1.0.0.zip
 release/wordpress/tightbucket-leak-monitor-1.0.0.zip
@@ -158,7 +158,7 @@ release/LISTINGS.md         (every store's listing text, permission justificatio
 - **Chrome Web Store** ($5 one-time developer fee):
   - Developer Dashboard → New item → upload the zip.
   - Paste the summary, single-purpose statement and permission justifications from `LISTINGS.md`.
-  - Privacy policy URL: `https://tightbucket.com/privacy`. Review takes a few days.
+  - Privacy policy URL: `https://tightbucket.pages.dev/privacy`. Review takes a few days.
   - Once it's live, set `CHROME_STORE_URL` and redeploy.
 - **WordPress.org** (free):
   - Submit the zip at wordpress.org/plugins/developers/add, then reply to the reviewer's email if they ask for anything.
@@ -167,7 +167,7 @@ release/LISTINGS.md         (every store's listing text, permission justificatio
 - **New versions:** bump `manifest.json` `version`, or the plugin header `Version` *and* readme `Stable tag`. `package.mjs` refuses to package if they differ. Then re-run `npm run package`.
 
 ## 10. Shopify app (optional, 1–2 hours plus review)
-See `integrations/shopify-app/README.md`. Summary: a separate Worker at `shopify.tightbucket.com` with managed install, token exchange and Shopify Billing at $19/mo. It calls the main Worker through a service binding authenticated with `INTERNAL_API_KEY`. Partner account: free. Listing fee: $19 once.
+See `integrations/shopify-app/README.md`. Summary: a separate Worker at `tightbucket-shopify.tightbucket.workers.dev` with managed install, token exchange and Shopify Billing at $19/mo. It calls the main Worker through a service binding authenticated with `INTERNAL_API_KEY`. Partner account: free. Listing fee: $19 once.
 
 ## 11. Search, methodology and listings (20 min)
 - Add the domain to Google Search Console and Bing Webmaster Tools. Submit `/sitemap.xml` and `/p/sitemap.xml`.
@@ -177,7 +177,7 @@ See `integrations/shopify-app/README.md`. Summary: a separate Worker at `shopify
 ## 12. Go-live checklist
 - [ ] Every `REPLACE_` value filled in, and `DEV_MODE="false"` (preflight enforces both).
 - [ ] *(Optional extra layer: the cockpit already has its own login)* **Cloudflare Zero Trust → Access → Applications → Self-hosted:**
-  - Domain `tightbucket.com`, path `/admin`. This covers `/admin/*` and `/admin/api/*`.
+  - Domain `tightbucket.pages.dev`, path `/admin`. This covers `/admin/*` and `/admin/api/*`.
   - Policy: Allow → emails = you.
   - Copy the **AUD tag** into `ACCESS_AUD` and your team domain into `ACCESS_TEAM_DOMAIN`, then redeploy. The Worker verifies the Access JWT itself too.
 - [ ] `npm run smoke` passes. It checks that the admin API is protected and that www redirects to the apex.

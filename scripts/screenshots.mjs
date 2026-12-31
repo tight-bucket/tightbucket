@@ -143,13 +143,13 @@ if (want("chrome")) {
       runtime: { openOptionsPage: () => {}, getURL: (x) => x },
     };
   });
-  // Serve the extension's own files from a fake origin; its API calls (https://tightbucket.com) go to the local engine.
+  // Serve the extension's own files from a fake origin; its API calls (https://tightbucket.pages.dev) go to the local engine.
   await p.route("https://ext.local/**", async (r) => {
     const f = new URL(r.request().url()).pathname.slice(1);
     const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png" };
     r.fulfill({ body: await readFile(join(ext, f)), contentType: types[extname(f)] || "application/octet-stream" });
   });
-  await p.route("https://tightbucket.com/**", async (r) => {
+  await p.route("https://tightbucket.pages.dev/**", async (r) => {
     const u = new URL(r.request().url());
     const res = await fetch(BASE + u.pathname + u.search, { method: r.request().method(), headers: { "content-type": "application/json", "x-forwarded-for": "10.9.9.9" }, body: r.request().postData() || undefined });
     r.fulfill({ status: res.status, body: Buffer.from(await res.arrayBuffer()), headers: { "content-type": res.headers.get("content-type") || "application/json", "access-control-allow-origin": "*" } });

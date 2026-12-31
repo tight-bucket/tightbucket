@@ -9,7 +9,7 @@ Every TightBucket audit runs the checks listed in [CHECKS.md](CHECKS.md). That f
 
 Regenerate with `node checks-oss/generate.mjs`. CI runs this too and fails if `CHECKS.md` is out of date.
 
-**Why open?** Publishing the method builds trust and earns backlinks ("how is this scored?"), and it lets agencies tell clients exactly what was checked. Publish this folder as its own public repo, `tightbucket-checks`, and link it from https://tightbucket.com/methodology. It's a distribution channel in its own right.
+**Why open?** Publishing the method builds trust and earns backlinks ("how is this scored?"), and it lets agencies tell clients exactly what was checked. Publish this folder as its own public repo, `tightbucket-checks`, and link it from https://tightbucket.pages.dev/methodology. It's a distribution channel in its own right.
 
 **Suggest a check:** open an issue with (1) what it detects, (2) why it costs revenue, with a source, and (3) how to detect it from public HTML or DNS without logging in.
 

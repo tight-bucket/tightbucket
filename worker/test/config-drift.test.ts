@@ -46,7 +46,7 @@ describe("production config drift", () => {
       const d = await makeD1();
       const id = Object.keys(map).find((k) => map[k] === plan);
       const env: any = {
-        DB: d.DB, WHOP_PLAN_MAP: tomlVar("WHOP_PLAN_MAP"), SITE_URL: "https://tightbucket.com",
+        DB: d.DB, WHOP_PLAN_MAP: tomlVar("WHOP_PLAN_MAP"), SITE_URL: "https://tightbucket.pages.dev",
         OWNER_NAME: "Sam", OWNER_EMAIL: "sam@tightbucket.com", APP_SECRET: "x".repeat(32), DEV_MODE: "false", EMAIL_DAILY_CAP: "400",
       };
       await handleEvent(env, { type: "membership.activated", data: { id: `mem_${plan}`, status: "active", user: { id: "u1", email: "a@b.com", name: "A" }, plan: { id } } });
@@ -67,7 +67,7 @@ describe("production config drift", () => {
     const sprintId = Object.keys(map0).find((id) => map0[id] === "sprint");
     expect(sprintId, "no sprint plan in WHOP_PLAN_MAP").toBeTruthy();
     const env: any = {
-      DB: d.DB, WHOP_PLAN_MAP: tomlVar("WHOP_PLAN_MAP"), SITE_URL: "https://tightbucket.com",
+      DB: d.DB, WHOP_PLAN_MAP: tomlVar("WHOP_PLAN_MAP"), SITE_URL: "https://tightbucket.pages.dev",
       OWNER_NAME: "Sam", OWNER_EMAIL: "sam@tightbucket.com", APP_SECRET: "x".repeat(32),
       DEV_MODE: "false", EMAIL_DAILY_CAP: "400",
     };
@@ -85,7 +85,7 @@ describe("LinkedIn posting targets the current, versioned API", () => {
     const { postToLinkedIn } = await import("../src/social/linkedin");
     const { encryptString } = await import("../src/lib/crypto");
     const d = await makeD1();
-    const env: any = { DB: d.DB, APP_SECRET: "x".repeat(32), SITE_URL: "https://tightbucket.com", LINKEDIN_API_VERSION: "202509" };
+    const env: any = { DB: d.DB, APP_SECRET: "x".repeat(32), SITE_URL: "https://tightbucket.pages.dev", LINKEDIN_API_VERSION: "202509" };
     await d.DB.prepare("INSERT INTO settings (key, value) VALUES ('linkedin_token', ?)").bind(await encryptString(env.APP_SECRET, "tok")).run();
     await d.DB.prepare("INSERT INTO settings (key, value) VALUES ('linkedin_sub', 'abc123')").run();
 

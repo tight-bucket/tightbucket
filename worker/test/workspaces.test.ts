@@ -10,7 +10,7 @@ import { adminApi } from "../src/admin/routes";
 import { deleteDataFor } from "../src/lib/privacy";
 import { defaultName, ensureWorkspace, seatLimit, slugify } from "../src/portal/workspaces";
 
-const SITE = "https://tightbucket.com";
+const SITE = "https://tightbucket.pages.dev";
 const PLAN_MAP = JSON.stringify({ plan_FREE: "free", plan_PRO: "pro", plan_AG: "agency", plan_SPRINT: "sprint" });
 let env: any, q: (sql: string, ...b: unknown[]) => any[];
 const ctx = { waitUntil: () => {} } as any;
@@ -222,7 +222,7 @@ describe("cockpit: clients and Fix Sprints", () => {
     await buy("user_s", "sam@shop.io", "plan_SPRINT", "mem_s1");
     const [w] = await admin("clients");
     expect(w).toMatchObject({ name: "Shop", sprint_status: "intake", owner_email: "sam@shop.io", seats_used: 1 });
-    expect((await admin(`clients/${w.id}`, { sprintStatus: "in_progress", sprintNotes: "Hero image compressed. Before: https://tightbucket.com/r/abc" })).changed).toBe(true);
+    expect((await admin(`clients/${w.id}`, { sprintStatus: "in_progress", sprintNotes: "Hero image compressed. Before: https://tightbucket.pages.dev/r/abc" })).changed).toBe(true);
     const [upd] = mail("Fix Sprint update");
     expect(upd.body_text).toContain("In progress");
     expect((await admin(`clients/${w.id}`, { sprintNotes: "typo fix" })).changed).toBe(false);

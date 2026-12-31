@@ -4,7 +4,7 @@
   "short_name": "TightBucket",
   "version": "1.0.0",
   "description": "Score any website for revenue leaks in one click: speed, pricing, forms, proof and email deliverability, with ranked fixes.",
-  "homepage_url": "https://tightbucket.com/",
+  "homepage_url": "https://tightbucket.pages.dev/",
   "action": {
     "default_popup": "popup.html",
     "default_title": "Check this site for leaks",
@@ -19,7 +19,7 @@
     "storage"
   ],
   "host_permissions": [
-    "https://tightbucket.com/*"
+    "https://tightbucket.pages.dev/*"
   ],
   "options_ui": {
     "page": "options.html",

@@ -215,7 +215,7 @@ const views = {
 
   async privacy() {
     const d = await api("privacy");
-    return `<p class="muted small">Promises on tightbucket.com/privacy and /bot: bot opt-outs within 2 business days, data deletion within 30 days. Most deletions happen self-serve via the link in every email; use this for requests that arrive by email.</p>
+    return `<p class="muted small">Promises on tightbucket.pages.dev/privacy and /bot: bot opt-outs within 2 business days, data deletion within 30 days. Most deletions happen self-serve via the link in every email; use this for requests that arrive by email.</p>
       <div class="card"><b>Bot opt-out</b><p class="small muted">Blocks the domain (and its subdomains) from all future audits and stops planned outreach.</p><div class="row"><input id="bo" placeholder="example.com" style="max-width:300px"><button class="primary" data-action="botOptout">Block domain</button></div>
       <table>${d.botOptouts.map((b) => `<tr><td>${esc(b.domain)}</td><td class="small muted">${esc(b.source)}</td><td class="small">${esc(b.created_at)}</td></tr>`).join("") || "<tr><td class='muted'>None yet.</td></tr>"}</table></div>
       <div class="card"><b>Delete someone's data</b><div class="row"><input id="de" type="email" placeholder="person@company.com" style="max-width:300px"><button class="primary" data-action="deleteData">Delete</button></div>
@@ -226,7 +226,7 @@ const views = {
     const d = await api("health");
     const s = d.settings;
     const liDays = s.linkedin_expires ? Math.round((new Date(s.linkedin_expires) - Date.now()) / 86400000) : null;
-    return `${d.devMode ? `<div class="card stop"><b>DEV_MODE is on.</b> It is forced off on tightbucket.com, but set DEV_MODE="false" anyway.</div>` : ""}
+    return `${d.devMode ? `<div class="card stop"><b>DEV_MODE is on.</b> It is forced off on tightbucket.pages.dev, but set DEV_MODE="false" anyway.</div>` : ""}
       <div class="card"><b>Gmail</b>: <span class="${s.google_status === "ok" ? "ok" : "stop"}">${esc(s.google_status || "not connected")}</span> ${esc(s.google_email || "")}
         <a class="btn" href="/admin/api/oauth/google/start">${s.google_status === "ok" ? "Reconnect" : "Connect"} Gmail</a>
         <p class="small">Sent 24h: ${d.email.sent24h}/${d.email.cap} · cold ${d.email.cold24h}</p></div>

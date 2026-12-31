@@ -9,7 +9,7 @@ import { portalApp } from "../src/portal/routes";
 import { adminApi } from "../src/admin/routes";
 import { HttpError } from "../src/lib/http";
 
-const SITE = "https://tightbucket.com";
+const SITE = "https://tightbucket.pages.dev";
 const PLAN_MAP = JSON.stringify({ plan_FREE: "free", plan_PRO: "pro", plan_AG: "agency", plan_SPRINT: "sprint" });
 let env: any, q: (sql: string, ...b: unknown[]) => any[];
 const ctx = { waitUntil: () => {} } as any;

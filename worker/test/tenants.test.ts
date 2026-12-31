@@ -9,7 +9,7 @@ import { ensureMember } from "../src/whop/entitlements";
 import { acceptInvite } from "../src/portal/workspaces";
 import { claimMemberShell, claimShellPair, poolCount, poolCounts, provisionShells, reapShells } from "../src/portal/tenants";
 
-const SITE = "https://tightbucket.com";
+const SITE = "https://tightbucket.pages.dev";
 const PLAN_MAP = JSON.stringify({ plan_FREE: "free", plan_LEADS: "leads", plan_PRO: "pro", plan_SPRINT: "sprint" });
 let env: any, q: (sql: string, ...b: unknown[]) => any[];
 

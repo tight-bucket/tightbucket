@@ -35,7 +35,7 @@ PRICE_SHAPE = re.compile(r"\$\s?\d|\bUSD\s?\d|\d\s?USD\b", re.IGNORECASE)
 
 
 def site_url() -> str:
-    """Public host for every link we hand out (never tightbucket.com until the domain is live)."""
+    """Public host for every link we hand out (never tightbucket.pages.dev until the domain is live)."""
     return _tb_site_url()
 
 

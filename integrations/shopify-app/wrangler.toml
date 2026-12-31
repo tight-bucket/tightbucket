@@ -1,9 +1,9 @@
-# TightBucket: Store Leak Audit (Shopify embedded app). Served at https://shopify.tightbucket.com
+# TightBucket: Store Leak Audit (Shopify embedded app). Served at https://tightbucket-shopify.tightbucket.workers.dev
 name = "tightbucket-shopify"
 main = "src/index.ts"
 compatibility_date = "2025-09-01"
 workers_dev = false
-routes = [{ pattern = "shopify.tightbucket.com", custom_domain = true }]
+# Served on workers.dev: tightbucket-shopify.tightbucket.workers.dev (tightbucket-shopify.tightbucket.workers.dev retired with tightbucket.pages.dev).
 
 [[d1_databases]]
 binding = "DB"
@@ -19,7 +19,7 @@ service = "0x"   # the main TightBucket Worker (renamed from "tightbucket" in th
 enabled = true
 
 [vars]
-ENGINE_URL = "https://tightbucket.com"
+ENGINE_URL = "https://tightbucket.pages.dev"
 SHOPIFY_API_VERSION = "2025-10"
 PRO_PRICE_USD = "19.00"
 TRIAL_DAYS = "7"

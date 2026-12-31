@@ -7,7 +7,7 @@ import { BRAND } from "../brand";
 import { ownerNameMissing, signer, siteHost } from "../lib/identity";
 export { ownerNameMissing, signer, siteHost };
 
-/** "Sam\nTightBucket · tightbucket.com" (plain text; Gmail renders it as a normal signature).
+/** "Sam\nTightBucket · tightbucket.pages.dev" (plain text; Gmail renders it as a normal signature).
  *  `plain`: no domain at all, for link-free mailbox lanes (clients auto-link bare domains). */
 export const signature = (env: Env, plain = false) => (plain ? `${signer(env)}\n${BRAND.name}` : `${signer(env)}\n${BRAND.name} · ${siteHost(env)}`);
 

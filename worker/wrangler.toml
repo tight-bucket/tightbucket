@@ -1,4 +1,4 @@
-# TightBucket (tightbucket.com): one Worker serves the static site (assets), the API,
+# TightBucket (tightbucket.pages.dev): one Worker serves the static site (assets), the API,
 # report pages, the Whop app view, the admin cockpit API, webhooks and cron jobs.
 # This file holds PRODUCTION values. `npm run dev` (scripts/dev.mjs) swaps in local overrides.
 # `node scripts/preflight.mjs` refuses to deploy while any REPLACE_ placeholder is left.
@@ -10,11 +10,9 @@ compatibility_flags = ["nodejs_compat"]
 workers_dev = true
 preview_urls = false
 
-# When tightbucket.com is on this Cloudflare account: uncomment, set SITE_URL below to https://tightbucket.com,
-# and (optionally) set workers_dev = false. www → apex is a free Redirect Rule (docs/SETUP.md step 1).
-# routes = [
-#   { pattern = "tightbucket.com", custom_domain = true },
-# ]
+# Canonical domain is the free Pages front door https://tightbucket.pages.dev
+# (tightbucket.pages.dev was never registered; retired 2026-12-31). Pages _worker.js
+# proxies to this worker, and SITE_URL below is the canonical origin.
 
 # Static site + cockpit (built by `npm run build:web` into ../dist). Static requests are free.
 [assets]
@@ -61,7 +59,7 @@ binding = "AI"
 enabled = true
 
 [vars]
-SITE_URL = "https://0x.tightbucket.workers.dev"   # → "https://tightbucket.com" once the domain is live
+SITE_URL = "https://tightbucket.pages.dev"   # → "https://tightbucket.pages.dev" once the domain is live
 OWNER_NAME = "Courage"                # signs outreach + replies ("Courage from TightBucket")
 OWNER_EMAIL = "tafadzwamchikanya@gmail.com"   # daily digest + owner alerts (the gm1 lane box until TightBucket has its own Gmail)
 CONTACT_EMAIL = "hello@tightbucket.com"       # public address (Cloudflare Email Routing → your Gmail)
@@ -96,7 +94,7 @@ WHOP_CHECKOUT_LEADS = "https://whop.com/checkout/plan_hGQ9NqMIUYd62"
 WHOP_CHECKOUT_LEADS_PRO = "https://whop.com/checkout/plan_SsIeE74wPSFTe"
 ACCESS_TEAM_DOMAIN = "REPLACE_WITH_TEAM.cloudflareaccess.com"
 ACCESS_AUD = "REPLACE_WITH_ACCESS_APP_AUD"
-DEV_MODE = "false"                   # dev.mjs sets "true" locally; forced off on tightbucket.com / *.workers.dev regardless
+DEV_MODE = "false"                   # dev.mjs sets "true" locally; forced off on tightbucket.pages.dev / *.workers.dev regardless
 LINKEDIN_API_VERSION = "202509"
 COMMUNITY_FEEDS = '[{"source":"reddit","url":"https://www.reddit.com/r/shopify/search.rss?q=slow+OR+conversion&restrict_sr=1&sort=new","module":"ecom"},{"source":"reddit","url":"https://www.reddit.com/r/SaaS/search.rss?q=churn+OR+onboarding&restrict_sr=1&sort=new","module":"saas"},{"source":"reddit","url":"https://www.reddit.com/r/sales/search.rss?q=spam+OR+deliverability+OR+demo&restrict_sr=1&sort=new","module":"sales"},{"source":"reddit","url":"https://www.reddit.com/r/agency/search.rss?q=clients+OR+leads&restrict_sr=1&sort=new","module":"agency"}]'
 FUNDING_FEEDS = '[]'

@@ -72,6 +72,6 @@ The mark is a bucket with a check, meaning "inspected and sealed". Keep clear sp
 ## Email signature
 ```
 {Owner name}
-TightBucket · tightbucket.com
+TightBucket · tightbucket.pages.dev
 Free website leak audits for stores, SaaS, sales teams and agencies
 ```

@@ -11,7 +11,7 @@ const validEmail = (v: string | undefined): v is string => !!v && !placeholder(v
 export const ownerNameMissing = (env: Env) => placeholder(env.OWNER_NAME);
 export const signer = (env: Env) => (ownerNameMissing(env) ? `The ${BRAND.name} team` : env.OWNER_NAME);
 
-/** The domain people can actually visit: SITE_URL's host (tightbucket.com once it's live). */
+/** The domain people can actually visit: SITE_URL's host (tightbucket.pages.dev once it's live). */
 export const siteHost = (env: Env) => { try { return new URL(env.SITE_URL).hostname; } catch { return BRAND.domain; } };
 
 /** True once SITE_URL is on the brand domain, i.e. addresses @tightbucket.com can receive mail. Until then the

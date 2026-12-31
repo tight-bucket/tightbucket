@@ -21,7 +21,7 @@ export interface Env {
   SHOPIFY_API_SECRET: string;      // client secret (verifies ID tokens + webhooks)
   TOKEN_ENC_KEY: string;           // secret used to encrypt stored access tokens
   ENGINE_INTERNAL_KEY: string;     // shared secret: engine skips anonymous IP limits for this caller
-  ENGINE_URL: string;              // https://tightbucket.com
+  ENGINE_URL: string;              // https://tightbucket.pages.dev
   SHOPIFY_API_VERSION: string;     // e.g. "2025-10"
   PRO_PRICE_USD: string;           // "19.00"
   TRIAL_DAYS: string;              // "7"

@@ -1,6 +1,6 @@
 # TightBucket
 
-**Stop pouring traffic into a leaky bucket.** [tightbucket.com](https://tightbucket.com)
+**Stop pouring traffic into a leaky bucket.** [tightbucket.pages.dev](https://tightbucket.pages.dev)
 
 TightBucket finds where a website leaks revenue (speed, pricing clarity, forms, proof, email deliverability), scores it out of 100, and ranks the fixes by impact. One brand serves four audiences, each with its own audit, free tools and upgrade path:
 
@@ -93,7 +93,7 @@ Going live: **[docs/SETUP.md](docs/SETUP.md)**. Daily and weekly loops and incid
 - **Shipping:** CI runs in one ~3-minute job: typecheck, tests, PHP lint, full build, then migrate, deploy and smoke-test production. A minutes guard holds it under 400 Actions minutes a month, and the browser crawl runs weekly. Preflight blocks deploys with placeholders, `DEV_MODE`, stale builds or missing secrets. `wrangler rollback` restores the previous version in seconds.
 
 ## Before you take money
-- Register **tightbucket.com** and finish every step in [docs/SETUP.md](docs/SETUP.md) (preflight enforces most of it).
+- Register **tightbucket.pages.dev** and finish every step in [docs/SETUP.md](docs/SETUP.md) (preflight enforces most of it).
 - Have a lawyer review `/privacy` and `/terms`. They are complete drafts that match what the code does, but they aren't legal advice.
 - After the first real Whop payment, check that `payments.amount_cents` looks right.
 - Workers Free allows 10 ms of CPU per request. If logs show `exceeded CPU` on heavy pages, Workers Paid ($5/mo) is the only upgrade this design needs.

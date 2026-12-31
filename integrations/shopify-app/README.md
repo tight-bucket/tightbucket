@@ -1,6 +1,6 @@
 # TightBucket: Store Leak Audit (Shopify app)
 
-An embedded Shopify admin app served by its own small Worker (`tightbucket-shopify`) at **https://shopify.tightbucket.com**. It runs TightBucket's Store Leak Audit on the merchant's live storefront, shows the Bucket Score with leaks ranked by impact, and sells a **$19/mo Pro plan through Shopify Billing**, with weekly re-checks and email alerts.
+An embedded Shopify admin app served by its own small Worker (`tightbucket-shopify`) at **https://tightbucket-shopify.tightbucket.workers.dev**. It runs TightBucket's Store Leak Audit on the merchant's live storefront, shows the Bucket Score with leaks ranked by impact, and sells a **$19/mo Pro plan through Shopify Billing**, with weekly re-checks and email alerts.
 
 > **Shopify Pro ($19) is not web Pro ($39).** Shopify's rules require billing through Shopify, so the app has its own narrower plan: the Store Leak Audit for that one store, weekly monitoring and email alerts. Web Pro on Whop covers 500 audits/mo across any sites, 5 monitors, CSV export and the API. Don't promise web-Pro features inside the Shopify listing, and don't link to Whop checkout from inside the app (Shopify forbids off-platform billing).
 
@@ -30,7 +30,7 @@ Prerequisites: the main Worker is deployed (docs/SETUP.md steps 1–4) and migra
    npx wrangler secret put ENGINE_INTERNAL_KEY  -c ../integrations/shopify-app/wrangler.toml   # = main worker INTERNAL_API_KEY
    npx wrangler secret put INTERNAL_API_KEY                                                    # main worker, same value
    ```
-5. **Deploy the Worker:** `npm run deploy:shopify` from the repo root. Or set the GitHub variable `DEPLOY_SHOPIFY=true` and CI deploys it after the main Worker. The custom domain `shopify.tightbucket.com` is created automatically, because the zone is on your account.
+5. **Deploy the Worker:** `npm run deploy:shopify` from the repo root. Or set the GitHub variable `DEPLOY_SHOPIFY=true` and CI deploys it after the main Worker. The custom domain `tightbucket-shopify.tightbucket.workers.dev` is created automatically, because the zone is on your account.
 6. **Push the app config** (scopes, URLs, webhooks) with the Shopify CLI:
    ```bash
    cd integrations/shopify-app
@@ -44,7 +44,7 @@ Prerequisites: the main Worker is deployed (docs/SETUP.md steps 1–4) and migra
    - Pay the one-time $19 developer registration.
    - Copy text from `release/LISTINGS.md` and use the icon `release/art/shopify-icon-1200.png`.
    - Take 3 screenshots at 1600×900 of the app inside the dev store admin.
-   - Privacy policy: `https://tightbucket.com/privacy`. Support email: `hello@tightbucket.com`.
+   - Privacy policy: `https://tightbucket.pages.dev/privacy`. Support email: `hello@tightbucket.com`.
    - Submit for review.
 9. **After approval:** set `BILLING_TEST = "false"` in `wrangler.toml`, redeploy, and set `SHOPIFY_LISTING_URL` in the main `worker/wrangler.toml` so the site links to the listing.
 

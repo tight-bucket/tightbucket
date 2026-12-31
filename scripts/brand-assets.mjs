@@ -28,7 +28,7 @@ export function wrap(text, maxWidth, size, em = 0.64) {
 }
 
 // The host printed on share images: the site people can actually open (SITE_URL, else wrangler.toml), never the
-// brand domain before it is live (2026-11-06: every OG image said tightbucket.com, which isn't registered to us).
+// brand domain before it is live (2026-11-06: every OG image said tightbucket.pages.dev, which isn't registered to us).
 const SHOWN_HOST = (() => {
   let u = process.env.SITE_URL || "";
   if (!u) { try { u = readFileSync(new URL("../worker/wrangler.toml", import.meta.url), "utf8").match(/^SITE_URL\s*=\s*"([^"]+)"/m)?.[1] || ""; } catch { /* fall through */ } }

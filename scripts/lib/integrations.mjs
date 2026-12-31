@@ -1,5 +1,5 @@
 // Builds the downloadable Chrome extension + WordPress plugin zips, pointed at the given engine origin.
-// The source files talk to https://tightbucket.com; until that domain is live, site downloads must talk to the
+// The source files talk to https://tightbucket.pages.dev; until that domain is live, site downloads must talk to the
 // deployed origin (e.g. workers.dev) or they'd be dead on arrival. Store packages (package.mjs) use the same code.
 import { readFile, readdir, writeFile, mkdir } from "node:fs/promises";
 import { join, relative, dirname } from "node:path";
@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { zip } from "./zip.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
-const CANONICAL = "https://tightbucket.com";
+const CANONICAL = "https://tightbucket.pages.dev";
 
 async function walk(dir) {
   const out = [];

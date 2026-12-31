@@ -15,7 +15,7 @@ let env: any, q: (sql: string, ...b: unknown[]) => any[];
 beforeEach(async () => {
   const d = await makeD1();
   q = d.q;
-  env = { DB: d.DB, WHOP_PLAN_MAP: PLAN_MAP, SITE_URL: "https://tightbucket.com", OWNER_NAME: "Sam", OWNER_EMAIL: "sam@tightbucket.com", APP_SECRET: "x".repeat(32), DEV_MODE: "false", EMAIL_DAILY_CAP: "400" };
+  env = { DB: d.DB, WHOP_PLAN_MAP: PLAN_MAP, SITE_URL: "https://tightbucket.pages.dev", OWNER_NAME: "Sam", OWNER_EMAIL: "sam@tightbucket.com", APP_SECRET: "x".repeat(32), DEV_MODE: "false", EMAIL_DAILY_CAP: "400" };
 });
 
 const mem = (type: string, id: string, plan: string, extra: Record<string, unknown> = {}) =>
@@ -75,10 +75,10 @@ describe("Whop entitlements: plan = highest live membership", () => {
 describe("goRedirect", () => {
   it("only resolves its own keys: prototype names fall back to the home page", async () => {
     for (const key of ["constructor", "__proto__", "toString", "hasOwnProperty"]) {
-      const r = await goRedirect(new Request(`https://tightbucket.com/go/${key}`), env, key);
+      const r = await goRedirect(new Request(`https://tightbucket.pages.dev/go/${key}`), env, key);
       expect(r.status).toBeGreaterThanOrEqual(300);
       expect(r.status).toBeLessThan(400);
-      expect(new URL(r.headers.get("location")!, "https://tightbucket.com").pathname).toBe("/");
+      expect(new URL(r.headers.get("location")!, "https://tightbucket.pages.dev").pathname).toBe("/");
     }
   });
 });

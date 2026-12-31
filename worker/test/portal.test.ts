@@ -7,7 +7,7 @@ import { hashPassword } from "../src/admin/owner-auth";
 import { deleteDataFor } from "../src/lib/privacy";
 import { strToB64url } from "../src/lib/crypto";
 
-const SITE = "https://tightbucket.com";
+const SITE = "https://tightbucket.pages.dev";
 let env: any, q: (sql: string, ...b: unknown[]) => any[];
 const waits: Promise<unknown>[] = [];
 const ctx = { waitUntil: (p: Promise<unknown>) => waits.push(p) } as any;

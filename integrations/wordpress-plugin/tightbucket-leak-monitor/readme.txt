@@ -32,14 +32,14 @@ Everything in this plugin is free. If you have a paid TightBucket plan you can p
 
 == External services ==
 
-This plugin relies on the TightBucket API (https://tightbucket.com), a third-party service run by the plugin's author, to perform audits.
+This plugin relies on the TightBucket API (https://tightbucket.pages.dev), a third-party service run by the plugin's author, to perform audits.
 
 * **What is sent:** your site's public home URL and the audit type you selected, plus your API key if you entered one. No users, posts, personal data or site content are sent.
 * **When:** only when an administrator clicks "Run my free audit" / "Check again now", and once a week if the weekly re-check is enabled (it is on by default and can be turned off in Tools → TightBucket).
 * **What happens next:** TightBucket fetches your public pages and DNS records (as any visitor could) and stores the resulting report at a public, unguessable link for 24 months.
 
-Terms of service: https://tightbucket.com/terms
-Privacy policy: https://tightbucket.com/privacy
+Terms of service: https://tightbucket.pages.dev/terms
+Privacy policy: https://tightbucket.pages.dev/privacy
 
 == Installation ==
 

@@ -13,11 +13,11 @@ beforeEach(async () => {
   const d = await makeD1();
   q = d.q;
   HASH ||= await hashPassword(PASSWORD, 20_000);
-  env = { DB: d.DB, SITE_URL: "https://tightbucket.com", OWNER_NAME: "Sam", OWNER_EMAIL: "sam@tightbucket.com", APP_SECRET: "s".repeat(32),
+  env = { DB: d.DB, SITE_URL: "https://tightbucket.pages.dev", OWNER_NAME: "Sam", OWNER_EMAIL: "sam@tightbucket.com", APP_SECRET: "s".repeat(32),
     DEV_MODE: "false", OWNER_PASSWORD_HASH: HASH, OWNER_TOTP_SECRET: SECRET, ACCESS_TEAM_DOMAIN: "REPLACE", ACCESS_AUD: "REPLACE" };
 });
 
-const BASE = "https://tightbucket.com/admin/api/";
+const BASE = "https://tightbucket.pages.dev/admin/api/";
 async function call(path: string, opts: { body?: unknown; cookie?: string; e?: any; ip?: string } = {}) {
   const headers: Record<string, string> = { "x-requested-with": "tightbucket-cockpit", "content-type": "application/json", "cf-connecting-ip": opts.ip || "198.51.100.7" };
   if (opts.cookie) headers.cookie = opts.cookie;

@@ -17,7 +17,7 @@ import { buildPack, claim, leadsCsv, listLeads, makeReport, opener } from "../sr
 import { GDPR, isoWeek, leadChecks, offeredServices, showsInbox } from "../src/leads/plan";
 import { PROVEN } from "../src/leakPhrase";
 
-const SITE = "https://tightbucket.com";
+const SITE = "https://tightbucket.pages.dev";
 const PLAN_MAP = JSON.stringify({ plan_FREE: "free", plan_PRO: "pro", plan_AG: "agency", plan_LEADS: "leads", plan_LP: "leads_pro" });
 let env: any, q: (sql: string, ...b: unknown[]) => any[];
 const ctx = { waitUntil: () => {} } as any;

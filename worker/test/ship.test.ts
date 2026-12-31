@@ -10,7 +10,7 @@ import { BRAND, band, markInner } from "../src/brand";
 import { ONBOARDING, TRANSACTIONAL } from "../src/mail/templates";
 import { badgeSvg } from "../src/growth/badge";
 
-const env: any = { SITE_URL: "https://tightbucket.com", BRAND_NAME: undefined };
+const env: any = { SITE_URL: "https://tightbucket.pages.dev", BRAND_NAME: undefined };
 const KEY = "client_123", SECRET = "shpss_secret";
 const now = Math.floor(Date.now() / 1000);
 const claims = (o = {}) => ({ iss: "https://acme.myshopify.com/admin", dest: "https://acme.myshopify.com", aud: KEY, sub: "42", exp: now + 60, nbf: now - 5, iat: now - 5, jti: "j", sid: "s", ...o });
@@ -59,8 +59,8 @@ describe("SSRF guards", () => {
     expect(normalizeUrl("http://example.com:443/").hostname).toBe("example.com");
   });
   it("safeTarget blocks our own domain", () => {
-    expect(() => safeTarget(env, "https://tightbucket.com/r/x")).toThrow();
-    expect(() => safeTarget(env, "https://www.tightbucket.com")).toThrow();
+    expect(() => safeTarget(env, "https://tightbucket.pages.dev/r/x")).toThrow();
+    expect(() => safeTarget(env, "https://tightbucket.pages.dev")).toThrow();
     expect(safeTarget(env, "/next", "https://shop.com/a").toString()).toBe("https://shop.com/next");
   });
   it("re-validates every redirect hop and caps redirects", async () => {
@@ -96,14 +96,14 @@ describe("security headers & CSRF", () => {
     expect(w.headers.get("x-frame-options")).toBeNull();
   });
   it("admin writes need same origin + the cockpit header", () => {
-    const mk = (h: Record<string, string>) => new Request("https://tightbucket.com/admin/api/settings", { method: "POST", headers: h });
+    const mk = (h: Record<string, string>) => new Request("https://tightbucket.pages.dev/admin/api/settings", { method: "POST", headers: h });
     expect(() => assertSameOrigin(mk({}), env)).toThrow();
     expect(() => assertSameOrigin(mk({ origin: "https://evil.com", "x-requested-with": "tightbucket-cockpit" }), env)).toThrow();
-    expect(() => assertSameOrigin(mk({ origin: "https://tightbucket.com", "x-requested-with": "tightbucket-cockpit" }), env)).not.toThrow();
-    expect(() => assertSameOrigin(new Request("https://tightbucket.com/admin/api/today"), env)).not.toThrow();
+    expect(() => assertSameOrigin(mk({ origin: "https://tightbucket.pages.dev", "x-requested-with": "tightbucket-cockpit" }), env)).not.toThrow();
+    expect(() => assertSameOrigin(new Request("https://tightbucket.pages.dev/admin/api/today"), env)).not.toThrow();
   });
   it("dev bypass host check recognises production hosts", () => {
-    expect(isProdHost(new URL("https://tightbucket.com/admin"))).toBe(true);
+    expect(isProdHost(new URL("https://tightbucket.pages.dev/admin"))).toBe(true);
     expect(isProdHost(new URL("https://x.workers.dev/"))).toBe(true);
     expect(isProdHost(new URL("http://localhost:8787/"))).toBe(false);
   });

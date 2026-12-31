@@ -2,7 +2,7 @@
   "name": "tightbucket",
   "private": true,
   "version": "1.0.0",
-  "description": "TightBucket (tightbucket.com): free website leak audits, weekly monitoring and white-label reports. One Cloudflare Worker on the free tier, Whop checkout, Gmail API email.",
+  "description": "TightBucket (tightbucket.pages.dev): free website leak audits, weekly monitoring and white-label reports. One Cloudflare Worker on the free tier, Whop checkout, Gmail API email.",
   "type": "module",
   "workspaces": [
     "worker"

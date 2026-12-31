@@ -49,7 +49,7 @@ describe("identity while placeholders are still set", () => {
   it("never signs as the placeholder, never shows a dead @tightbucket.com contact before the domain is live", () => {
     expect(signer(base)).toBe("The TightBucket team");
     expect(contactEmail(base)).toBe("box@gmail.com");
-    expect(contactEmail({ ...base, SITE_URL: "https://tightbucket.com" })).toBe("hello@tightbucket.com");
+    expect(contactEmail({ ...base, SITE_URL: "https://tightbucket.pages.dev" })).toBe("hello@tightbucket.com");
     expect(smtpMailboxes(base)[0].fromName).toBe("TightBucket");
   });
   it("mailbox classes: typos are dropped, an all-typo list falls back to the defaults", () => {

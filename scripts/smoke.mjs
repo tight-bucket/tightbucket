@@ -1,4 +1,4 @@
-// Post-deploy smoke test. Usage: node scripts/smoke.mjs https://tightbucket.com [--browser]
+// Post-deploy smoke test. Usage: node scripts/smoke.mjs https://tightbucket.pages.dev [--browser]
 //   --browser  also loads every sitemap page in headless Chromium and fails on JS errors / CSP violations.
 const base = (process.argv[2] || "http://localhost:8787").replace(/\/$/, "");
 const browser = process.argv.includes("--browser");
@@ -32,8 +32,8 @@ ok(/whop\.com/.test(whop.headers.get("content-security-policy") || ""), "Whop vi
 if (prod) {
   const admin = await get("/admin/api/today");
   ok(admin.status === 302 || admin.status === 401 || admin.status === 403, `admin API is protected in production → ${admin.status}`);
-  const www = await fetch("https://www.tightbucket.com/pricing", { redirect: "manual" }).catch(() => null);
-  ok(www && www.status >= 300 && www.status < 400 && (www.headers.get("location") || "").startsWith("https://tightbucket.com"), "www redirects to apex");
+  const www = await fetch("https://tightbucket.pages.dev/pricing", { redirect: "manual" }).catch(() => null);
+  ok(www && www.status >= 300 && www.status < 400 && (www.headers.get("location") || "").startsWith("https://tightbucket.pages.dev"), "www redirects to apex");
 }
 
 if (browser) {
