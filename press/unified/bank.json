@@ -1,0 +1,503 @@
+{
+ "posts": {
+  "shipping-shown-late": {
+   "id": "shipping-shown-late",
+   "text": "The first time a shopper sees delivery cost should not be the payment step. Where delivery cost and time first appear on a typical product page Why a surprise at checkout reads as a trick even when the price is fair The one line under the price that answers it early",
+   "kind": "value",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "mobile-first-screen": {
+   "id": "mobile-first-screen",
+   "text": "Most shoppers judge the product page before they scroll once. What must be visible before the first scroll: photo, price, delivery, add to cart Banners and pop-ups that push the button below the fold A two-minute phone check anyone can run on their own store",
+   "kind": "value",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "reviews-near-button": {
+   "id": "reviews-near-button",
+   "text": "Reviews at the bottom of the page arrive after the decision. The moment of doubt is at the add-to-cart button A star summary and one real quote beside it Why a wall of reviews below the fold does less",
+   "kind": "value",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "returns-policy-clarity": {
+   "id": "returns-policy-clarity",
+   "text": "Shoppers read the returns line to decide whether trying is safe. Where to show the returns window without a click Plain words beat legal phrasing for this one line Matching the policy page to what the product page promises",
+   "kind": "value",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "express-checkout": {
+   "id": "express-checkout",
+   "text": "Every field a phone user types is a chance to leave. Wallet buttons on the product page and cart, not only at the end Guest checkout as the default path Auditing your checkout field count once a quarter",
+   "kind": "value",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "slow-apps-weight": {
+   "id": "slow-apps-weight",
+   "text": "Store apps keep loading scripts long after anyone remembers why they were installed. How to list what loads on a product page Removing an app does not always remove its script A quarterly app review with one question: does this still earn its weight",
+   "kind": "value",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "product-schema": {
+   "id": "product-schema",
+   "text": "Structured data lets search engines show price, availability and rating under your link. What product schema is in one sentence How to check whether your pages carry it Why mismatched schema and page price hurts more than none",
+   "kind": "value",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "size-guide-placement": {
+   "id": "size-guide-placement",
+   "text": "Uncertainty about fit is a returns problem that starts as a conversion problem. Put the size guide link next to the size selector One sentence on how the item fits beats a chart alone Track which products get the most fit questions",
+   "kind": "value",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "store-leak-map": {
+   "id": "store-leak-map",
+   "text": "Walk the path from ad click to paid order and mark every place a shopper can drain out. Landing: speed, first screen, relevance to the ad Product page: price, delivery, proof, fit, returns Cart: surprises, coupon field, trust Checkout: fields, payment options, errors After the order: confirmation emails that land",
+   "kind": "value",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "weekly-store-check": {
+   "id": "weekly-store-check",
+   "text": "Leaks come back after every theme update, app install and promotion; a short weekly routine catches them. Phone check of the top three product pages Test order with a real card on the cheapest item Read the last week's abandoned-cart reasons if you collect them Look at page weight after any app change",
+   "kind": "value",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "promo-store-audit": {
+   "id": "promo-store-audit",
+   "text": "Point store owners at the free audit: one URL, the leaks ranked, evidence and a fix for each. Name one leak it checks that owners rarely look at (delivery cost visibility) Free, no signup, about seconds Link once, plainly",
+   "kind": "promo",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "promo-shopify-app": {
+   "id": "promo-shopify-app",
+   "text": "For Shopify owners: the free app checks speed, shipping clarity, reviews, express checkout and schema in the admin. What it checks, in one line Leaks ranked by impact Free to install; weekly monitoring is a paid add-on",
+   "kind": "promo",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "promo-store-monitor": {
+   "id": "promo-store-monitor",
+   "text": "The free plan re-checks your store every month, so a theme update cannot quietly undo a fix. Why a one-time audit decays Free: monthly re-check of 1 site, an email only when the score drops Re-run the audit after any theme or app change",
+   "kind": "promo",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "promo-store-compare": {
+   "id": "promo-store-compare",
+   "text": "Run the free audit on your store and your closest rival, then compare the two reports side by side. Same checks, same evidence, two stores See which leaks they have already fixed Free, no signup",
+   "kind": "promo",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "promo-chrome-store": {
+   "id": "promo-chrome-store",
+   "text": "The free Chrome extension shows the score and top leaks of the page you are on, including competitors' pages. Useful when comparing your product page with a rival's One click from the toolbar Free",
+   "kind": "promo",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "promo-plans-store": {
+   "id": "promo-plans-store",
+   "text": "A plain summary for store owners: the audit, the report, every fix and the monthly re-check are free. Instant audits with no signup Free monthly re-check of 1 site Join free on Whop",
+   "kind": "promo",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "pricing-page-one-question": {
+   "id": "pricing-page-one-question",
+   "text": "Visitors arrive at pricing asking which plan is for them, not what every plan contains. Lead each plan with who it is for Move the feature matrix below the plan cards Make the recommended plan obvious without dark patterns",
+   "kind": "value",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "signup-field-count": {
+   "id": "signup-field-count",
+   "text": "Fields you collect at signup are fields you could ask for after the first win. List each field and what breaks if it is removed Company size and phone usually wait Progressive profiling inside the product",
+   "kind": "value",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "onboarding-email-spam": {
+   "id": "onboarding-email-spam",
+   "text": "If the welcome email lands in spam, the trial starts with a dead end nobody reports. SPF, DKIM and DMARC on the sending domain, in one sentence each Send a test to a fresh mailbox on the major providers Watch for a sudden drop in verify-email clicks",
+   "kind": "value",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "proof-near-cta": {
+   "id": "proof-near-cta",
+   "text": "Logos in the footer do not help the visitor hesitating at the call to action. One short customer line beside the button Specific beats famous Rotate it to match the page the visitor came from",
+   "kind": "value",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "first-session-value": {
+   "id": "first-session-value",
+   "text": "A trial that starts with configuration starts with homework. Find the smallest useful result a new account can reach Sample data or a template to get there faster Measure time to that result, not signups",
+   "kind": "value",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "demo-vs-trial-cta": {
+   "id": "demo-vs-trial-cta",
+   "text": "Self-serve visitors and committee buyers need different next steps on the same page. Trial for the person who wants to try now Demo or call for the buyer who must convince others Label each so visitors pick themselves",
+   "kind": "value",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "slow-marketing-site": {
+   "id": "slow-marketing-site",
+   "text": "A slow homepage tells a technical buyer something about the product before they sign up. Check the homepage on a phone over mobile data Third-party scripts are the usual weight Load chat and analytics after the main content",
+   "kind": "value",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "changelog-trust": {
+   "id": "changelog-trust",
+   "text": "Evaluators look for signs the product is alive. Date the entries Link it from the footer and the pricing page Short, plain entries beat marketing copy",
+   "kind": "value",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "saas-signup-leak-map": {
+   "id": "saas-signup-leak-map",
+   "text": "Trace the path from homepage to activated account and list the leaks at each step. Homepage: clarity of who it is for, speed Pricing: plan fit, hidden costs Signup: fields, SSO options, error messages Verification: email deliverability First session: time to first result",
+   "kind": "value",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "saas-email-auth-plain": {
+   "id": "saas-email-auth-plain",
+   "text": "A plain explanation of email authentication for founders whose product emails must land. What each record proves How to read your current records with a free checker A safe order to roll out DMARC Monitoring after changes",
+   "kind": "value",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "promo-saas-audit": {
+   "id": "promo-saas-audit",
+   "text": "Point founders at the free SaaS signup audit: pricing clarity, form length, email authentication, proof placement. Name one check founders rarely run (welcome email authentication) Free, no signup Link once",
+   "kind": "promo",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "promo-dmarc-checker": {
+   "id": "promo-dmarc-checker",
+   "text": "The free DMARC/SPF/DKIM checker shows what your domain publishes and what is missing. Runs in the browser Plain explanations next to each record Link once",
+   "kind": "promo",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "promo-saas-monitor": {
+   "id": "promo-saas-monitor",
+   "text": "The free plan re-checks your site every month and emails you only when the score drops. Why releases quietly break marketing pages Free monthly re-check of 1 site Re-run the audit after every launch",
+   "kind": "promo",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "promo-saas-graders": {
+   "id": "promo-saas-graders",
+   "text": "Paste a pricing page or demo form and get a plain checklist back. Most run privately in the browser No signup Link once",
+   "kind": "promo",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "promo-plans-saas": {
+   "id": "promo-plans-saas",
+   "text": "A plain summary for founders: instant audits, every finding with its evidence and fix, and a monthly re-check. Free: instant audits, no signup Monthly re-check of 1 site Join free on Whop",
+   "kind": "promo",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "dmarc-before-volume": {
+   "id": "dmarc-before-volume",
+   "text": "More cold email from an unauthenticated domain buys more spam-folder placement. SPF, DKIM, DMARC as the floor A separate sending domain for outbound Check records after every tool change",
+   "kind": "value",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "demo-form-friction": {
+   "id": "demo-form-friction",
+   "text": "A prospect who reaches the demo form has already decided; the form can still talk them out of it. Cut to the fields the first call needs Show what happens after submit Offer a calendar link instead of a callback promise",
+   "kind": "value",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "speed-to-lead": {
+   "id": "speed-to-lead",
+   "text": "An inbound request answered tomorrow competes with whoever answered today. Route form submissions to a person, not a shared inbox An instant confirmation that sets the next step Measure response time weekly",
+   "kind": "value",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "prospect-checks-site": {
+   "id": "prospect-checks-site",
+   "text": "Before answering a cold email, many prospects look at the sender's website. Does the homepage match the claim in the email Proof a stranger can verify A clear way to book or reply",
+   "kind": "value",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "reply-rate-is-deliverability": {
+   "id": "reply-rate-is-deliverability",
+   "text": "Copy gets blamed for problems that are really placement. Seed tests across providers Watch bounces and complaints, not only replies Warm new domains slowly",
+   "kind": "value",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "booking-page-clarity": {
+   "id": "booking-page-clarity",
+   "text": "Who the call is with, how long it takes, and what the prospect gets from it. Put a face and a name on the page State the length One line on what they leave with",
+   "kind": "value",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "case-study-format": {
+   "id": "case-study-format",
+   "text": "A wall of narrative loses to a before, a change and an after. Lead with the problem in the customer's words One concrete change A result stated only as the customer stated it",
+   "kind": "value",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "signature-links": {
+   "id": "signature-links",
+   "text": "The links under every email get clicked more than most campaigns. One link, the most useful page Check it loads fast on a phone Remove trackers that trip spam filters",
+   "kind": "value",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "pipeline-leak-map": {
+   "id": "pipeline-leak-map",
+   "text": "Follow a prospect from cold email to booked meeting and mark each leak. Sending domain: authentication and reputation The email: claims the site must back up The website: proof and clarity The form or calendar: friction Follow-up: speed and routing",
+   "kind": "value",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "cold-email-deliverability-routine": {
+   "id": "cold-email-deliverability-routine",
+   "text": "Placement drifts as tools, volumes and domains change; a monthly routine catches it. Record check on every sending domain Seed test and spam-folder review Bounce and complaint review Pausing a domain before it burns",
+   "kind": "value",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "promo-pipeline-audit": {
+   "id": "promo-pipeline-audit",
+   "text": "Point sales leaders at the free pipeline audit: email authentication, demo form, proof and booking path. Name one check most teams skip (DMARC on the sending domain) Free, about seconds Link once",
+   "kind": "promo",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "promo-cold-email-grader": {
+   "id": "promo-cold-email-grader",
+   "text": "The free cold-email grader flags claims, length and spam-trigger patterns. Runs in the browser No signup Link once",
+   "kind": "promo",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "promo-sales-dmarc": {
+   "id": "promo-sales-dmarc",
+   "text": "The free checker reads SPF, DKIM and DMARC for any domain in seconds. Plain explanation per record Free Link once",
+   "kind": "promo",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "promo-sales-monitor": {
+   "id": "promo-sales-monitor",
+   "text": "The free plan re-checks your site every month and emails you only when the score drops. Forms break silently after site updates Free monthly re-check of 1 site Check SPF, DKIM and DMARC any time, free",
+   "kind": "promo",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "promo-plans-sales": {
+   "id": "promo-plans-sales",
+   "text": "Plain summary for sales leaders: the pipeline audit, the DMARC checker and the graders are free. Free audits, no signup Free DMARC, demo-form and cold-email checks Join free on Whop",
+   "kind": "promo",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "prospect-audit-opener": {
+   "id": "prospect-audit-opener",
+   "text": "A prospect reads a specific finding about their own site; they skim a capabilities deck. One finding, the evidence, the fix Send it before asking for a call Let the prospect verify it themselves",
+   "kind": "value",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "reports-clients-read": {
+   "id": "reports-clients-read",
+   "text": "A client report is read in the first screen or not at all. Lead with what changed and what it means Three items, not thirty Charts only where they answer a question",
+   "kind": "value",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "prove-the-work": {
+   "id": "prove-the-work",
+   "text": "Clients renew when they can see before and after on their own site. Capture the before state at kickoff Re-check the same points after delivery Show the comparison in the report",
+   "kind": "value",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "fixed-price-scoping": {
+   "id": "fixed-price-scoping",
+   "text": "Scope creep is cheaper to prevent in the proposal than to argue about in week three. List exactly what is in and out Define done as a check anyone can run Price changes need a new line item",
+   "kind": "value",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "white-label-consistency": {
+   "id": "white-label-consistency",
+   "text": "A report under your brand with someone else's footer link undoes the point. Logo, colours and sender name match Links point to your domain Check the email the client receives",
+   "kind": "value",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "retainer-monitoring": {
+   "id": "retainer-monitoring",
+   "text": "A site that was fixed once drifts; watching it is a service clients understand. Offer a monthly check after every project Alert the client only when something breaks Bundle a small fix allowance",
+   "kind": "value",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "niche-audit-offer": {
+   "id": "niche-audit-offer",
+   "text": "An audit built for one kind of site speaks the prospect's language. Pick one vertical you already serve Name the three leaks that vertical always has Use their words in the outreach",
+   "kind": "value",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "client-onboarding-checklist": {
+   "id": "client-onboarding-checklist",
+   "text": "The first week is the only time you can record how things were before you touched them. Speed, forms, email records, tracking Save it with dates Share it with the client on day one",
+   "kind": "value",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "agency-evidence-pipeline": {
+   "id": "agency-evidence-pipeline",
+   "text": "How a small agency can win work with prospect audits instead of pitch decks. Picking prospects whose sites show fixable leaks Writing the first message around one finding The call: walk the evidence together Scoping fixed-price work from the audit Monitoring as the retainer",
+   "kind": "value",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "agency-reporting-system": {
+   "id": "agency-reporting-system",
+   "text": "Reporting as a product: baseline, change, proof, next step. Baseline at kickoff Monthly change log Before-and-after evidence Recommending the next piece of work",
+   "kind": "value",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "promo-agency-audit": {
+   "id": "promo-agency-audit",
+   "text": "Point agency owners at the free agency audit: findings with evidence, ready to open a conversation. One finding beats a deck Free, about seconds Link once",
+   "kind": "promo",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "promo-agency-leads": {
+   "id": "promo-agency-leads",
+   "text": "TightBucket Leads: online stores in your country with a problem you fix, each with the evidence, the date checked and a report under your logo. leads a month, Leads First 50 agencies: for life with code FOUNDING29 Checkout on Whop",
+   "kind": "promo",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "promo-agency-leads-pro": {
+   "id": "promo-agency-leads-pro",
+   "text": "Leads Pro: warm requests from store owners who asked for help on their free report, plus exclusive 30-day claims. leads a month across up to countries exclusive 30-day claims Leads Pro",
+   "kind": "promo",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "promo-agency-chrome": {
+   "id": "promo-agency-chrome",
+   "text": "The free Chrome extension shows the score and top leaks of the page you are on. Useful during prospect research Free Link once",
+   "kind": "promo",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "promo-agency-wordpress": {
+   "id": "promo-agency-wordpress",
+   "text": "The free WordPress plugin runs an audit in the dashboard and re-checks weekly. Handy for client sites on WordPress Dashboard widget with the score Free",
+   "kind": "promo",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  },
+  "promo-plans-agency": {
+   "id": "promo-plans-agency",
+   "text": "Plain summary for agency owners comparing the two Leads plans. Leads : leads a month, 1 country Leads Pro : a month, claims and warm requests Checkout on Whop",
+   "kind": "promo",
+   "link": "https://tightbucket.pages.dev",
+   "card": ""
+  }
+ },
+ "rotation": [
+  "shipping-shown-late",
+  "mobile-first-screen",
+  "reviews-near-button",
+  "returns-policy-clarity",
+  "express-checkout",
+  "slow-apps-weight",
+  "product-schema",
+  "size-guide-placement",
+  "store-leak-map",
+  "weekly-store-check",
+  "promo-store-audit",
+  "promo-shopify-app",
+  "promo-store-monitor",
+  "promo-store-compare",
+  "promo-chrome-store",
+  "promo-plans-store",
+  "pricing-page-one-question",
+  "signup-field-count",
+  "onboarding-email-spam",
+  "proof-near-cta",
+  "first-session-value",
+  "demo-vs-trial-cta",
+  "slow-marketing-site",
+  "changelog-trust",
+  "saas-signup-leak-map",
+  "saas-email-auth-plain",
+  "promo-saas-audit",
+  "promo-dmarc-checker",
+  "promo-saas-monitor",
+  "promo-saas-graders",
+  "promo-plans-saas",
+  "dmarc-before-volume",
+  "demo-form-friction",
+  "speed-to-lead",
+  "prospect-checks-site",
+  "reply-rate-is-deliverability",
+  "booking-page-clarity",
+  "case-study-format",
+  "signature-links",
+  "pipeline-leak-map",
+  "cold-email-deliverability-routine",
+  "promo-pipeline-audit",
+  "promo-cold-email-grader",
+  "promo-sales-dmarc",
+  "promo-sales-monitor",
+  "promo-plans-sales",
+  "prospect-audit-opener",
+  "reports-clients-read",
+  "prove-the-work",
+  "fixed-price-scoping",
+  "white-label-consistency",
+  "retainer-monitoring",
+  "niche-audit-offer",
+  "client-onboarding-checklist",
+  "agency-evidence-pipeline",
+  "agency-reporting-system",
+  "promo-agency-audit",
+  "promo-agency-leads",
+  "promo-agency-leads-pro",
+  "promo-agency-chrome",
+  "promo-agency-wordpress",
+  "promo-plans-agency"
+ ],
+ "start_index": 0
+}
