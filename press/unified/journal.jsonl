@@ -138,3 +138,27 @@
 {"ts": "2026-12-31T20:45:21Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-weekly-store-check", "reason": "repo private: card hosting unavailable"}
 {"ts": "2026-12-31T20:45:21Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-promo-store-audit", "reason": "repo private: card hosting unavailable"}
 {"ts": "2026-12-31T20:45:21Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-promo-shopify-app", "reason": "repo private: card hosting unavailable"}
+{"ts": "2026-12-31T20:58:06Z", "event": "intent", "mode": "queue", "rail": "buffer", "item": "pin-shipping-shown-late", "hash": "22fdae2a87db5feb668ac3b1"}
+{"ts": "2026-12-31T20:58:07Z", "event": "result", "mode": "queue", "rail": "buffer", "item": "pin-shipping-shown-late", "hash": "22fdae2a87db5feb668ac3b1", "status": "published", "ref": {"id": "6b36c1df5871fb99d5128d53", "url": ""}, "detail": "ok"}
+{"ts": "2026-12-31T20:58:07Z", "event": "intent", "mode": "queue", "rail": "buffer", "item": "pin-mobile-first-screen", "hash": "908932c1fcc100d5965316af"}
+{"ts": "2026-12-31T20:58:08Z", "event": "result", "mode": "queue", "rail": "buffer", "item": "pin-mobile-first-screen", "hash": "908932c1fcc100d5965316af", "status": "published", "ref": {"id": "6b36c1e07dc5efb273e07ac6", "url": ""}, "detail": "ok"}
+{"ts": "2026-12-31T20:58:08Z", "event": "intent", "mode": "queue", "rail": "buffer", "item": "pin-reviews-near-button", "hash": "74344e266dd7ff1803dc7096"}
+{"ts": "2026-12-31T20:58:09Z", "event": "result", "mode": "queue", "rail": "buffer", "item": "pin-reviews-near-button", "hash": "74344e266dd7ff1803dc7096", "status": "published", "ref": {"id": "6b36c1e157624d7ef7659b1b", "url": ""}, "detail": "ok"}
+{"ts": "2026-12-31T20:58:09Z", "event": "intent", "mode": "queue", "rail": "buffer", "item": "pin-returns-policy-clarity", "hash": "c381ad60403f3c1495379c96"}
+{"ts": "2026-12-31T20:58:10Z", "event": "result", "mode": "queue", "rail": "buffer", "item": "pin-returns-policy-clarity", "hash": "c381ad60403f3c1495379c96", "status": "published", "ref": {"id": "6b36c1e257624d7ef7659b1c", "url": ""}, "detail": "ok"}
+{"ts": "2026-12-31T20:58:10Z", "event": "intent", "mode": "queue", "rail": "buffer", "item": "pin-express-checkout", "hash": "24b58cc2ba2c9c6ad78d42f7"}
+{"ts": "2026-12-31T20:58:11Z", "event": "result", "mode": "queue", "rail": "buffer", "item": "pin-express-checkout", "hash": "24b58cc2ba2c9c6ad78d42f7", "status": "published", "ref": {"id": "6b36c1e3bb0f54f22d14c601", "url": ""}, "detail": "ok"}
+{"ts": "2026-12-31T20:58:11Z", "event": "intent", "mode": "queue", "rail": "buffer", "item": "pin-slow-apps-weight", "hash": "11cae5dd5ebe26903702f5bf"}
+{"ts": "2026-12-31T20:58:12Z", "event": "result", "mode": "queue", "rail": "buffer", "item": "pin-slow-apps-weight", "hash": "11cae5dd5ebe26903702f5bf", "status": "published", "ref": {"id": "6b36c1e45871fb99d5128e79", "url": ""}, "detail": "ok"}
+{"ts": "2026-12-31T20:58:12Z", "event": "intent", "mode": "queue", "rail": "buffer", "item": "pin-product-schema", "hash": "20e581b000494047d17b67d1"}
+{"ts": "2026-12-31T20:58:13Z", "event": "result", "mode": "queue", "rail": "buffer", "item": "pin-product-schema", "hash": "20e581b000494047d17b67d1", "status": "published", "ref": {"id": "6b36c1e4bb0f54f22d14c648", "url": ""}, "detail": "ok"}
+{"ts": "2026-12-31T20:58:13Z", "event": "intent", "mode": "queue", "rail": "buffer", "item": "pin-size-guide-placement", "hash": "bcccac104d225c3599e91f4d"}
+{"ts": "2026-12-31T20:58:13Z", "event": "result", "mode": "queue", "rail": "buffer", "item": "pin-size-guide-placement", "hash": "bcccac104d225c3599e91f4d", "status": "published", "ref": {"id": "6b36c1e52d966fc1e3654c9c", "url": ""}, "detail": "ok"}
+{"ts": "2026-12-31T20:58:13Z", "event": "intent", "mode": "queue", "rail": "buffer", "item": "pin-store-leak-map", "hash": "a5afc2cd1c69e085fac6bcec"}
+{"ts": "2026-12-31T20:58:14Z", "event": "result", "mode": "queue", "rail": "buffer", "item": "pin-store-leak-map", "hash": "a5afc2cd1c69e085fac6bcec", "status": "published", "ref": {"id": "6b36c1e6bb0f54f22d14c651", "url": ""}, "detail": "ok"}
+{"ts": "2026-12-31T20:58:14Z", "event": "intent", "mode": "queue", "rail": "buffer", "item": "pin-weekly-store-check", "hash": "3309c943f2e1219aa4f23c19"}
+{"ts": "2026-12-31T20:58:15Z", "event": "result", "mode": "queue", "rail": "buffer", "item": "pin-weekly-store-check", "hash": "3309c943f2e1219aa4f23c19", "status": "published", "ref": {"id": "6b36c1e75871fb99d5128e80", "url": ""}, "detail": "ok"}
+{"ts": "2026-12-31T20:58:15Z", "event": "intent", "mode": "queue", "rail": "buffer", "item": "pin-promo-store-audit", "hash": "9db5cd49132142776a0c5cdc"}
+{"ts": "2026-12-31T20:58:16Z", "event": "result", "mode": "queue", "rail": "buffer", "item": "pin-promo-store-audit", "hash": "9db5cd49132142776a0c5cdc", "status": "failed", "ref": {}, "detail": "LimitReachedError: Scheduled posts limit reached. You have 10 scheduled posts out of 10 allowed."}
+{"ts": "2026-12-31T20:58:16Z", "event": "intent", "mode": "queue", "rail": "buffer", "item": "pin-promo-shopify-app", "hash": "6e237e42143965ff7ecd5c4c"}
+{"ts": "2026-12-31T20:58:16Z", "event": "result", "mode": "queue", "rail": "buffer", "item": "pin-promo-shopify-app", "hash": "6e237e42143965ff7ecd5c4c", "status": "failed", "ref": {}, "detail": "LimitReachedError: Scheduled posts limit reached. You have 10 scheduled posts out of 10 allowed."}
