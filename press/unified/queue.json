@@ -8,7 +8,8 @@
    "board": "233835474341817824",
    "link": "https://tightbucket.pages.dev",
    "image_url": "https://cdn.jsdelivr.net/gh/tight-bucket/tightbucket@main/press/unified/cards/tightbucket-f8fcebd45857.png",
-   "due": "2027-01-01T20:35:36Z"
+   "due": "2027-01-01T20:35:36Z",
+   "sent": true
   },
   {
    "id": "pin-mobile-first-screen",
@@ -18,7 +19,8 @@
    "board": "233835474341817824",
    "link": "https://tightbucket.pages.dev",
    "image_url": "https://cdn.jsdelivr.net/gh/tight-bucket/tightbucket@main/press/unified/cards/tightbucket-8fefa9892068.png",
-   "due": "2027-01-02T20:35:36Z"
+   "due": "2027-01-02T20:35:36Z",
+   "sent": true
   },
   {
    "id": "pin-reviews-near-button",
@@ -28,7 +30,8 @@
    "board": "233835474341817824",
    "link": "https://tightbucket.pages.dev",
    "image_url": "https://cdn.jsdelivr.net/gh/tight-bucket/tightbucket@main/press/unified/cards/tightbucket-34bf80d920ea.png",
-   "due": "2027-01-03T20:35:36Z"
+   "due": "2027-01-03T20:35:36Z",
+   "sent": true
   },
   {
    "id": "pin-returns-policy-clarity",
@@ -38,7 +41,8 @@
    "board": "233835474341817824",
    "link": "https://tightbucket.pages.dev",
    "image_url": "https://cdn.jsdelivr.net/gh/tight-bucket/tightbucket@main/press/unified/cards/tightbucket-01b0d9c73b36.png",
-   "due": "2027-01-04T20:35:36Z"
+   "due": "2027-01-04T20:35:36Z",
+   "sent": true
   },
   {
    "id": "pin-express-checkout",
@@ -48,7 +52,8 @@
    "board": "233835474341817824",
    "link": "https://tightbucket.pages.dev",
    "image_url": "https://cdn.jsdelivr.net/gh/tight-bucket/tightbucket@main/press/unified/cards/tightbucket-b5fbfa8ecaaf.png",
-   "due": "2027-01-05T20:35:36Z"
+   "due": "2027-01-05T20:35:36Z",
+   "sent": true
   },
   {
    "id": "pin-slow-apps-weight",
@@ -58,7 +63,8 @@
    "board": "233835474341817824",
    "link": "https://tightbucket.pages.dev",
    "image_url": "https://cdn.jsdelivr.net/gh/tight-bucket/tightbucket@main/press/unified/cards/tightbucket-5dbd8e80b5e0.png",
-   "due": "2027-01-06T20:35:36Z"
+   "due": "2027-01-06T20:35:36Z",
+   "sent": true
   },
   {
    "id": "pin-product-schema",
@@ -68,7 +74,8 @@
    "board": "233835474341817824",
    "link": "https://tightbucket.pages.dev",
    "image_url": "https://cdn.jsdelivr.net/gh/tight-bucket/tightbucket@main/press/unified/cards/tightbucket-3bc4bf42523a.png",
-   "due": "2027-01-07T20:35:36Z"
+   "due": "2027-01-07T20:35:36Z",
+   "sent": true
   },
   {
    "id": "pin-size-guide-placement",
@@ -78,7 +85,8 @@
    "board": "233835474341817824",
    "link": "https://tightbucket.pages.dev",
    "image_url": "https://cdn.jsdelivr.net/gh/tight-bucket/tightbucket@main/press/unified/cards/tightbucket-6dab7bc8ce11.png",
-   "due": "2027-01-08T20:35:36Z"
+   "due": "2027-01-08T20:35:36Z",
+   "sent": true
   },
   {
    "id": "pin-store-leak-map",
@@ -88,7 +96,8 @@
    "board": "233835474341817824",
    "link": "https://tightbucket.pages.dev",
    "image_url": "https://cdn.jsdelivr.net/gh/tight-bucket/tightbucket@main/press/unified/cards/tightbucket-27cbf01623af.png",
-   "due": "2027-01-09T20:35:36Z"
+   "due": "2027-01-09T20:35:36Z",
+   "sent": true
   },
   {
    "id": "pin-weekly-store-check",
@@ -98,7 +107,8 @@
    "board": "233835474341817824",
    "link": "https://tightbucket.pages.dev",
    "image_url": "https://cdn.jsdelivr.net/gh/tight-bucket/tightbucket@main/press/unified/cards/tightbucket-3448ded40931.png",
-   "due": "2027-01-10T20:35:36Z"
+   "due": "2027-01-10T20:35:36Z",
+   "sent": true
   },
   {
    "id": "pin-promo-store-audit",
@@ -108,7 +118,9 @@
    "board": "233835474341817824",
    "link": "https://tightbucket.pages.dev",
    "image_url": "https://cdn.jsdelivr.net/gh/tight-bucket/tightbucket@main/press/unified/cards/tightbucket-4a9268c134c4.png",
-   "due": "2027-01-11T20:35:36Z"
+   "due": "2027-01-11T20:35:36Z",
+   "attempts": 1,
+   "last_error": "LimitReachedError: Scheduled posts limit reached. You have 10 scheduled posts out of 10 allowed."
   },
   {
    "id": "pin-promo-shopify-app",
@@ -118,7 +130,9 @@
    "board": "233835474341817824",
    "link": "https://tightbucket.pages.dev",
    "image_url": "https://cdn.jsdelivr.net/gh/tight-bucket/tightbucket@main/press/unified/cards/tightbucket-03e0bcd2e70f.png",
-   "due": "2027-01-12T20:35:36Z"
+   "due": "2027-01-12T20:35:36Z",
+   "attempts": 1,
+   "last_error": "LimitReachedError: Scheduled posts limit reached. You have 10 scheduled posts out of 10 allowed."
   }
  ]
 }
