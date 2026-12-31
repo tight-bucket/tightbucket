@@ -17,5 +17,6 @@
  "secret_prefixes": [
   "TB"
  ],
- "repo": "tight-bucket/tightbucket"
+ "repo": "tight-bucket/tightbucket",
+ "repo_public": false
 }
