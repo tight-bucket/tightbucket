@@ -54,3 +54,27 @@
 {"ts": "2026-12-31T20:36:09Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-weekly-store-check", "reason": "card awaiting commit"}
 {"ts": "2026-12-31T20:36:09Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-promo-store-audit", "reason": "card awaiting commit"}
 {"ts": "2026-12-31T20:36:09Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-promo-shopify-app", "reason": "card awaiting commit"}
+{"ts": "2026-12-31T20:37:33Z", "event": "intent", "mode": "queue", "rail": "buffer", "item": "pin-shipping-shown-late", "hash": "22fdae2a87db5feb668ac3b1"}
+{"ts": "2026-12-31T20:37:34Z", "event": "result", "mode": "queue", "rail": "buffer", "item": "pin-shipping-shown-late", "hash": "22fdae2a87db5feb668ac3b1", "status": "failed", "ref": {}, "detail": "InvalidInputError: Invalid post: Image could not be read from its URL."}
+{"ts": "2026-12-31T20:37:34Z", "event": "intent", "mode": "queue", "rail": "buffer", "item": "pin-mobile-first-screen", "hash": "908932c1fcc100d5965316af"}
+{"ts": "2026-12-31T20:37:34Z", "event": "result", "mode": "queue", "rail": "buffer", "item": "pin-mobile-first-screen", "hash": "908932c1fcc100d5965316af", "status": "failed", "ref": {}, "detail": "InvalidInputError: Invalid post: Image could not be read from its URL."}
+{"ts": "2026-12-31T20:37:34Z", "event": "intent", "mode": "queue", "rail": "buffer", "item": "pin-reviews-near-button", "hash": "74344e266dd7ff1803dc7096"}
+{"ts": "2026-12-31T20:37:35Z", "event": "result", "mode": "queue", "rail": "buffer", "item": "pin-reviews-near-button", "hash": "74344e266dd7ff1803dc7096", "status": "failed", "ref": {}, "detail": "InvalidInputError: Invalid post: Image could not be read from its URL."}
+{"ts": "2026-12-31T20:37:35Z", "event": "intent", "mode": "queue", "rail": "buffer", "item": "pin-returns-policy-clarity", "hash": "c381ad60403f3c1495379c96"}
+{"ts": "2026-12-31T20:37:36Z", "event": "result", "mode": "queue", "rail": "buffer", "item": "pin-returns-policy-clarity", "hash": "c381ad60403f3c1495379c96", "status": "failed", "ref": {}, "detail": "InvalidInputError: Invalid post: Image could not be read from its URL."}
+{"ts": "2026-12-31T20:37:36Z", "event": "intent", "mode": "queue", "rail": "buffer", "item": "pin-express-checkout", "hash": "24b58cc2ba2c9c6ad78d42f7"}
+{"ts": "2026-12-31T20:37:37Z", "event": "result", "mode": "queue", "rail": "buffer", "item": "pin-express-checkout", "hash": "24b58cc2ba2c9c6ad78d42f7", "status": "failed", "ref": {}, "detail": "InvalidInputError: Invalid post: Image could not be read from its URL."}
+{"ts": "2026-12-31T20:37:37Z", "event": "intent", "mode": "queue", "rail": "buffer", "item": "pin-slow-apps-weight", "hash": "11cae5dd5ebe26903702f5bf"}
+{"ts": "2026-12-31T20:37:37Z", "event": "result", "mode": "queue", "rail": "buffer", "item": "pin-slow-apps-weight", "hash": "11cae5dd5ebe26903702f5bf", "status": "failed", "ref": {}, "detail": "InvalidInputError: Invalid post: Image could not be read from its URL."}
+{"ts": "2026-12-31T20:37:37Z", "event": "intent", "mode": "queue", "rail": "buffer", "item": "pin-product-schema", "hash": "20e581b000494047d17b67d1"}
+{"ts": "2026-12-31T20:37:38Z", "event": "result", "mode": "queue", "rail": "buffer", "item": "pin-product-schema", "hash": "20e581b000494047d17b67d1", "status": "failed", "ref": {}, "detail": "InvalidInputError: Invalid post: Image could not be read from its URL."}
+{"ts": "2026-12-31T20:37:38Z", "event": "intent", "mode": "queue", "rail": "buffer", "item": "pin-size-guide-placement", "hash": "bcccac104d225c3599e91f4d"}
+{"ts": "2026-12-31T20:37:38Z", "event": "result", "mode": "queue", "rail": "buffer", "item": "pin-size-guide-placement", "hash": "bcccac104d225c3599e91f4d", "status": "failed", "ref": {}, "detail": "InvalidInputError: Invalid post: Image could not be read from its URL."}
+{"ts": "2026-12-31T20:37:38Z", "event": "intent", "mode": "queue", "rail": "buffer", "item": "pin-store-leak-map", "hash": "a5afc2cd1c69e085fac6bcec"}
+{"ts": "2026-12-31T20:37:39Z", "event": "result", "mode": "queue", "rail": "buffer", "item": "pin-store-leak-map", "hash": "a5afc2cd1c69e085fac6bcec", "status": "failed", "ref": {}, "detail": "InvalidInputError: Invalid post: Image could not be read from its URL."}
+{"ts": "2026-12-31T20:37:39Z", "event": "intent", "mode": "queue", "rail": "buffer", "item": "pin-weekly-store-check", "hash": "3309c943f2e1219aa4f23c19"}
+{"ts": "2026-12-31T20:37:40Z", "event": "result", "mode": "queue", "rail": "buffer", "item": "pin-weekly-store-check", "hash": "3309c943f2e1219aa4f23c19", "status": "failed", "ref": {}, "detail": "InvalidInputError: Invalid post: Image could not be read from its URL."}
+{"ts": "2026-12-31T20:37:40Z", "event": "intent", "mode": "queue", "rail": "buffer", "item": "pin-promo-store-audit", "hash": "9db5cd49132142776a0c5cdc"}
+{"ts": "2026-12-31T20:37:40Z", "event": "result", "mode": "queue", "rail": "buffer", "item": "pin-promo-store-audit", "hash": "9db5cd49132142776a0c5cdc", "status": "failed", "ref": {}, "detail": "InvalidInputError: Invalid post: Image could not be read from its URL."}
+{"ts": "2026-12-31T20:37:40Z", "event": "intent", "mode": "queue", "rail": "buffer", "item": "pin-promo-shopify-app", "hash": "6e237e42143965ff7ecd5c4c"}
+{"ts": "2026-12-31T20:37:41Z", "event": "result", "mode": "queue", "rail": "buffer", "item": "pin-promo-shopify-app", "hash": "6e237e42143965ff7ecd5c4c", "status": "failed", "ref": {}, "detail": "InvalidInputError: Invalid post: Image could not be read from its URL."}
