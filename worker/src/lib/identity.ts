@@ -14,16 +14,18 @@ export const signer = (env: Env) => (ownerNameMissing(env) ? `The ${BRAND.name} 
 /** The domain people can actually visit: SITE_URL's host (tightbucket.pages.dev once it's live). */
 export const siteHost = (env: Env) => { try { return new URL(env.SITE_URL).hostname; } catch { return BRAND.domain; } };
 
-/** True once SITE_URL is on the brand domain, i.e. addresses @tightbucket.com can receive mail. Until then the
- *  domain doesn't resolve, so a hello@tightbucket.com shown to people would bounce. */
+/** True once SITE_URL is on the brand domain (tightbucket.pages.dev). Separate concern: @tightbucket.com
+ *  mail is a retired domain that was never registered, so those addresses can never receive mail at all. */
 export const brandDomainLive = (env: Env) => { const h = siteHost(env); return h === BRAND.domain || h.endsWith(`.${BRAND.domain}`); };
 
 /** A public contact address that actually receives mail: CONTACT_EMAIL (or brand.json) once its domain is live,
  *  otherwise the first sending mailbox (replies there are triaged), otherwise the owner's real Gmail. */
 export function contactEmail(env: Env): string {
   const configured = env.CONTACT_EMAIL || BRAND.legal.contactEmail;
-  const onBrand = (e: string) => e.toLowerCase().endsWith(`@${BRAND.domain}`);
-  if (validEmail(configured) && (!onBrand(configured) || brandDomainLive(env))) return configured;
+  // @tightbucket.com can never receive mail (domain never registered; retired 2026-12-31 in favour of the
+  // tightbucket.pages.dev site). Never show it as the public contact — fall through to the sending mailbox.
+  const deliverable = (e: string) => validEmail(e) && !e.toLowerCase().endsWith("@tightbucket.com");
+  if (deliverable(configured)) return configured;
   const box = smtpMailboxes(env)[0]?.user;
   if (validEmail(box)) return box;
   if (validEmail(env.OWNER_EMAIL)) return env.OWNER_EMAIL;
