@@ -42,3 +42,15 @@
 {"ts": "2026-12-31T20:35:36Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-weekly-store-check", "reason": "card awaiting commit"}
 {"ts": "2026-12-31T20:35:36Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-promo-store-audit", "reason": "card awaiting commit"}
 {"ts": "2026-12-31T20:35:36Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-promo-shopify-app", "reason": "card awaiting commit"}
+{"ts": "2026-12-31T20:36:09Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-shipping-shown-late", "reason": "card awaiting commit"}
+{"ts": "2026-12-31T20:36:09Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-mobile-first-screen", "reason": "card awaiting commit"}
+{"ts": "2026-12-31T20:36:09Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-reviews-near-button", "reason": "card awaiting commit"}
+{"ts": "2026-12-31T20:36:09Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-returns-policy-clarity", "reason": "card awaiting commit"}
+{"ts": "2026-12-31T20:36:09Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-express-checkout", "reason": "card awaiting commit"}
+{"ts": "2026-12-31T20:36:09Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-slow-apps-weight", "reason": "card awaiting commit"}
+{"ts": "2026-12-31T20:36:09Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-product-schema", "reason": "card awaiting commit"}
+{"ts": "2026-12-31T20:36:09Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-size-guide-placement", "reason": "card awaiting commit"}
+{"ts": "2026-12-31T20:36:09Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-store-leak-map", "reason": "card awaiting commit"}
+{"ts": "2026-12-31T20:36:09Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-weekly-store-check", "reason": "card awaiting commit"}
+{"ts": "2026-12-31T20:36:09Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-promo-store-audit", "reason": "card awaiting commit"}
+{"ts": "2026-12-31T20:36:09Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-promo-shopify-app", "reason": "card awaiting commit"}
