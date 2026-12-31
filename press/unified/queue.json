@@ -1,0 +1,124 @@
+{
+ "items": [
+  {
+   "id": "pin-shipping-shown-late",
+   "channel": "pinterest",
+   "text": "The first time a shopper sees delivery cost should not be the payment step. Where delivery cost and time first appear on a typical product page Why a surprise at checkout reads as a trick even when the price is fair The one line under the price that answers it early",
+   "pin_title": "The first time a shopper sees delivery cost should not be the payment step. Where delivery cost and ",
+   "board": "233835474341817824",
+   "link": "https://tightbucket.pages.dev",
+   "image_url": "https://cdn.jsdelivr.net/gh/tight-bucket/tightbucket@main/press/unified/cards/tightbucket-f8fcebd45857.png",
+   "due": "2027-01-01T20:35:36Z"
+  },
+  {
+   "id": "pin-mobile-first-screen",
+   "channel": "pinterest",
+   "text": "Most shoppers judge the product page before they scroll once. What must be visible before the first scroll: photo, price, delivery, add to cart Banners and pop-ups that push the button below the fold A two-minute phone check anyone can run on their own store",
+   "pin_title": "Most shoppers judge the product page before they scroll once. What must be visible before the first ",
+   "board": "233835474341817824",
+   "link": "https://tightbucket.pages.dev",
+   "image_url": "https://cdn.jsdelivr.net/gh/tight-bucket/tightbucket@main/press/unified/cards/tightbucket-8fefa9892068.png",
+   "due": "2027-01-02T20:35:36Z"
+  },
+  {
+   "id": "pin-reviews-near-button",
+   "channel": "pinterest",
+   "text": "Reviews at the bottom of the page arrive after the decision. The moment of doubt is at the add-to-cart button A star summary and one real quote beside it Why a wall of reviews below the fold does less",
+   "pin_title": "Reviews at the bottom of the page arrive after the decision. The moment of doubt is at the add-to-ca",
+   "board": "233835474341817824",
+   "link": "https://tightbucket.pages.dev",
+   "image_url": "https://cdn.jsdelivr.net/gh/tight-bucket/tightbucket@main/press/unified/cards/tightbucket-34bf80d920ea.png",
+   "due": "2027-01-03T20:35:36Z"
+  },
+  {
+   "id": "pin-returns-policy-clarity",
+   "channel": "pinterest",
+   "text": "Shoppers read the returns line to decide whether trying is safe. Where to show the returns window without a click Plain words beat legal phrasing for this one line Matching the policy page to what the product page promises",
+   "pin_title": "Shoppers read the returns line to decide whether trying is safe. Where to show the returns window wi",
+   "board": "233835474341817824",
+   "link": "https://tightbucket.pages.dev",
+   "image_url": "https://cdn.jsdelivr.net/gh/tight-bucket/tightbucket@main/press/unified/cards/tightbucket-01b0d9c73b36.png",
+   "due": "2027-01-04T20:35:36Z"
+  },
+  {
+   "id": "pin-express-checkout",
+   "channel": "pinterest",
+   "text": "Every field a phone user types is a chance to leave. Wallet buttons on the product page and cart, not only at the end Guest checkout as the default path Auditing your checkout field count once a quarter",
+   "pin_title": "Every field a phone user types is a chance to leave. Wallet buttons on the product page and cart, no",
+   "board": "233835474341817824",
+   "link": "https://tightbucket.pages.dev",
+   "image_url": "https://cdn.jsdelivr.net/gh/tight-bucket/tightbucket@main/press/unified/cards/tightbucket-b5fbfa8ecaaf.png",
+   "due": "2027-01-05T20:35:36Z"
+  },
+  {
+   "id": "pin-slow-apps-weight",
+   "channel": "pinterest",
+   "text": "Store apps keep loading scripts long after anyone remembers why they were installed. How to list what loads on a product page Removing an app does not always remove its script A quarterly app review with one question: does this still earn its weight",
+   "pin_title": "Store apps keep loading scripts long after anyone remembers why they were installed. How to list wha",
+   "board": "233835474341817824",
+   "link": "https://tightbucket.pages.dev",
+   "image_url": "https://cdn.jsdelivr.net/gh/tight-bucket/tightbucket@main/press/unified/cards/tightbucket-5dbd8e80b5e0.png",
+   "due": "2027-01-06T20:35:36Z"
+  },
+  {
+   "id": "pin-product-schema",
+   "channel": "pinterest",
+   "text": "Structured data lets search engines show price, availability and rating under your link. What product schema is in one sentence How to check whether your pages carry it Why mismatched schema and page price hurts more than none",
+   "pin_title": "Structured data lets search engines show price, availability and rating under your link. What produc",
+   "board": "233835474341817824",
+   "link": "https://tightbucket.pages.dev",
+   "image_url": "https://cdn.jsdelivr.net/gh/tight-bucket/tightbucket@main/press/unified/cards/tightbucket-3bc4bf42523a.png",
+   "due": "2027-01-07T20:35:36Z"
+  },
+  {
+   "id": "pin-size-guide-placement",
+   "channel": "pinterest",
+   "text": "Uncertainty about fit is a returns problem that starts as a conversion problem. Put the size guide link next to the size selector One sentence on how the item fits beats a chart alone Track which products get the most fit questions",
+   "pin_title": "Uncertainty about fit is a returns problem that starts as a conversion problem. Put the size guide l",
+   "board": "233835474341817824",
+   "link": "https://tightbucket.pages.dev",
+   "image_url": "https://cdn.jsdelivr.net/gh/tight-bucket/tightbucket@main/press/unified/cards/tightbucket-6dab7bc8ce11.png",
+   "due": "2027-01-08T20:35:36Z"
+  },
+  {
+   "id": "pin-store-leak-map",
+   "channel": "pinterest",
+   "text": "Walk the path from ad click to paid order and mark every place a shopper can drain out. Landing: speed, first screen, relevance to the ad Product page: price, delivery, proof, fit, returns Cart: surprises, coupon field, trust Checkout: fields, payment options, errors After the order: confirmation emails that land",
+   "pin_title": "Walk the path from ad click to paid order and mark every place a shopper can drain out. Landing: spe",
+   "board": "233835474341817824",
+   "link": "https://tightbucket.pages.dev",
+   "image_url": "https://cdn.jsdelivr.net/gh/tight-bucket/tightbucket@main/press/unified/cards/tightbucket-27cbf01623af.png",
+   "due": "2027-01-09T20:35:36Z"
+  },
+  {
+   "id": "pin-weekly-store-check",
+   "channel": "pinterest",
+   "text": "Leaks come back after every theme update, app install and promotion; a short weekly routine catches them. Phone check of the top three product pages Test order with a real card on the cheapest item Read the last week's abandoned-cart reasons if you collect them Look at page weight after any app change",
+   "pin_title": "Leaks come back after every theme update, app install and promotion; a short weekly routine catches ",
+   "board": "233835474341817824",
+   "link": "https://tightbucket.pages.dev",
+   "image_url": "https://cdn.jsdelivr.net/gh/tight-bucket/tightbucket@main/press/unified/cards/tightbucket-3448ded40931.png",
+   "due": "2027-01-10T20:35:36Z"
+  },
+  {
+   "id": "pin-promo-store-audit",
+   "channel": "pinterest",
+   "text": "Point store owners at the free audit: one URL, the leaks ranked, evidence and a fix for each. Name one leak it checks that owners rarely look at (delivery cost visibility) Free, no signup, about seconds Link once, plainly",
+   "pin_title": "Point store owners at the free audit: one URL, the leaks ranked, evidence and a fix for each. Name o",
+   "board": "233835474341817824",
+   "link": "https://tightbucket.pages.dev",
+   "image_url": "https://cdn.jsdelivr.net/gh/tight-bucket/tightbucket@main/press/unified/cards/tightbucket-4a9268c134c4.png",
+   "due": "2027-01-11T20:35:36Z"
+  },
+  {
+   "id": "pin-promo-shopify-app",
+   "channel": "pinterest",
+   "text": "For Shopify owners: the free app checks speed, shipping clarity, reviews, express checkout and schema in the admin. What it checks, in one line Leaks ranked by impact Free to install; weekly monitoring is a paid add-on",
+   "pin_title": "For Shopify owners: the free app checks speed, shipping clarity, reviews, express checkout and schem",
+   "board": "233835474341817824",
+   "link": "https://tightbucket.pages.dev",
+   "image_url": "https://cdn.jsdelivr.net/gh/tight-bucket/tightbucket@main/press/unified/cards/tightbucket-03e0bcd2e70f.png",
+   "due": "2027-01-12T20:35:36Z"
+  }
+ ]
+}

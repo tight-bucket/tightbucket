@@ -30,3 +30,15 @@
 {"ts": "2026-12-31T17:09:19Z", "event": "result", "mode": "press", "rail": "mastodon", "item": "shipping-shown-late", "hash": "ef632d0e563646f38263e2ac", "status": "published", "ref": {"id": "117882025300289921", "url": "https://mastodon.social/@tightbucket/117882025300289921"}, "detail": "ok"}
 {"ts": "2026-12-31T17:09:19Z", "event": "intent", "mode": "press", "rail": "nostr", "item": "shipping-shown-late", "hash": "53e2017c882a9e20a49a90bc"}
 {"ts": "2026-12-31T17:09:19Z", "event": "result", "mode": "press", "rail": "nostr", "item": "shipping-shown-late", "hash": "53e2017c882a9e20a49a90bc", "status": "published", "ref": {"id": "64d0d6393792a61985f9ca8951d1365f4455e0bfcf24e127a84cb2ad60c7ada0", "url": "64d0d6393792a61985f9ca8951d1365f4455e0bfcf24e127a84cb2ad60c7ada0"}, "detail": "relay wss://relay.damus.io"}
+{"ts": "2026-12-31T20:35:36Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-shipping-shown-late", "reason": "card awaiting commit"}
+{"ts": "2026-12-31T20:35:36Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-mobile-first-screen", "reason": "card awaiting commit"}
+{"ts": "2026-12-31T20:35:36Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-reviews-near-button", "reason": "card awaiting commit"}
+{"ts": "2026-12-31T20:35:36Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-returns-policy-clarity", "reason": "card awaiting commit"}
+{"ts": "2026-12-31T20:35:36Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-express-checkout", "reason": "card awaiting commit"}
+{"ts": "2026-12-31T20:35:36Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-slow-apps-weight", "reason": "card awaiting commit"}
+{"ts": "2026-12-31T20:35:36Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-product-schema", "reason": "card awaiting commit"}
+{"ts": "2026-12-31T20:35:36Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-size-guide-placement", "reason": "card awaiting commit"}
+{"ts": "2026-12-31T20:35:36Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-store-leak-map", "reason": "card awaiting commit"}
+{"ts": "2026-12-31T20:35:36Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-weekly-store-check", "reason": "card awaiting commit"}
+{"ts": "2026-12-31T20:35:36Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-promo-store-audit", "reason": "card awaiting commit"}
+{"ts": "2026-12-31T20:35:36Z", "event": "skip", "mode": "queue", "rail": "buffer", "item": "pin-promo-shopify-app", "reason": "card awaiting commit"}
