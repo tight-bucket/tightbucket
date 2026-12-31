@@ -1,0 +1,20 @@
+{
+ "slug": "tightbucket",
+ "press_enabled": true,
+ "engage_enabled": true,
+ "queue_live": false,
+ "press_cadence_hours": 24,
+ "engage_max_day": 6,
+ "engage_min_gap_min": 90,
+ "pixelfed_instance": "pixelfed.social",
+ "engage_card_url": "",
+ "facts": [
+  "TightBucket is a lead capture system built for service businesses.",
+  "Missed calls and web enquiries land in one tidy workspace inbox.",
+  "Owners get a daily digest of every new lead."
+ ],
+ "hashtags": [],
+ "secret_prefixes": [
+  "TB"
+ ]
+}
