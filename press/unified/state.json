@@ -40,11 +40,19 @@
   "bluesky:followback:did:plc:vhzftypc75slcd6bhjfghyhy": "2027-01-01T17:56:24Z",
   "bluesky:reply:at://did:plc:vhzftypc75slcd6bhjfghyhy/app.bsky.feed.post/3n62kyzix2k2p": "2027-01-01T17:56:25Z",
   "bluesky:reply:at://did:plc:iivcd55ahh27vr2zdaeavb6n/app.bsky.feed.post/3n5zvqyq5u22p": "2027-01-01T17:56:26Z",
-  "bluesky:comment:at://did:plc:iivcd55ahh27vr2zdaeavb6n/app.bsky.feed.post/3n5zvqyq5u22p": "2027-01-01T17:56:37Z"
+  "bluesky:comment:at://did:plc:iivcd55ahh27vr2zdaeavb6n/app.bsky.feed.post/3n5zvqyq5u22p": "2027-01-01T17:56:37Z",
+  "nostr:reply:ff0e3341c9a163f2761e00afe0a610e4e5b5cdc4640110fa01315350b191fc78": "2027-01-02T03:37:16Z",
+  "nostr:reply:f8b9d2ef8b8b1e78c83a775a06522abf0d2dff69451909b6c82c3949ecb0ec15": "2027-01-02T03:37:16Z",
+  "nostr:reply:74e238b74be1a65ad79ee2da9e10d58ba843c91e1fd64094076985861cd78c49": "2027-01-02T03:37:17Z",
+  "nostr:reply:05d7eabed8c56452774b429d15cb1831deae2e36e2c3bfb101828e1a0d983799": "2027-01-02T03:37:17Z",
+  "nostr:reply:45ad5c43cfc67b9828be5b2af312cb26e9303ae74ed697ac8eb86b24f2d394fe": "2027-01-02T03:37:18Z",
+  "nostr:reply:ffd54af1308804d0efd670740fea7f91a1592907f2b88b789a9b6aaea9daac25": "2027-01-02T03:37:18Z",
+  "whop:whoppost:20270102": "2027-01-02T03:37:40Z"
  },
  "interact_attempts": {},
  "whop_own_posts": [
   "post_1CiaY1xx2JvY6h4nBs83rb",
-  "post_1CiasS2wShd8Zoa84FfM4o"
+  "post_1CiasS2wShd8Zoa84FfM4o",
+  "post_1Cicti3aFV9dstTUJLefBB"
  ]
 }
